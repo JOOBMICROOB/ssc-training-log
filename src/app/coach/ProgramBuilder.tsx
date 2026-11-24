@@ -5,6 +5,7 @@ import {
   loadExercises,
   saveExercises,
   toTemplate,
+  toPainTemplate,
   progressWeek,
   deloadWeek,
   blankRow,
@@ -378,6 +379,7 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
     if (!live || !date) return {};
     const s = getSessionFor(athleteId, date);
     const map: Record<number, string> = {};
+    if (s.option !== "A") return map; // they did Option B / the pain alternative — other exercises
     s.exercises.forEach((ex, i) => {
       // Only the athlete's real logs — not coach fixed-load prefills.
       const w = ex.sets.filter((st) => st.weightKg != null && !st.prefill).map((st) => st.weightKg as number);
@@ -513,6 +515,104 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
       [list[i], list[j]] = [list[j], list[i]];
       return { ...d, alt: list };
     });
+
+  // Exercise rows for an alternate session — a day's Option B or the week's pain
+  // alternative. Same columns as a day, minus the block-level tools.
+  type AltOps = { mut: (exId: string, patch: Partial<ExRow>) => void; nudge: (exId: string, dir: -1 | 1) => void; remove: (exId: string) => void; add: () => void; addLabel: string };
+  const renderAltRows = (rows: ExRow[], ops: AltOps) => (
+      <div className="cc-ex-scroll">
+      <div className="cc-ex-cols cc-ex-colhead">
+        <span>Exercise · cue</span><span>Video</span><span>Sets</span><span>Reps</span><span>Intensity</span><span>Value</span><span>Suggest kg</span><span>Scheme</span><span style={{ textAlign: "right" }}>Move · ×</span>
+      </div>
+      {rows.map((ex) => {
+        const isAmrap = isAmrapReps(ex.reps);
+        return (
+        <div key={ex.id} className="cc-ex-row">
+          <div className="cc-ex-cols">
+            <div className="cc-ex-grip">
+              <input className="cc-ex-name" list="ex-db" value={ex.name} onChange={(e) => ops.mut(ex.id, { name: e.target.value.toUpperCase() })} onBlur={(e) => ensureInDb(e.target.value, ex.mainLift)} />
+              <input className="cc-ex-cue" placeholder="coach cue" value={ex.cue} onChange={(e) => ops.mut(ex.id, { cue: e.target.value })} />
+            </div>
+            <input className="cc-in" placeholder="url" value={ex.video} onChange={(e) => ops.mut(ex.id, { video: e.target.value })} />
+            <input className="cc-in" type="number" min={1} value={ex.sets} onChange={(e) => ops.mut(ex.id, { sets: Math.max(1, Number(e.target.value)) })} />
+            {repRange || ex.scheme === "Accessory" || isAmrap ? (
+              <select className="cc-in" value={ex.reps} onChange={(e) => ops.mut(ex.id, { reps: e.target.value, ...(e.target.value === AMRAP_REPS ? { intensity: "rpe" as IntensityType } : {}) })}>
+                {!REP_RANGES.includes(ex.reps) && ex.reps !== AMRAP_REPS && <option value={ex.reps}>{ex.reps || "—"}</option>}
+                {REP_RANGES.map((r) => <option key={r} value={r}>{r}</option>)}
+                <option value={AMRAP_REPS}>AMRAP</option>
+              </select>
+            ) : (
+              <input className="cc-in" list="reps-opts" value={ex.reps} onChange={(e) => ops.mut(ex.id, { reps: e.target.value })} />
+            )}
+            {isAmrap ? (
+              <div className="cc-in" style={{ display: "grid", placeItems: "center", color: "var(--muted)", font: "500 10px/1 var(--font-body)", letterSpacing: ".05em" }} title="AMRAP is RPE-based — enter the goal RPE in the Suggest column.">RPE</div>
+            ) : (
+              <select
+                className="cc-in"
+                value={ex.intensity === "load" ? "fixed" : ex.intensity}
+                onChange={(e) => ops.mut(ex.id, { intensity: e.target.value as IntensityType, ...(e.target.value === "failure" ? { value: "" } : {}) })}
+              >
+                <option value="rpe">RPE</option>
+                <option value="percent">%1RM</option>
+                <option value="fixed">Load</option>
+                <option value="failure">Failure</option>
+                <option value="seconds">Seconds</option>
+              </select>
+            )}
+            {isAmrap ? (
+              <input className="cc-in" value={ex.value} placeholder="load kg" title="Fixed working load (kg) for the AMRAP set — the athlete logs the reps they hit." onChange={(e) => ops.mut(ex.id, { value: e.target.value })} />
+            ) : ex.intensity === "failure" ? (
+              <div className="cc-in" style={{ display: "grid", placeItems: "center", color: "var(--muted)", font: "500 10px/1 var(--font-body)", letterSpacing: ".05em" }}>TO FAILURE</div>
+            ) : ex.intensity === "seconds" ? (
+              <input className="cc-in" value={ex.value} placeholder="secs" onChange={(e) => ops.mut(ex.id, { value: e.target.value })} />
+            ) : ex.intensity === "rpe" ? (
+              <input className="cc-in" list="rpe-opts" value={ex.value} placeholder="RPE" onChange={(e) => ops.mut(ex.id, { value: e.target.value })} />
+            ) : ex.intensity === "percent" ? (
+              <input className="cc-in" value={ex.value} placeholder="%" onChange={(e) => ops.mut(ex.id, { value: e.target.value })} />
+            ) : (
+              <input className="cc-in" value={ex.value} placeholder="kg" onChange={(e) => ops.mut(ex.id, { value: e.target.value })} />
+            )}
+            {isAmrap ? (
+              <input className="cc-in" list="rpe-opts" value={ex.goalRpe ?? ""} placeholder="goal RPE" title="Goal RPE at the fixed load — advisory. The athlete only logs the reps they hit." onChange={(e) => ops.mut(ex.id, { goalRpe: e.target.value })} />
+            ) : ex.intensity === "fixed" || ex.intensity === "load" || ex.intensity === "seconds" ? (
+              <div className="cc-in" style={{ display: "grid", placeItems: "center", color: "var(--muted)" }}>—</div>
+            ) : (
+              <input className="cc-in" value={ex.suggest ?? ""} placeholder="kg" title="Suggested working weight (kg) shown to the athlete as a hint (not a cap)." onChange={(e) => ops.mut(ex.id, { suggest: e.target.value })} />
+            )}
+            <select className="cc-in cc-in-scheme" value={ex.scheme} onChange={(e) => ops.mut(ex.id, { scheme: e.target.value, ...(e.target.value === "Timed" ? { intensity: "seconds" as IntensityType, value: ex.intensity === "seconds" ? ex.value : "" } : {}) })}>
+              {!SCHEMES.includes(ex.scheme as (typeof SCHEMES)[number]) && <option value={ex.scheme}>{ex.scheme || "—"}</option>}
+              {SCHEMES.map((s) => <option key={s} value={s}>{s}</option>)}
+            </select>
+            <div className="cc-row-ctl">
+              <button title="Up" onClick={() => ops.nudge(ex.id, -1)}>↑</button>
+              <button title="Down" onClick={() => ops.nudge(ex.id, 1)}>↓</button>
+              <button title="Remove" onClick={() => ops.remove(ex.id)}>×</button>
+            </div>
+          </div>
+        </div>
+        );
+      })}
+      <button className="cc-add-ex" onClick={ops.add}>{ops.addLabel}</button>
+      </div>
+  );
+
+  // ---- the week's pain alternative (one per week, not tied to a day) ----
+  const mutPain = (fn: (rows: ExRow[]) => ExRow[]) => mutWeek((w) => ({ ...w, pain: fn(w.pain ?? []) }));
+  const painOps: AltOps = {
+    mut: (exId, patch) => mutPain((rows) => rows.map((e) => (e.id === exId ? { ...e, ...patch } : e))),
+    nudge: (exId, dir) =>
+      mutPain((rows) => {
+        const list = [...rows];
+        const i = list.findIndex((e) => e.id === exId);
+        const j = i + dir;
+        if (i < 0 || j < 0 || j >= list.length) return rows;
+        [list[i], list[j]] = [list[j], list[i]];
+        return list;
+      }),
+    remove: (exId) => mutPain((rows) => rows.filter((e) => e.id !== exId)),
+    add: () => mutPain((rows) => [...rows, blankRow()]),
+    addLabel: "+ Add exercise to the pain alternative",
+  };
 
   // ---- day ops ----
   const clearDay = (dayId: string) => mutDay(dayId, (d) => ({ ...d, rest: true, exercises: [] }));
@@ -714,7 +814,7 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
     // Default it to THIS week so a freshly-built session goes live today, and persist
     // the date onto the week so it stays dated.
     const effStart = week.startDate ?? mondayOf(localIso(new Date()));
-    if (live) publishProgramWeek(athleteId, toTemplate(week), { blockStart: effStart, weekStartsOn: startWeekday({ ...week, startDate: effStart }) ?? undefined, blockName: meso.name, weekName: week.name, onlyUpcoming });
+    if (live) publishProgramWeek(athleteId, toTemplate(week), { blockStart: effStart, weekStartsOn: startWeekday({ ...week, startDate: effStart }) ?? undefined, blockName: meso.name, weekName: week.name, onlyUpcoming, pain: toPainTemplate(week) });
     // any exercises typed here should exist in the shared database (batched)
     ensureManyInDb(week.days.flatMap((d) => d.exercises.map((ex) => ({ name: ex.name, mainLift: ex.mainLift }))));
     mutProgram((p) => {
@@ -752,7 +852,7 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
     if (live) {
       // Bulk publish always preserves already-logged days (the recommended, safe path).
       for (const w of weeks) {
-        publishProgramWeek(athleteId, toTemplate(w), { blockStart: w.startDate, weekStartsOn: startWeekday(w) ?? undefined, blockName: meso.name, weekName: w.name, onlyUpcoming: true });
+        publishProgramWeek(athleteId, toTemplate(w), { blockStart: w.startDate, weekStartsOn: startWeekday(w) ?? undefined, blockName: meso.name, weekName: w.name, onlyUpcoming: true, pain: toPainTemplate(w) });
       }
     }
     ensureManyInDb(weeks.flatMap((w) => w.days.flatMap((d) => d.exercises.map((ex) => ({ name: ex.name, mainLift: ex.mainLift })))));
@@ -1352,86 +1452,40 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
                         <span className="cc-day-sub">the athlete can pick this instead of A · {d.alt.length} exercises</span>
                         <button className="cc-xbtn" onClick={() => removeAlt(d.id)}>Remove Option B</button>
                       </div>
-                      <div className="cc-ex-scroll">
-                      <div className="cc-ex-cols cc-ex-colhead">
-                        <span>Exercise · cue</span><span>Video</span><span>Sets</span><span>Reps</span><span>Intensity</span><span>Value</span><span>Suggest kg</span><span>Scheme</span><span style={{ textAlign: "right" }}>Move · ×</span>
-                      </div>
-                      {d.alt.map((ex) => {
-                        const isAmrap = isAmrapReps(ex.reps);
-                        return (
-                        <div key={ex.id} className="cc-ex-row">
-                          <div className="cc-ex-cols">
-                            <div className="cc-ex-grip">
-                              <input className="cc-ex-name" list="ex-db" value={ex.name} onChange={(e) => altMutRow(d.id, ex.id, { name: e.target.value.toUpperCase() })} onBlur={(e) => ensureInDb(e.target.value, ex.mainLift)} />
-                              <input className="cc-ex-cue" placeholder="coach cue" value={ex.cue} onChange={(e) => altMutRow(d.id, ex.id, { cue: e.target.value })} />
-                            </div>
-                            <input className="cc-in" placeholder="url" value={ex.video} onChange={(e) => altMutRow(d.id, ex.id, { video: e.target.value })} />
-                            <input className="cc-in" type="number" min={1} value={ex.sets} onChange={(e) => altMutRow(d.id, ex.id, { sets: Math.max(1, Number(e.target.value)) })} />
-                            {repRange || ex.scheme === "Accessory" || isAmrap ? (
-                              <select className="cc-in" value={ex.reps} onChange={(e) => altMutRow(d.id, ex.id, { reps: e.target.value, ...(e.target.value === AMRAP_REPS ? { intensity: "rpe" as IntensityType } : {}) })}>
-                                {!REP_RANGES.includes(ex.reps) && ex.reps !== AMRAP_REPS && <option value={ex.reps}>{ex.reps || "—"}</option>}
-                                {REP_RANGES.map((r) => <option key={r} value={r}>{r}</option>)}
-                                <option value={AMRAP_REPS}>AMRAP</option>
-                              </select>
-                            ) : (
-                              <input className="cc-in" list="reps-opts" value={ex.reps} onChange={(e) => altMutRow(d.id, ex.id, { reps: e.target.value })} />
-                            )}
-                            {isAmrap ? (
-                              <div className="cc-in" style={{ display: "grid", placeItems: "center", color: "var(--muted)", font: "500 10px/1 var(--font-body)", letterSpacing: ".05em" }} title="AMRAP is RPE-based — enter the goal RPE in the Suggest column.">RPE</div>
-                            ) : (
-                              <select
-                                className="cc-in"
-                                value={ex.intensity === "load" ? "fixed" : ex.intensity}
-                                onChange={(e) => altMutRow(d.id, ex.id, { intensity: e.target.value as IntensityType, ...(e.target.value === "failure" ? { value: "" } : {}) })}
-                              >
-                                <option value="rpe">RPE</option>
-                                <option value="percent">%1RM</option>
-                                <option value="fixed">Load</option>
-                                <option value="failure">Failure</option>
-                                <option value="seconds">Seconds</option>
-                              </select>
-                            )}
-                            {isAmrap ? (
-                              <input className="cc-in" value={ex.value} placeholder="load kg" title="Fixed working load (kg) for the AMRAP set — the athlete logs the reps they hit." onChange={(e) => altMutRow(d.id, ex.id, { value: e.target.value })} />
-                            ) : ex.intensity === "failure" ? (
-                              <div className="cc-in" style={{ display: "grid", placeItems: "center", color: "var(--muted)", font: "500 10px/1 var(--font-body)", letterSpacing: ".05em" }}>TO FAILURE</div>
-                            ) : ex.intensity === "seconds" ? (
-                              <input className="cc-in" value={ex.value} placeholder="secs" onChange={(e) => altMutRow(d.id, ex.id, { value: e.target.value })} />
-                            ) : ex.intensity === "rpe" ? (
-                              <input className="cc-in" list="rpe-opts" value={ex.value} placeholder="RPE" onChange={(e) => altMutRow(d.id, ex.id, { value: e.target.value })} />
-                            ) : ex.intensity === "percent" ? (
-                              <input className="cc-in" value={ex.value} placeholder="%" onChange={(e) => altMutRow(d.id, ex.id, { value: e.target.value })} />
-                            ) : (
-                              <input className="cc-in" value={ex.value} placeholder="kg" onChange={(e) => altMutRow(d.id, ex.id, { value: e.target.value })} />
-                            )}
-                            {isAmrap ? (
-                              <input className="cc-in" list="rpe-opts" value={ex.goalRpe ?? ""} placeholder="goal RPE" title="Goal RPE at the fixed load — advisory. The athlete only logs the reps they hit." onChange={(e) => altMutRow(d.id, ex.id, { goalRpe: e.target.value })} />
-                            ) : ex.intensity === "fixed" || ex.intensity === "load" || ex.intensity === "seconds" ? (
-                              <div className="cc-in" style={{ display: "grid", placeItems: "center", color: "var(--muted)" }}>—</div>
-                            ) : (
-                              <input className="cc-in" value={ex.suggest ?? ""} placeholder="kg" title="Suggested working weight (kg) shown to the athlete as a hint (not a cap)." onChange={(e) => altMutRow(d.id, ex.id, { suggest: e.target.value })} />
-                            )}
-                            <select className="cc-in cc-in-scheme" value={ex.scheme} onChange={(e) => altMutRow(d.id, ex.id, { scheme: e.target.value, ...(e.target.value === "Timed" ? { intensity: "seconds" as IntensityType, value: ex.intensity === "seconds" ? ex.value : "" } : {}) })}>
-                              {!SCHEMES.includes(ex.scheme as (typeof SCHEMES)[number]) && <option value={ex.scheme}>{ex.scheme || "—"}</option>}
-                              {SCHEMES.map((s) => <option key={s} value={s}>{s}</option>)}
-                            </select>
-                            <div className="cc-row-ctl">
-                              <button title="Up" onClick={() => altNudge(d.id, ex.id, -1)}>↑</button>
-                              <button title="Down" onClick={() => altNudge(d.id, ex.id, 1)}>↓</button>
-                              <button title="Remove" onClick={() => altRemoveRow(d.id, ex.id)}>×</button>
-                            </div>
-                          </div>
-                        </div>
-                        );
-                      })}
-                      <button className="cc-add-ex" onClick={() => altAddRow(d.id)}>+ Add exercise to Option B</button>
-                      </div>
+                      {renderAltRows(d.alt, { mut: (exId, patch) => altMutRow(d.id, exId, patch), nudge: (exId, dir) => altNudge(d.id, exId, dir), remove: (exId) => altRemoveRow(d.id, exId), add: () => altAddRow(d.id), addLabel: "+ Add exercise to Option B" })}
                     </div>
                   )}
                 </div>
               </div>
             ),
           )}
+          {/* ---- the week's pain alternative ---- */}
+          <div className="cc-day" style={{ borderStyle: week.pain ? "solid" : "dashed" }}>
+            <div className="cc-day-head">
+              <span className="cc-day-name">🩹 Pain alternative</span>
+              <span className="cc-day-sub">
+                {week.pain ? `${week.pain.length} exercises · the athlete can swap ONE training day this week for this session` : "optional · one extra session per week, not tied to a day — for when pain is too high"}
+              </span>
+            </div>
+            {week.pain === undefined ? (
+              <button className="cc-xbtn cc-add-alt" onClick={() => mutWeek((w) => ({ ...w, pain: [blankRow()] }))}>+ Add pain alternative for this week</button>
+            ) : (
+              <div className="cc-alt">
+                <div className="cc-alt-head">
+                  <span className="cc-alt-badge">🩹 PAIN ALT</span>
+                  <span className="cc-day-sub">shown on every training day of this week · usable once</span>
+                  <button className="cc-xbtn" onClick={() => mutWeek((w) => ({ ...w, pain: undefined, painNote: undefined }))}>Remove</button>
+                </div>
+                <textarea
+                  className="cc-day-note"
+                  placeholder="Note for the athlete — e.g. “Pick this if your back is flaring up: no axial loading today.”"
+                  value={week.painNote ?? ""}
+                  onChange={(e) => mutWeek((w) => ({ ...w, painNote: e.target.value }))}
+                />
+                {renderAltRows(week.pain, painOps)}
+              </div>
+            )}
+          </div>
         </section>
 
         {/* ---------------- right: exercise database ---------------- */}

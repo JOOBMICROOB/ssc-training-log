@@ -24,6 +24,8 @@ import {
   type MainLift,
   fmtLastSet,
   summarizeLastSets,
+  type SessionOption,
+  type ExerciseTemplate,
 } from "../program/program";
 import { epleyE1rm } from "../calc/epley";
 import { mergeBlockNotes, type BlockNote } from "../program/blockNotes";
@@ -43,6 +45,10 @@ export type CheckinScores = {
   training: number; sleep: number; nutrition: number;
   stress: number; overall: number; motivation: number; pain: number;
 };
+
+/** A week's pain alternative: one extra session, not tied to a day, that the athlete
+ *  may swap in for ONE training day of that week when pain is too high. */
+export type PainAlt = { exercises: ExerciseTemplate[]; note?: string };
 
 export type DashboardData = {
   weekStartsOn: Weekday;
@@ -109,7 +115,7 @@ export type DashboardData = {
   // Dated weeks the coach published, keyed by each week's start date. The app
   // resolves the week whose start is on/before a given date, so making weeks in
   // advance never changes what's "current" — the date does.
-  publishedWeeks?: Record<string, { week: WeekTemplate; blockName?: string; weekName?: string }>;
+  publishedWeeks?: Record<string, { week: WeekTemplate; blockName?: string; weekName?: string; pain?: PainAlt }>;
   // The coach's notes per block (e.g. a Loom summary), split per lift. Keyed by the
   // coach's block id; merged per block by updatedAt so no device can drop a newer one.
   blockNotes?: Record<string, BlockNote>;
@@ -148,7 +154,7 @@ export type DashboardData = {
   // sees their attempts + the coach's live meet-day ticks. Keyed by competition id.
   attemptPlans?: Record<string, unknown>;
   // The athlete's A/B session pick per date, when a day has an Option B.
-  sessionChoice?: Record<string, "A" | "B">;
+  sessionChoice?: Record<string, SessionOption>;
   // Coach-set time off + events for this athlete — shown on the coach calendar
   // and on the athlete's own calendar + dashboard. `endDate` (inclusive) makes a
   // multi-day span like a holiday; omit it for a single-day event.
@@ -503,7 +509,7 @@ export function buildDashboardModel(data: DashboardData, today = new Date()): Da
   const tpl = templateForDate(data, iso(today));
   const curMeta = weekMetaForDate(data, iso(today));
   // Sets/RPE come from the real training log — only sessions due so far this week.
-  const counts = dueSoFarAdherence(tpl, data.programLogs ?? {}, data.weekStartsOn, iso(today), data.loggedDays);
+  const counts = dueSoFarAdherence(tpl, data.programLogs ?? {}, data.weekStartsOn, iso(today), data.loggedDays, (dt) => data.sessionChoice?.[dt] ?? "A");
   const adherence = computeAdherence({
     setsDone: counts.setsDone,
     setsTotal: counts.setsTotal,
@@ -655,7 +661,7 @@ export function finalizeWeeklyAdherence(athleteId: string, today = new Date()) {
   let wk = data.lastSnapshotWeek;
   for (let guard = 0; wk < currentWeekStart && guard < 60; guard++) {
     if (!history.some((h) => h.weekStart === wk)) {
-      const counts = fullWeekCounts(data.programWeek ?? DEFAULT_WEEK, data.programLogs ?? {}, wk, data.loggedDays);
+      const counts = fullWeekCounts(data.programWeek ?? DEFAULT_WEEK, data.programLogs ?? {}, wk, data.loggedDays, (dt) => data.sessionChoice?.[dt] ?? "A");
       const end = addDays(wk, 7);
       const bwDays = new Set(
         (data.bwEntries ?? []).filter((e) => e.date >= wk && e.date < end).map((e) => e.date),
@@ -707,7 +713,12 @@ export function hasProgramForDate(d: DashboardData, date: string): boolean {
 /** The template that drives this athlete's sessions on a given date. */
 export function templateForDate(d: DashboardData, date: string): WeekTemplate {
   const k = weekKeyForDate(d, date);
-  if (k && d.publishedWeeks?.[k]) return d.publishedWeeks[k].week;
+  if (k && d.publishedWeeks?.[k]) {
+    const e = d.publishedWeeks[k];
+    // The week's pain alternative rides along on every training day of that week.
+    if (!e.pain?.exercises?.length) return e.week;
+    return e.week.map((day) => (day && !day.rest ? { ...day, pain: e.pain!.exercises, painNote: e.pain!.note } : day));
+  }
   // No dated week covers this date. If the athlete has dated weeks at all, this date
   // is simply outside their program → an empty (all-rest) week. Only the legacy
   // single-week path falls back to `programWeek`.
@@ -841,8 +852,9 @@ function applyGymHistory(d: DashboardData, s: Session, date: string) {
       if (sessionGymOf(d, d2) !== gymId) continue;
       const tpl = d.loggedDays?.[d2] ?? templateForDate(d, d2)[new Date(`${d2}T00:00:00`).getDay()];
       if (!tpl || tpl.rest) continue;
-      const prefix = d.sessionChoice?.[d2] === "B" && tpl.alt?.length ? "B" : "";
-      const list = (prefix ? tpl.alt : tpl.exercises) ?? [];
+      const choice = d.sessionChoice?.[d2];
+      const prefix = choice === "P" && tpl.pain?.length ? "P" : choice === "B" && tpl.alt?.length ? "B" : "";
+      const list = (prefix === "P" ? tpl.pain : prefix === "B" ? tpl.alt : tpl.exercises) ?? [];
       const idx = list.findIndex((x) => x.name.trim().toLowerCase() === name);
       if (idx < 0) continue;
       const real = list[idx].sets.some((_, si) => { const p = logs[d2]?.sets?.[`${prefix}${idx}_${si}`]; return p?.weightKg != null && !p.prefill; });
@@ -922,6 +934,7 @@ export function exerciseBests(athleteId: string, gymId?: string): Map<string, Ex
       );
     scan(day.exercises, "");
     scan(day.alt, "B");
+    scan(day.pain, "P");
   }
   return best;
 }
@@ -959,19 +972,41 @@ export function bestLabel(name: string, mainLift: MainLift | null, bests: Map<st
 }
 
 /** The athlete's A/B pick for a given day (Option B = the injury alternative). */
-export function setSessionChoice(athleteId: string, date: string, option: "A" | "B") {
+/**
+ * The athlete's pick for a day: the planned session (A), the day's Option B, or the
+ * week's pain alternative (P). P can be used on ONE day per week — returns the date
+ * it's already used on instead of applying it.
+ */
+export function setSessionChoice(athleteId: string, date: string, option: SessionOption): { ok: true } | { ok: false; usedOn: string } {
   const d = getDashboard(athleteId);
+  if (option === "P") {
+    const usedOn = painUsedOn(athleteId, date);
+    if (usedOn) return { ok: false, usedOn };
+  }
   save(athleteId, { ...d, sessionChoice: { ...(d.sessionChoice ?? {}), [date]: option } });
+  return { ok: true };
+}
+
+/** Another day in the same program week that already uses the pain alternative. */
+export function painUsedOn(athleteId: string, date: string): string | null {
+  const d = getDashboard(athleteId);
+  const k = weekKeyForDate(d, date);
+  if (!k) return null;
+  for (let i = 0; i < 7; i++) {
+    const day = addDays(k, i);
+    if (day !== date && d.sessionChoice?.[day] === "P") return day;
+  }
+  return null;
 }
 
 export function getWeekFor(athleteId: string, ref: string, today = todayISO()): WeekDay[] {
   const d = getDashboard(athleteId);
-  return getWeek(templateForDate(d, ref), d.programLogs ?? {}, d.weekStartsOn, ref, today, d.loggedDays, (date) => templateForDate(d, date));
+  return getWeek(templateForDate(d, ref), d.programLogs ?? {}, d.weekStartsOn, ref, today, d.loggedDays, (date) => templateForDate(d, date), (date) => d.sessionChoice?.[date] ?? "A");
 }
 
 export function getMonthFor(athleteId: string, year: number, month: number, today = todayISO()): MonthCell[] {
   const d = getDashboard(athleteId);
-  return getMonth(templateForDate(d, today), d.programLogs ?? {}, year, month, today, d.loggedDays, (date) => templateForDate(d, date));
+  return getMonth(templateForDate(d, today), d.programLogs ?? {}, year, month, today, d.loggedDays, (date) => templateForDate(d, date), (date) => d.sessionChoice?.[date] ?? "A");
 }
 
 /**
@@ -1062,7 +1097,7 @@ export function publishProgramWeek(
   // `onlyUpcoming`: when re-publishing a week the athlete has partly logged, keep the
   // days they already logged exactly as published and only apply the new plan to the
   // still-open days — so nothing they've done is touched.
-  opts: { blockStart?: string; weekStartsOn?: number; blockName?: string; weekName?: string; onlyUpcoming?: boolean } = {},
+  opts: { blockStart?: string; weekStartsOn?: number; blockName?: string; weekName?: string; onlyUpcoming?: boolean; pain?: PainAlt } = {},
 ) {
   const d = getDashboard(athleteId);
   const weekStart = opts.blockStart;
@@ -1080,7 +1115,7 @@ export function publishProgramWeek(
       });
     }
   }
-  if (weekStart) published[weekStart] = { week: toStore, blockName: opts.blockName, weekName: opts.weekName };
+  if (weekStart) published[weekStart] = { week: toStore, blockName: opts.blockName, weekName: opts.weekName, ...(opts.pain?.exercises.length ? { pain: opts.pain } : {}) };
   // Fixed loads are logged on publish so they show + count on both apps.
   const programLogs = weekStart ? prelogFixedLoads(d.programLogs ?? {}, toStore, weekStart) : d.programLogs;
 

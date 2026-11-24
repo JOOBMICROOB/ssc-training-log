@@ -18,6 +18,7 @@ import {
   repMaxRows,
   athleteHasProgramOn,
   getGyms,
+  painUsedOn,
   sessionGymFor,
   setSessionGym,
   type ExBest,
@@ -98,8 +99,10 @@ function dayButtons(week: ReturnType<typeof getWeekFor>, selected: string): stri
     .join("");
 }
 
-function setRow(ex: SessionExercise, ei: number, st: LoggedSet, si: number, locked: boolean, hideLastWeek = false): string {
-  const key = `${ei}_${si}`;
+function setRow(ex: SessionExercise, st: LoggedSet, si: number, locked: boolean, hideLastWeek = false): string {
+  // The set's own log key — "0_1" for the planned session, "B0_1" / "P0_1" for Option B
+  // or the pain alternative — so each session's sets are stored and read in one place.
+  const key = st.key;
   const lwNum = st.lastWeekKg ?? NaN;
   const loadNum = st.targetLoad ? parseFloat(st.targetLoad.replace(",", ".")) : NaN;
   // Advisory suggested load (RPE / % rows) — a starting hint, never a cap.
@@ -377,11 +380,11 @@ function exerciseBlock(ex: SessionExercise, ei: number, expanded: boolean, locke
     </div>
     <span style="flex:0 0 auto;font-size:11px;color:rgb(var(--a-accent2-rgb));">${expanded ? "▴" : "▾"}</span>
   </button>`;
-  const body = expanded ? ex.sets.map((st, si) => setRow(ex, ei, st, si, locked, !!bests)).join("") : "";
+  const body = expanded ? ex.sets.map((st, si) => setRow(ex, st, si, locked, !!bests)).join("") : "";
   return `<div>${header}${body}</div>`;
 }
 
-function bodyMarkup(week: ReturnType<typeof getWeekFor>, session: Session, selected: string, isOpen: (ei: number) => boolean, bests: Map<string, ExBest> | null, noProgram = false, gymChip = ""): string {
+function bodyMarkup(week: ReturnType<typeof getWeekFor>, session: Session, selected: string, isOpen: (ei: number) => boolean, bests: Map<string, ExBest> | null, noProgram = false, gymChip = "", painUsed: string | null = null): string {
   // The calendar trigger lives in the day row so it's ALWAYS reachable — including
   // on rest days and weeks with no program — letting the athlete jump to any past
   // (or future) week even when the current one has nothing scheduled.
@@ -411,7 +414,9 @@ function bodyMarkup(week: ReturnType<typeof getWeekFor>, session: Session, selec
       ${refToggle}${gymChip}
     </div>
   </div>`;
-  const altBlock = session.hasAlt ? altSelector(session) : "";
+  // The week's pain alternative replaces the whole day, so the A/B choice hides while it's on.
+  const altBlock = session.option === "P" ? "" : session.hasAlt ? altSelector(session) : "";
+  const painBlock = painControl(session, painUsed);
   const exercises = session.exercises.map((ex, ei) => exerciseBlock(ex, ei, isOpen(ei), session.confirmed, bests)).join("");
   // Coach-prescribed cardio — the athlete logs type / time / distance / RPE.
   const CARDIO_LABEL: Record<string, string> = { time: "TIME", distance: "DISTANCE", interval: "INTERVAL" };
@@ -444,7 +449,7 @@ function bodyMarkup(week: ReturnType<typeof getWeekFor>, session: Session, selec
         }).join("")}
       </div>`
     : "";
-  return dayRow + title + altBlock + exercises + cardioBlock;
+  return dayRow + title + painBlock + altBlock + exercises + cardioBlock;
 }
 
 /** Option A / Option B toggle + the coach's note, shown when the day has an alternate session. */
@@ -460,6 +465,31 @@ function altSelector(session: Session): string {
     <div style="display:flex;gap:6px;">${btn("A")}${btn("B")}</div>
     ${note}
   </div>`;
+}
+
+/**
+ * The week's pain alternative: one extra session (not tied to a day) the athlete may
+ * do instead of ONE training day this week when pain is too high. Off → a quiet
+ * offer; on → a banner + the coach's note + a way back; used on another day → info.
+ */
+function painControl(session: Session, usedOn: string | null): string {
+  if (!session.hasPain) return "";
+  if (session.option === "P") {
+    const note = session.note
+      ? `<div style="margin-top:8px;font:400 13px/1.45 Barlow,sans-serif;color:rgb(122,84,24);"><span style="display:block;font:600 10px/1 Barlow,sans-serif;letter-spacing:.14em;color:rgb(160,120,60);margin-bottom:4px;">FROM YOUR COACH</span>${escapeHtml(session.note)}</div>`
+      : "";
+    return `<div style="flex:0 0 auto;margin-bottom:12px;padding:11px 12px;border-radius:12px;border:1.5px solid rgba(201,138,30,.55);background:rgba(201,138,30,.1);">
+      <div style="font:600 14px/1.2 'Barlow Condensed',sans-serif;letter-spacing:.06em;color:rgb(150,98,16);">🩹 PAIN ALTERNATIVE</div>
+      <div style="margin-top:3px;font:400 11.5px/1.4 Barlow,sans-serif;color:rgb(122,84,24);">This replaces today's planned session. You can use it once this week.</div>
+      ${note}
+      <button data-pain="off" style="margin-top:10px;padding:8px 12px;border:1px solid rgba(150,98,16,.45);border-radius:9px;background:transparent;color:rgb(150,98,16);font:600 11px/1 'Barlow Condensed',sans-serif;letter-spacing:.1em;cursor:pointer;">↩ BACK TO THE PLANNED SESSION</button>
+    </div>`;
+  }
+  if (usedOn) {
+    const when = new Date(`${usedOn}T00:00:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "short" });
+    return `<div style="flex:0 0 auto;margin-bottom:10px;font:400 10.5px/1.4 Barlow,sans-serif;letter-spacing:.04em;color:rgb(150,158,168);">🩹 Pain alternative already used this week (${when}).</div>`;
+  }
+  return `<button data-pain="on" style="flex:0 0 auto;align-self:flex-start;margin-bottom:10px;padding:6px 10px;border:1px dashed rgba(201,138,30,.55);border-radius:9px;background:transparent;color:rgb(150,98,16);font:600 10.5px/1.2 Barlow,sans-serif;letter-spacing:.04em;cursor:pointer;text-align:left;">🩹 Pain too high? Do this week's alternative session instead</button>`;
 }
 
 /** Blurred lock screen for a future week the athlete hasn't earned yet. */
@@ -828,7 +858,7 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
       return;
     }
 
-    if (body) body.innerHTML = bodyMarkup(week, session, selected, (ei) => isExOpen(session, ei), showBests ? exerciseBests(athleteId, sessionGymFor(athleteId, selected)) : null, false, gymChip());
+    if (body) body.innerHTML = bodyMarkup(week, session, selected, (ei) => isExOpen(session, ei), showBests ? exerciseBests(athleteId, sessionGymFor(athleteId, selected)) : null, false, gymChip(), painUsedOn(athleteId, selected));
 
     // Pain (defaults to None / 0) + session RPE buttons — open the picker on tap.
     const painVal = host.querySelector<HTMLElement>("#painVal");
@@ -906,7 +936,7 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
   // — all-time best, last week, the prescribed/suggested load. A log far above it
   // is almost always a typo (10 → 100), so we confirm before writing it.
   const refWeight = (key: string): number => {
-    const m = key.match(/^B?(\d+)_(\d+)$/);
+    const m = key.match(/^[BP]?(\d+)_(\d+)$/);
     if (!m) return 0;
     const session = getSessionFor(athleteId, selected);
     const ex = session.exercises[Number(m[1])];
@@ -977,6 +1007,26 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
     if (dayBtn) { selected = dayBtn.dataset.day!; manualOpen.clear(); return render(); }
     const gotoBtn = t.closest<HTMLElement>("[data-goto]");
     if (gotoBtn) { selected = gotoBtn.dataset.goto!; manualOpen.clear(); return render(); }
+    // The week's pain alternative: swap this day for it (once per week), or back.
+    const painSwap = t.closest<HTMLElement>("[data-pain]");
+    if (painSwap) {
+      if (!unlockGate()) return;
+      const s = getSessionFor(athleteId, selected);
+      if (painSwap.dataset.pain === "on") {
+        if (s.loggedCount > 0 && !confirm("Switch to the pain alternative? What you logged for the planned session stays saved, but today counts as the pain alternative.")) return;
+        const r = setSessionChoice(athleteId, selected, "P");
+        if (!r.ok) {
+          const when = new Date(`${r.usedOn}T00:00:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "short" });
+          showToast(`You already used this week's pain alternative on ${when}.`);
+          return;
+        }
+      } else {
+        if (s.loggedCount > 0 && !confirm("Back to the planned session? What you logged in the pain alternative stays saved.")) return;
+        setSessionChoice(athleteId, selected, "A");
+      }
+      manualOpen.clear();
+      return render();
+    }
     const optBtn = t.closest<HTMLElement>("[data-opt]");
     if (optBtn) {
       setSessionChoice(athleteId, selected, optBtn.dataset.opt as "A" | "B");

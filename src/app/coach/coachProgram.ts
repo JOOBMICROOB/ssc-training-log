@@ -84,7 +84,9 @@ export function setExerciseRpe(name: string, mode: RpeMode) {
   else saveExercises([{ id: uid("ex"), name: name.trim(), group: inferGroup(inferLift(name)), rpe: mode }, ...list]);
 }
 export type Day = { id: string; weekday: number; rest: boolean; exercises: ExRow[]; alt?: ExRow[]; note?: string; cardio?: CardioItem[] };
-export type Week = { id: string; name: string; status: "draft" | "published"; days: Day[]; startDate?: string; hidden?: boolean };
+// `pain`: the week's pain alternative — one extra session, not tied to a day, that the
+// athlete may swap in for ONE training day of the week when pain is too high.
+export type Week = { id: string; name: string; status: "draft" | "published"; days: Day[]; startDate?: string; hidden?: boolean; pain?: ExRow[]; painNote?: string };
 export type Mesocycle = { id: string; name: string; color: string; weeks: Week[]; hidden?: boolean };
 export type Program = { athleteId: string; mesocycles: Mesocycle[]; currentWeekId?: string; seedVersion?: number };
 
@@ -283,6 +285,12 @@ export function toTemplate(week: Week): WeekTemplate {
     const alt = day.alt && day.alt.length ? day.alt.map(rowToEx) : undefined;
     return { rest: false, exercises: day.exercises.map(rowToEx), alt, note: day.note?.trim() || undefined, cardio: cardio && cardio.length ? cardio : undefined };
   });
+}
+
+/** The week's pain alternative as the athlete receives it (undefined when none). */
+export function toPainTemplate(week: Week): { exercises: ExerciseTemplate[]; note?: string } | undefined {
+  const rows = (week.pain ?? []).filter((r) => r.name.trim());
+  return rows.length ? { exercises: rows.map(rowToEx), note: week.painNote?.trim() || undefined } : undefined;
 }
 
 function daysFromDefault(): Day[] {
@@ -640,12 +648,18 @@ function scale(v: string, pct: number): string {
  * back-downs — every exercise except each day's opening (top) movement, floored
  * at one set — and take a touch off RPE. Mirrors how a real deload is written.
  */
+/** A new week keeps the week's pain alternative (as-is, fresh ids) — it's there every week. */
+function copyPain(src: Week): Pick<Week, "pain" | "painNote"> {
+  return src.pain ? { pain: src.pain.map((ex) => ({ ...ex, id: uid("ex") })), painNote: src.painNote } : {};
+}
+
 export function deloadWeek(src: Week, name: string): Week {
   return {
     id: uid("wk"),
     name,
     status: "draft",
     startDate: nextWeekStart(src.startDate),
+    ...copyPain(src),
     days: src.days.map((d) => ({
       ...d,
       id: uid("day"),
@@ -678,6 +692,7 @@ export function progressWeek(src: Week, name: string, opts: ProgressOpts = {}): 
     name,
     status: "draft",
     startDate: nextWeekStart(src.startDate),
+    ...copyPain(src),
     days: src.days.map((d) => ({
       ...d,
       id: uid("day"),

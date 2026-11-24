@@ -57,7 +57,13 @@ export type DayTemplate = {
   alt?: ExerciseTemplate[]; // optional Option B session (e.g. an injury alternative)
   note?: string; // coach's word of info shown above the A/B picker
   cardio?: CardioItem[]; // coach-prescribed cardio for the day
+  // The week's pain alternative (one per week, not tied to a day): attached to every
+  // training day of that week, so the athlete can swap ONE day for it.
+  pain?: ExerciseTemplate[];
+  painNote?: string;
 };
+/** A = the planned session, B = the day's Option B, P = the week's pain alternative. */
+export type SessionOption = "A" | "B" | "P";
 export type WeekTemplate = DayTemplate[]; // length 7, index by weekday 0=Sun … 6=Sat
 
 export type SetLog = {
@@ -151,8 +157,9 @@ export type Session = {
   startedAt: number | null; // ms when the 2nd set was logged (the session's clock start)
   editedAt: number | null; // ms of the last edit (auto-lock is 2h after this)
   hasAlt: boolean; // an Option B exists for this day
+  hasPain: boolean; // this week has a pain alternative the athlete can swap in
   note: string; // coach's info for the day (shown above the A/B picker)
-  option: "A" | "B"; // which session this is
+  option: SessionOption; // which session this is
   cardio: SessionCardio[]; // coach-prescribed cardio + the athlete's log (may be empty)
 };
 
@@ -220,7 +227,7 @@ export function fmtLastSet(p: SetLog, prescribedReps: string | undefined): strin
   return `${isFinite(reps) ? `${reps} × ` : ""}${fmtKg(p.weightKg as number)} kg${p.rpe != null ? ` @ RPE ${String(p.rpe).replace(".", ",")}` : ""}`;
 }
 
-export function getSession(template: WeekTemplate, logs: ProgramLogs, date: string, option: "A" | "B" = "A", prevTemplate?: WeekTemplate, oneRm?: Partial<Record<MainLift, number>>, frozen?: Record<string, DayTemplate>, todayISO?: string): Session {
+export function getSession(template: WeekTemplate, logs: ProgramLogs, date: string, option: SessionOption = "A", prevTemplate?: WeekTemplate, oneRm?: Partial<Record<MainLift, number>>, frozen?: Record<string, DayTemplate>, todayISO?: string): Session {
   const weekday = fromISO(date).getDay();
   // Frozen day: the template the athlete actually LOGGED this date against, snapped
   // at first log. Logs are keyed by exercise position, so reading them against a
@@ -236,18 +243,21 @@ export function getSession(template: WeekTemplate, logs: ProgramLogs, date: stri
   const useFrozen = !!frozen?.[date] && (!todayISO || date < todayISO);
   const day = (useFrozen ? frozen![date] : template[weekday]) ?? { rest: true, exercises: [] };
   const hasAlt = !!day.alt && day.alt.length > 0;
-  // Option B (the injury alternative) uses its own exercises + a "B"-prefixed log
-  // key namespace, so A's logs and B's logs never collide when the athlete switches.
-  const useB = option === "B" && hasAlt;
-  const exSource = useB ? day.alt! : day.exercises;
-  const kp = useB ? "B" : "";
+  const hasPain = !day.rest && !!day.pain && day.pain.length > 0;
+  // Option B (the injury alternative) and the week's pain alternative (P) each use
+  // their own exercises + a "B"/"P"-prefixed log key namespace, so the planned
+  // session's logs never collide with them when the athlete switches.
+  const usePain = option === "P" && hasPain;
+  const useB = !usePain && option === "B" && hasAlt;
+  const exSource = usePain ? day.pain! : useB ? day.alt! : day.exercises;
+  const kp = usePain ? "P" : useB ? "B" : "";
   const dayLog = logs[date] ?? {};
   const prevLog = logs[addDays(date, -7)] ?? {};
   // "Last week" is only trustworthy when the SAME exercise sat in this slot a week
   // ago. On a fresh block a slot's neighbour was a different movement, which is
   // what showed up as random last-week numbers — so match by exercise name.
   const prevDay = frozen?.[addDays(date, -7)] ?? prevTemplate?.[weekday];
-  const prevExSource = prevDay && !prevDay.rest ? (useB ? prevDay.alt : prevDay.exercises) : undefined;
+  const prevExSource = prevDay && !prevDay.rest ? (usePain ? prevDay.pain : useB ? prevDay.alt : prevDay.exercises) : undefined;
   const samePrevEx = (ei: number, name: string) => {
     const p = prevExSource?.[ei];
     return !!p && p.name.trim().toLowerCase() === name.trim().toLowerCase();
@@ -378,9 +388,11 @@ export function getSession(template: WeekTemplate, logs: ProgramLogs, date: stri
     startedAt: dayLog.startedAt ?? null,
     editedAt: dayLog.editedAt ?? null,
     hasAlt,
-    note: day.note ?? "",
-    option: useB ? "B" : "A",
-    cardio: (day.cardio ?? []).map((c) => ({ ...c, log: dayLog.cardio?.[c.id] ?? {} })),
+    hasPain,
+    note: usePain ? day.painNote ?? "" : day.note ?? "",
+    option: usePain ? "P" : useB ? "B" : "A",
+    // The pain alternative replaces the whole day, cardio included.
+    cardio: usePain ? [] : (day.cardio ?? []).map((c) => ({ ...c, log: dayLog.cardio?.[c.id] ?? {} })),
   };
 }
 
@@ -415,11 +427,13 @@ export function getWeek(
   // that actually covers it — otherwise one week's sessions/logs bleed onto the
   // other's dates. Falls back to the single `template` when not provided.
   resolve?: (date: string) => WeekTemplate,
+  // Which session the athlete picked per date (A / B / pain alternative).
+  choice?: (date: string) => SessionOption,
 ): WeekDay[] {
   const dates = weekDates(weekStartsOn, ref);
   let sIdx = 0;
   return dates.map((date) => {
-    const s = getSession(resolve ? resolve(date) : template, logs, date, "A", undefined, undefined, frozen, today);
+    const s = getSession(resolve ? resolve(date) : template, logs, date, choice?.(date) ?? "A", undefined, undefined, frozen, today);
     const label = s.rest ? "REST" : `S${++sIdx}`;
     const status: WeekDay["status"] = s.rest
       ? "rest"
@@ -454,6 +468,7 @@ export function dueSoFarAdherence(
   weekStartsOn: Weekday,
   today: string,
   frozen?: Record<string, DayTemplate>,
+  choice?: (date: string) => SessionOption,
 ): { setsDone: number; setsTotal: number; rpeDone: number; rpeTotal: number } {
   let d = iso(currentWeekWindow(weekStartsOn, fromISO(today)).start);
   let setsDone = 0;
@@ -462,7 +477,7 @@ export function dueSoFarAdherence(
   let rpeTotal = 0;
   // A training week is 7 days — bound the loop so a date-math slip can never hang.
   for (let i = 0; i < 7 && d <= today; i++) {
-    const s = getSession(template, logs, d, "A", undefined, undefined, frozen);
+    const s = getSession(template, logs, d, choice?.(d) ?? "A", undefined, undefined, frozen);
     if (!s.rest) {
       setsTotal += s.setCount;
       setsDone += s.loggedCount;
@@ -480,6 +495,7 @@ export function fullWeekCounts(
   logs: ProgramLogs,
   weekStartISO: string,
   frozen?: Record<string, DayTemplate>,
+  choice?: (date: string) => SessionOption,
 ): { setsDone: number; setsTotal: number; rpeDone: number; rpeTotal: number } {
   let d = weekStartISO;
   let setsDone = 0;
@@ -487,7 +503,7 @@ export function fullWeekCounts(
   let rpeDone = 0;
   let rpeTotal = 0;
   for (let i = 0; i < 7; i++) {
-    const s = getSession(template, logs, d, "A", undefined, undefined, frozen);
+    const s = getSession(template, logs, d, choice?.(d) ?? "A", undefined, undefined, frozen);
     if (!s.rest) {
       setsTotal += s.setCount;
       setsDone += s.loggedCount;
@@ -519,6 +535,7 @@ export function getMonth(
   // Resolve each date's OWN week template (so a month spanning different published
   // weeks — or a future month — shows the real sessions, not one week repeated).
   resolve?: (date: string) => WeekTemplate,
+  choice?: (date: string) => SessionOption,
 ): MonthCell[] {
   const first = new Date(year, month, 1);
   const lead = (first.getDay() + 6) % 7; // Monday = 0
@@ -527,7 +544,7 @@ export function getMonth(
   for (let i = 0; i < lead; i++) cells.push({ date: null, day: 0, status: "rest", isToday: false });
   for (let d = 1; d <= daysInMonth; d++) {
     const date = iso(new Date(year, month, d));
-    const s = getSession(resolve ? resolve(date) : template, logs, date, "A", undefined, undefined, frozen, today);
+    const s = getSession(resolve ? resolve(date) : template, logs, date, choice?.(date) ?? "A", undefined, undefined, frozen, today);
     const status: MonthCell["status"] = s.rest ? "rest" : s.finished ? "logged" : "training";
     cells.push({ date, day: d, status, isToday: date === today });
   }

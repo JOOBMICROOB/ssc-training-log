@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { loadProgram, saveProgram, weekOrder, dayDate, startWeekday, weekForToday, WEEKDAY_NAME, diffDay, rowPresc, isAmrapReps, toTemplate, movementGroup, type Program, type Week, type ExRow, type DayDiff, type ExGroup } from "./coachProgram";
+import { loadProgram, saveProgram, weekOrder, dayDate, startWeekday, weekForToday, WEEKDAY_NAME, diffDay, rowPresc, isAmrapReps, toTemplate, toPainTemplate, movementGroup, type Program, type Week, type ExRow, type DayDiff, type ExGroup } from "./coachProgram";
 import { DiffLine } from "./DiffLine";
 import { ExDetail } from "./ExDetail";
 import { weekState, WEEK_STATE_LABEL } from "./coachStats";
@@ -31,7 +31,9 @@ const MG_LEGEND: { group: Exclude<ExGroup, "accessory">; label: string }[] = [
 
 type ViewSet = { reps: string; target: string; loggedKg: number | null; rpe: number | null; note: string; repsDone: number | null };
 type ViewEx = { rowId: string; name: string; mainLift: MainLift | null; colorGroup: ExGroup; scheme: string; sets: ViewSet[]; canSuggest: boolean; suggest: string };
-type ViewDay = { weekday: number; date: string | null; rest: boolean; exercises: ViewEx[]; sessionRpe: number | null; pain: number | null; diff: DayDiff; cardio: SessionCardio[] };
+// `swap`: the athlete did the day's Option B or the week's pain alternative instead of
+// the planned session — the day then shows what they actually did.
+type ViewDay = { weekday: number; date: string | null; rest: boolean; exercises: ViewEx[]; sessionRpe: number | null; pain: number | null; diff: DayDiff; cardio: SessionCardio[]; swap?: "B" | "P" };
 
 const LIFTS: MainLift[] = ["squat", "bench", "deadlift"];
 const LIFT_LABEL: Record<MainLift, string> = { squat: "SQUAT", bench: "BENCH", deadlift: "DEADLIFT" };
@@ -105,6 +107,11 @@ function weekSyncStatus(athleteId: string, week: Week): SyncStatus | null {
     if (date && logged.has(date)) continue;
     if (canonDay(built[wd] ?? REST_DAY) !== canonDay(published[wd] ?? REST_DAY)) return "stale";
   }
+  // The week's pain alternative counts too: edited after publishing → "edited".
+  const builtPain = toPainTemplate(week);
+  const pubPain = getDashboard(athleteId).publishedWeeks?.[week.startDate]?.pain;
+  const canonPain = (p: typeof builtPain) => JSON.stringify(p ? { ex: p.exercises.map(canonEx), note: (p.note ?? "").trim() } : null);
+  if (canonPain(builtPain) !== canonPain(pubPain)) return "stale";
   return "synced";
 }
 
@@ -117,6 +124,34 @@ function buildDays(week: Week, live: boolean, athleteId: string, prevWeek: Week 
     // The prescription always comes from what the coach BUILT (so drafts show);
     // the athlete's logged loads (if any) are overlaid on top, by position.
     const session = live && date && !rest ? getSessionFor(athleteId, date) : null;
+    // Swapped to Option B / the pain alternative → show the session they really did
+    // (its own exercises + logs), not the planned rows with mismatched logs on top.
+    if (session && session.option !== "A") {
+      return {
+        weekday: wd,
+        date,
+        rest,
+        swap: session.option,
+        cardio: session.cardio,
+        diff: diffDay(d.exercises, null),
+        sessionRpe: session.sessionRpe,
+        pain: session.pain,
+        exercises: session.exercises.map((ex, ei) => ({
+          rowId: `${session.option}${ei}`,
+          name: ex.name,
+          mainLift: ex.mainLift,
+          colorGroup: movementGroup(ex),
+          scheme: ex.scheme,
+          canSuggest: false,
+          suggest: "",
+          sets: ex.sets.map((st) => {
+            const real = !st.prefill;
+            const target = st.targetLoad ? `${st.targetLoad} kg` : st.targetPercent ? `${st.targetPercent}%` : st.targetRpe ? `RPE ${st.targetRpe}` : "";
+            return { reps: st.targetReps, target, loggedKg: real ? st.weightKg : null, rpe: real ? st.rpe : null, note: st.note ?? "", repsDone: real ? st.repsDone ?? null : null };
+          }),
+        })),
+      };
+    }
     // Diff vs the same weekday last week (null prevWeek ⇒ block's first week).
     const prevRows = prevWeek ? (() => { const pd = prevWeek.days.find((p) => p.weekday === wd); return pd && !pd.rest ? pd.exercises : []; })() : null;
     return {
@@ -393,6 +428,11 @@ function WeekBlock({ week, prevWeek, live, athleteId, current, athleteName, layo
               <div key={dv.weekday} className={`cc-view-day${dv.date === todayIso ? " cc-view-today" : ""}`}>
                 <div className="cc-view-day-head">
                   <span className="cc-day-name">{WEEKDAY_NAME[dv.weekday]}{dv.date ? ` · ${fmtDay(dv.date)}` : ""}{dv.date === todayIso ? <span className="cc-today-tag">TODAY</span> : null}</span>
+                  {dv.swap && (
+                    <span className="cc-alt-badge" title={dv.swap === "P" ? "The athlete swapped this day for the week's pain alternative" : "The athlete picked Option B for this day"}>
+                      {dv.swap === "P" ? "🩹 PAIN ALTERNATIVE" : "OPTION B"}
+                    </span>
+                  )}
                   {(dv.sessionRpe != null || dv.pain != null) && (
                     <span className="cc-view-day-meta">
                       {dv.sessionRpe != null && <>session RPE {dv.sessionRpe}</>}
