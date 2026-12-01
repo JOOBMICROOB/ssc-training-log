@@ -377,9 +377,9 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
   // the athlete's 1RM × the chart's %, −4% / +4%, each end rounded to 2.5 kg.
   const rpeSuggestBtn = (ex: ExRow, apply: (v: string) => void) => {
     if (ex.intensity !== "rpe" || isAmrapReps(ex.reps)) return null;
-    // SBD by NAME ("COMP SQUAT", "Bench press", "Sumo deadlift"…), or a row tagged
-    // to a main lift whose name is in that lift's family (paused bench, …).
-    const lift = inferLift(ex.name) ?? (ex.mainLift && nameInLiftFamily(ex.name, ex.mainLift) ? ex.mainLift : null);
+    // SBD by NAME, variations included ("COMP SQUAT", "Paused bench", "Deficit
+    // deadlift"…) — they all run off that lift's 1RM; the coach adjusts for variations.
+    const lift = inferLift(ex.name) ?? (["squat", "bench", "deadlift"] as const).find((l) => nameInLiftFamily(ex.name, l)) ?? null;
     const rm = lift ? oneRm[lift] ?? 0 : 0;
     const r = rm ? rpeLoadRange(rm, ex.reps, ex.value) : null;
     const pct = r ? String(Math.round(r.pct * 10) / 10).replace(".", ",") : "";
