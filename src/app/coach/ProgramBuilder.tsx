@@ -55,6 +55,7 @@ import { weekState, WEEK_STATE_LABEL, weekLiftStats } from "./coachStats";
 import { Avatar } from "./Avatar";
 import { BlockNotesEditor } from "./BlockNotesEditor";
 import { rpeLoadRange } from "../../lib/calc/rpeChart";
+import { inferLift, nameInLiftFamily } from "../../lib/program/deriveRecords";
 import { noteHasContent } from "../../lib/program/blockNotes";
 
 const LIFT_LABEL: Record<"squat" | "bench" | "deadlift", string> = { squat: "SQUAT", bench: "BENCH", deadlift: "DEADLIFT" };
@@ -376,13 +377,16 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
   // the athlete's 1RM × the chart's %, −4% / +4%, each end rounded to 2.5 kg.
   const rpeSuggestBtn = (ex: ExRow, apply: (v: string) => void) => {
     if (ex.intensity !== "rpe" || isAmrapReps(ex.reps)) return null;
-    const rm = ex.mainLift ? oneRm[ex.mainLift] ?? 0 : 0;
+    // SBD by NAME ("COMP SQUAT", "Bench press", "Sumo deadlift"…), or a row tagged
+    // to a main lift whose name is in that lift's family (paused bench, …).
+    const lift = inferLift(ex.name) ?? (ex.mainLift && nameInLiftFamily(ex.name, ex.mainLift) ? ex.mainLift : null);
+    const rm = lift ? oneRm[lift] ?? 0 : 0;
     const r = rm ? rpeLoadRange(rm, ex.reps, ex.value) : null;
     const pct = r ? String(Math.round(r.pct * 10) / 10).replace(".", ",") : "";
-    const why = !ex.mainLift
-      ? "Only for squat / bench / deadlift lifts (needs their 1RM)"
+    const why = !lift
+      ? "Only for squat / bench / deadlift (needs their 1RM)"
       : !rm
-        ? `No ${ex.mainLift} 1RM on ${athleteName}'s profile`
+        ? `No ${lift} 1RM on ${athleteName}'s profile — set it under Current PRs`
         : !r
           ? "Off the RPE chart (1–12 reps, RPE 6–10)"
           : `1RM ${String(rm).replace(".", ",")} kg × ${pct}% → ${r.text} kg (−4% / +4%, rounded to 2.5)`;
