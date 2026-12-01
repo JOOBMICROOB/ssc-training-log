@@ -54,6 +54,7 @@ import { fmtKg } from "../../lib/calc/records";
 import { weekState, WEEK_STATE_LABEL, weekLiftStats } from "./coachStats";
 import { Avatar } from "./Avatar";
 import { BlockNotesEditor } from "./BlockNotesEditor";
+import { RpeLoadsModal, type SuggestUpdate } from "./RpeLoadsModal";
 import { noteHasContent } from "../../lib/program/blockNotes";
 
 const LIFT_LABEL: Record<"squat" | "bench" | "deadlift", string> = { squat: "SQUAT", bench: "BENCH", deadlift: "DEADLIFT" };
@@ -102,6 +103,7 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
   const [newExVideo, setNewExVideo] = useState("");
   const [renaming, setRenaming] = useState<{ kind: "meso" | "week"; id: string } | null>(null);
   const [notesFor, setNotesFor] = useState<string | null>(null); // block id whose notes editor is open
+  const [rpeLoadsOpen, setRpeLoadsOpen] = useState(false);
   const [repRange, setRepRange] = useState(false);
   const [showDiff, setShowDiff] = useState(true);
   const [progress, setProgress] = useState<{ dayId: string; exId: string } | null>(null);
@@ -613,6 +615,18 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
     add: () => mutPain((rows) => [...rows, blankRow()]),
     addLabel: "+ Add exercise to the pain alternative",
   };
+
+  // Suggested loads from the RPE chart → each picked row's "Suggest kg".
+  const applySuggests = (ups: SuggestUpdate[]) =>
+    mutWeek((w) => {
+      const find = (where: SuggestUpdate["where"], exId: string, dayId?: string) => ups.find((u) => u.where === where && u.exId === exId && (u.dayId ?? "") === (dayId ?? ""));
+      const set = (where: SuggestUpdate["where"], dayId?: string) => (e: ExRow) => { const u = find(where, e.id, dayId); return u ? { ...e, suggest: u.suggest } : e; };
+      return {
+        ...w,
+        days: w.days.map((d) => ({ ...d, exercises: d.exercises.map(set("day", d.id)), alt: d.alt?.map(set("alt", d.id)) })),
+        pain: w.pain?.map(set("pain")),
+      };
+    });
 
   // ---- day ops ----
   const clearDay = (dayId: string) => mutDay(dayId, (d) => ({ ...d, rest: true, exercises: [] }));
@@ -1196,6 +1210,7 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 <button className="cc-mini cc-mini-solid" style={{ padding: "11px 16px", fontSize: 11 }} onClick={publish}>Publish week to athlete</button>
                 <button className="cc-mini" style={{ padding: "9px 16px", fontSize: 11 }} onClick={publishBlock}>Publish full block →</button>
+                <button className="cc-mini" style={{ padding: "7px 12px", fontSize: 10 }} title="Suggested loads from the RPE chart and the athlete's 1RM (±4%, rounded to 2.5 kg)" onClick={() => setRpeLoadsOpen(true)}>⚡ RPE → suggested kg</button>
                 <button
                   className="cc-mini"
                   style={{ padding: "10px 16px", fontSize: 11, background: "rgba(var(--a-accent-rgb, 89 128 166), 0.12)", borderColor: "rgb(var(--a-accent-rgb, 89 128 166))", color: "var(--navy)", fontWeight: 700 }}
@@ -1544,6 +1559,7 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
         <CopyWeekModal currentAthleteId={athleteId} onCopy={copyWeekInto} onClose={() => setCopyFrom(false)} />
       )}
 
+      {rpeLoadsOpen && <RpeLoadsModal week={week} oneRm={oneRm} athleteName={athleteName} onApply={applySuggests} onClose={() => setRpeLoadsOpen(false)} />}
       {notesFor && (() => {
         const m = program.mesocycles.find((x) => x.id === notesFor);
         return m ? <BlockNotesEditor athleteId={athleteId} athleteName={athleteName} meso={m} onClose={() => setNotesFor(null)} /> : null;
