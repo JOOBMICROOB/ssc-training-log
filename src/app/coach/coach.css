@@ -2641,3 +2641,15 @@
 .cc-view-cardio-kind { font: 600 9px/1 var(--font-body); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
 .cc-view-cardio-val { font: 600 13px/1.2 var(--font-heading); color: var(--navy); }
 .cc-view-cardio-log { margin-left: auto; font: 600 11px/1.2 var(--font-body); color: var(--good); }
+
+/* ---- ⚡ RPE suggested-load button, sits above "Suggest kg" on RPE rows ---- */
+.cc-sug-cell { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.cc-rpe-sug {
+  align-self: stretch; padding: 2px 4px; border-radius: 6px; cursor: pointer;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  color: var(--accent-700, var(--navy)); font: 700 8.5px/1.2 var(--font-heading); letter-spacing: .04em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cc-rpe-sug:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.cc-rpe-sug:disabled { cursor: default; opacity: .4; }

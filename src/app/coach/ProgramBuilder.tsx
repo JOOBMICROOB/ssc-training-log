@@ -54,7 +54,7 @@ import { fmtKg } from "../../lib/calc/records";
 import { weekState, WEEK_STATE_LABEL, weekLiftStats } from "./coachStats";
 import { Avatar } from "./Avatar";
 import { BlockNotesEditor } from "./BlockNotesEditor";
-import { RpeLoadsModal, type SuggestUpdate } from "./RpeLoadsModal";
+import { rpeLoadRange } from "../../lib/calc/rpeChart";
 import { noteHasContent } from "../../lib/program/blockNotes";
 
 const LIFT_LABEL: Record<"squat" | "bench" | "deadlift", string> = { squat: "SQUAT", bench: "BENCH", deadlift: "DEADLIFT" };
@@ -103,7 +103,6 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
   const [newExVideo, setNewExVideo] = useState("");
   const [renaming, setRenaming] = useState<{ kind: "meso" | "week"; id: string } | null>(null);
   const [notesFor, setNotesFor] = useState<string | null>(null); // block id whose notes editor is open
-  const [rpeLoadsOpen, setRpeLoadsOpen] = useState(false);
   const [repRange, setRepRange] = useState(false);
   const [showDiff, setShowDiff] = useState(true);
   const [progress, setProgress] = useState<{ dayId: string; exId: string } | null>(null);
@@ -373,6 +372,27 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
     return `${Math.round((pct / 100) * rm / 2.5) * 2.5} kg`;
   };
 
+  // ⚡ RPE above "Suggest kg" on an RPE row: one tap fills a range from the RPE chart —
+  // the athlete's 1RM × the chart's %, −4% / +4%, each end rounded to 2.5 kg.
+  const rpeSuggestBtn = (ex: ExRow, apply: (v: string) => void) => {
+    if (ex.intensity !== "rpe" || isAmrapReps(ex.reps)) return null;
+    const rm = ex.mainLift ? oneRm[ex.mainLift] ?? 0 : 0;
+    const r = rm ? rpeLoadRange(rm, ex.reps, ex.value) : null;
+    const pct = r ? String(Math.round(r.pct * 10) / 10).replace(".", ",") : "";
+    const why = !ex.mainLift
+      ? "Only for squat / bench / deadlift lifts (needs their 1RM)"
+      : !rm
+        ? `No ${ex.mainLift} 1RM on ${athleteName}'s profile`
+        : !r
+          ? "Off the RPE chart (1–12 reps, RPE 6–10)"
+          : `1RM ${String(rm).replace(".", ",")} kg × ${pct}% → ${r.text} kg (−4% / +4%, rounded to 2.5)`;
+    return (
+      <button type="button" className="cc-rpe-sug" disabled={!r} title={why} onClick={() => r && apply(r.text)}>
+        ⚡ RPE
+      </button>
+    );
+  };
+
   // Loads the athlete actually logged on a given date, keyed by the exercise's
   // POSITION in the day (not its name) — so a top set and its working sets of the
   // same lift each show their own logged weights instead of both picking up the
@@ -579,7 +599,10 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
             ) : ex.intensity === "fixed" || ex.intensity === "load" || ex.intensity === "seconds" ? (
               <div className="cc-in" style={{ display: "grid", placeItems: "center", color: "var(--muted)" }}>—</div>
             ) : (
-              <input className="cc-in" value={ex.suggest ?? ""} placeholder="kg" title="Suggested working weight (kg) shown to the athlete as a hint (not a cap)." onChange={(e) => ops.mut(ex.id, { suggest: e.target.value })} />
+              <div className="cc-sug-cell">
+                {rpeSuggestBtn(ex, (v) => ops.mut(ex.id, { suggest: v }))}
+                <input className="cc-in" value={ex.suggest ?? ""} placeholder="kg" title="Suggested working weight (kg) shown to the athlete as a hint (not a cap)." onChange={(e) => ops.mut(ex.id, { suggest: e.target.value })} />
+              </div>
             )}
             <select className="cc-in cc-in-scheme" value={ex.scheme} onChange={(e) => ops.mut(ex.id, { scheme: e.target.value, ...(e.target.value === "Timed" ? { intensity: "seconds" as IntensityType, value: ex.intensity === "seconds" ? ex.value : "" } : {}) })}>
               {!SCHEMES.includes(ex.scheme as (typeof SCHEMES)[number]) && <option value={ex.scheme}>{ex.scheme || "—"}</option>}
@@ -615,18 +638,6 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
     add: () => mutPain((rows) => [...rows, blankRow()]),
     addLabel: "+ Add exercise to the pain alternative",
   };
-
-  // Suggested loads from the RPE chart → each picked row's "Suggest kg".
-  const applySuggests = (ups: SuggestUpdate[]) =>
-    mutWeek((w) => {
-      const find = (where: SuggestUpdate["where"], exId: string, dayId?: string) => ups.find((u) => u.where === where && u.exId === exId && (u.dayId ?? "") === (dayId ?? ""));
-      const set = (where: SuggestUpdate["where"], dayId?: string) => (e: ExRow) => { const u = find(where, e.id, dayId); return u ? { ...e, suggest: u.suggest } : e; };
-      return {
-        ...w,
-        days: w.days.map((d) => ({ ...d, exercises: d.exercises.map(set("day", d.id)), alt: d.alt?.map(set("alt", d.id)) })),
-        pain: w.pain?.map(set("pain")),
-      };
-    });
 
   // ---- day ops ----
   const clearDay = (dayId: string) => mutDay(dayId, (d) => ({ ...d, rest: true, exercises: [] }));
@@ -1210,7 +1221,6 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 <button className="cc-mini cc-mini-solid" style={{ padding: "11px 16px", fontSize: 11 }} onClick={publish}>Publish week to athlete</button>
                 <button className="cc-mini" style={{ padding: "9px 16px", fontSize: 11 }} onClick={publishBlock}>Publish full block →</button>
-                <button className="cc-mini" style={{ padding: "7px 12px", fontSize: 10 }} title="Suggested loads from the RPE chart and the athlete's 1RM (±4%, rounded to 2.5 kg)" onClick={() => setRpeLoadsOpen(true)}>⚡ RPE → suggested kg</button>
                 <button
                   className="cc-mini"
                   style={{ padding: "10px 16px", fontSize: 11, background: "rgba(var(--a-accent-rgb, 89 128 166), 0.12)", borderColor: "rgb(var(--a-accent-rgb, 89 128 166))", color: "var(--navy)", fontWeight: 700 }}
@@ -1389,7 +1399,10 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
                       ) : ex.intensity === "fixed" || ex.intensity === "load" || ex.intensity === "seconds" || ex.intensity === "backoff" ? (
                         <div className="cc-in" style={{ display: "grid", placeItems: "center", color: "var(--muted)" }} title="This row already shows a concrete number — no separate suggestion needed.">—</div>
                       ) : (
-                        <input className="cc-in" value={ex.suggest ?? ""} placeholder={ex.intensity === "percent" && pctToKg(ex) ? pctToKg(ex) : "kg"} title="Suggested working weight (kg) — shown to the athlete as a hint. It does NOT cap what they enter." onChange={(e) => mutRow(d.id, ex.id, { suggest: e.target.value })} onBlur={() => linearAutoFill(d.id, ex.id, "suggest")} />
+                        <div className="cc-sug-cell">
+                          {rpeSuggestBtn(ex, (v) => mutRow(d.id, ex.id, { suggest: v }))}
+                          <input className="cc-in" value={ex.suggest ?? ""} placeholder={ex.intensity === "percent" && pctToKg(ex) ? pctToKg(ex) : "kg"} title="Suggested working weight (kg) — shown to the athlete as a hint. It does NOT cap what they enter." onChange={(e) => mutRow(d.id, ex.id, { suggest: e.target.value })} onBlur={() => linearAutoFill(d.id, ex.id, "suggest")} />
+                        </div>
                       )}
                       <select className="cc-in cc-in-scheme" value={ex.scheme} onChange={(e) => mutRow(d.id, ex.id, { scheme: e.target.value, ...(e.target.value === "Timed" ? { intensity: "seconds" as IntensityType, value: ex.intensity === "seconds" ? ex.value : "" } : e.target.value === "Auto backdown" ? { intensity: "backoff" as IntensityType, value: ex.intensity === "backoff" ? ex.value : "10" } : {}) })}>
                         {!SCHEMES.includes(ex.scheme as (typeof SCHEMES)[number]) && <option value={ex.scheme}>{ex.scheme || "—"}</option>}
@@ -1559,7 +1572,6 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
         <CopyWeekModal currentAthleteId={athleteId} onCopy={copyWeekInto} onClose={() => setCopyFrom(false)} />
       )}
 
-      {rpeLoadsOpen && <RpeLoadsModal week={week} oneRm={oneRm} athleteName={athleteName} onApply={applySuggests} onClose={() => setRpeLoadsOpen(false)} />}
       {notesFor && (() => {
         const m = program.mesocycles.find((x) => x.id === notesFor);
         return m ? <BlockNotesEditor athleteId={athleteId} athleteName={athleteName} meso={m} onClose={() => setNotesFor(null)} /> : null;
