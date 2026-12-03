@@ -1,0 +1,65 @@
+# SSC Training Log — notes for Claude
+
+Powerlifting coaching PWA: an athlete phone app (`/`) and a coach console (`/coach`),
+plus a read-only nutritionist console. React + Vite + TypeScript, Supabase backend,
+hosted on Netlify. The owner (Noa, the head coach) talks Dutch — answer in Dutch,
+short and concrete. Athlete-facing UI text is English; one-time notices/popups to
+athletes are Dutch.
+
+## Ship workflow (every change)
+1. `npx tsc --noEmit -p .` · `npx vitest run` · `npm run build` — all green.
+2. Bump `CACHE` in `public/sw.js` (`ssc-shell-vN` → `vN+1`). This is what makes
+   installed phones pick up the new build. Put `(vN+1)` at the end of the commit title.
+3. Commit on `main` and push — Netlify auto-deploys every push to the same URL.
+   Noa wants finished changes live; no PRs.
+4. Tell Noa in Dutch what changed, what you verified and what you could NOT test
+   (you can't log in to the live app).
+
+## Local setup
+- `npm install`, then create `.env.local` with `VITE_SUPABASE_URL` and
+  `VITE_SUPABASE_ANON_KEY` — the same public values as in `netlify.toml`.
+- `npm run dev` → athlete app on `http://localhost:5173/`, coach on `/coach`.
+- Visual checks without logging in: a throwaway page in `public/__preview/` that
+  imports the real module (temporarily `export` the function, or a temp
+  `src/__preview_*.tsx` for React + the `/@react-refresh` preamble). Delete both
+  afterwards, never commit them.
+
+## Data model (Supabase)
+- `app_profiles` (role athlete/coach/nutritionist, `coach_user_id`, `nutrition`),
+  `app_state` (one `data` jsonb per user), `app_shared` (shared catalogues),
+  `app_shared_athletes` (multi-coach sharing). RLS-protected.
+- An athlete's whole dashboard is one jsonb in their `app_state` row; the coach's
+  programs/drafts live in the coach's own row (`coachPrograms`, plus
+  `coachProgramsBackups` / `coachProgramsConflicts`).
+- SQL migrations live in `supabase/migrations/`; Noa runs them by hand in the
+  Supabase SQL editor. **Never write destructive migrations** (no PITR on the free
+  plan). Edge Functions (`supabase/functions/`) need the Supabase CLI to deploy.
+- Free plan: keep DB traffic low (the project once went down from load). No
+  polling; the coach console throttles resyncs.
+
+## Code map / rules learned the hard way
+- `src/lib/data/athleteData.ts` is the athlete data store. Every write goes
+  through `save()` → `pushToServer()` = read-merge-write via `mergeDashboard`.
+  **Any field more than one device writes needs a real merge** (per-key timestamps
+  + tombstones), otherwise a stale device silently overwrites it. A blank /
+  un-hydrated dashboard must never be pushed over a real one.
+- Coach/nutritionist devices keep athlete dashboards and builder programs **in
+  memory** (cloud is the truth); localStorage only buffers unsent edits. Don't
+  reintroduce bulk localStorage caching on the coach side (~5 MB quota).
+- Logs are keyed by exercise POSITION (`"0_1"`); the day a date was logged against
+  is frozen in `loggedDays`. Session options: A (planned, no prefix), B (the day's
+  Option B, `"B0_1"`), P (the week's pain alternative, `"P0_1"`), per date in
+  `sessionChoice`. Use the set's own `key`, never rebuild it.
+- `setReps()` (reps done, else the prescription) feeds every RM / PR / e1RM /
+  volume number.
+- One-time athlete popups: `NOTICES` in `src/app/athlete/wireDashboard.ts`; the
+  matching one-time push per coach account: `BROADCASTS` in
+  `src/lib/auth/coachAuth.ts`. Always show Noa the text first.
+- Gyms: machine / cable / dumbbell work is tracked per gym (`lib/program/gyms.ts`);
+  barbell work never. Placeholders stay generic ("Gym name", "City").
+- Builder RPE helper: `lib/calc/rpeChart.ts` (Noa's chart, ±4%, rounded to 2.5).
+
+## Testing
+`npx vitest run` (node env). Tests that `save()` need a stub `window`
+(`setTimeout`, `addEventListener`) and an in-memory `localStorage`; see
+`src/lib/data/gyms.test.ts`.
