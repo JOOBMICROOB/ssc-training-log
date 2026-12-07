@@ -160,6 +160,27 @@ export function bwChart(entries: BwEntry[], range: BwRange, o: BwOpts): BwModel 
   };
 }
 
+/**
+ * Every weigh-in as a row for the coach / nutritionist list: newest first, with
+ * the change against the weigh-in before it (null for the very first one).
+ * Uses ALL entries, independent of the range the athlete picked for their chart.
+ */
+export type BwLogRow = { date: string; at?: number; kg: number; delta: number | null };
+
+export function bwLogRows(entries: BwEntry[]): BwLogRow[] {
+  const sorted = [...(entries ?? [])]
+    .filter((e) => e && Number.isFinite(e.kg))
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.at ?? 0) - (b.at ?? 0));
+  return sorted
+    .map((e, i) => ({
+      date: e.date,
+      at: e.at,
+      kg: e.kg,
+      delta: i === 0 ? null : Math.round((e.kg - sorted[i - 1].kg) * 10) / 10,
+    }))
+    .reverse();
+}
+
 // --- SVG rendering (inner markup for a <svg viewBox="0 0 320 130">) ----------
 
 export type BwStyle = {

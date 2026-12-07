@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { getDashboardModel, getDashboard, getSessionFor, setAthleteInfo, setCompPr, setCompTotal, setPrBaseline, markNoteChecked, removeNote, clearNotes, setWeekLockOff, IPF_CLASSES, streakInfo, setStreakFreeze } from "../../lib/data/athleteData";
 import { createAthlete, athleteLoginEmail, resetAthletePassword, listCoaches, shareAthlete, unshareAthlete, sharesForAthlete, setAthleteNutrition, notifyAthlete } from "../../lib/auth/coachAuth";
 import { fmtKg } from "../../lib/calc/records";
-import { renderBwSvgInner, DASH_STYLE } from "../../lib/calc/bwChart";
+import { renderBwSvgInner, DASH_STYLE, bwLogRows } from "../../lib/calc/bwChart";
 import { Avatar } from "./Avatar";
 import { COACHES, setCoach, getAthleteUserId } from "./coachData";
 import type { ClientRow } from "./coachData";
@@ -109,6 +109,42 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   return <div className="cc-panel cc-corner" style={{ position: "relative" }}><i /><div className="cc-side-k">{title}</div>{children}</div>;
+}
+
+const WD = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+const BW_LIST_SHORT = 8;
+
+/** Every weigh-in with its exact weight, newest first (coach + nutritionist). */
+function BwLogList({ athleteId }: { athleteId: string }) {
+  const [all, setAll] = useState(false);
+  const rows = bwLogRows(getDashboard(athleteId).bwEntries ?? []);
+  if (!rows.length) return null;
+  const shown = all ? rows : rows.slice(0, BW_LIST_SHORT);
+  return (
+    <div style={{ marginTop: 12, borderTop: "1px solid color-mix(in srgb, var(--navy) 12%, transparent)", paddingTop: 8 }}>
+      <div className="cc-cell-s" style={{ marginBottom: 4 }}>Weigh-ins · {rows.length}</div>
+      <div style={{ maxHeight: all ? 260 : undefined, overflowY: all ? "auto" : undefined }}>
+        {shown.map((r, i) => {
+          const d = new Date(`${r.date}T00:00:00`);
+          const time = r.at ? new Date(r.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+          const deltaTxt = r.delta == null ? "—" : r.delta === 0 ? "±0" : `${r.delta > 0 ? "+" : "−"}${fmtKg(Math.abs(r.delta))}`;
+          return (
+            <div key={`${r.date}_${r.at ?? i}`} style={{ display: "flex", alignItems: "baseline", gap: 8, padding: "4px 0", font: "500 12px/1.2 var(--font-body)" }}>
+              <span style={{ flex: 1, color: "var(--muted)" }}>{WD[d.getDay()]} {fmtDay(r.date)}{time ? ` · ${time}` : ""}</span>
+              <span style={{ font: "600 13px/1 var(--font-heading)", color: "var(--navy)" }}>{fmtKg(r.kg)} kg</span>
+              <span style={{ width: 44, textAlign: "right", color: "var(--muted)", fontVariantNumeric: "tabular-nums" }}>{deltaTxt}</span>
+            </div>
+          );
+        })}
+      </div>
+      {rows.length > BW_LIST_SHORT && (
+        <button type="button" onClick={(e) => { e.stopPropagation(); setAll(!all); }}
+          style={{ marginTop: 6, background: "none", border: 0, padding: 0, cursor: "pointer", font: "600 11px/1 var(--font-body)", color: "var(--accent-700, var(--navy))", textDecoration: "underline" }}>
+          {all ? "Show fewer" : `Show all ${rows.length}`}
+        </button>
+      )}
+    </div>
+  );
 }
 
 /* -------------------------------------------------------------- profile ----- */
@@ -339,7 +375,7 @@ function SharePanel({ client, coachUserId, onRosterChange }: { client: ClientRow
  * The athlete's training variables as a grid of panels — reused both on the
  * profile page and inside the Client Board's expanded row so they read the same.
  */
-export function AthletePanels({ client, interactiveBw = false }: { client: ClientRow; interactiveBw?: boolean }) {
+export function AthletePanels({ client, interactiveBw = true }: { client: ClientRow; interactiveBw?: boolean }) {
   const athleteId = client.athleteId;
   const live = client.live;
   const m = getDashboardModel(athleteId);
@@ -414,8 +450,9 @@ export function AthletePanels({ client, interactiveBw = false }: { client: Clien
               {interactiveBw && <div className="cc-cell-s" style={{ marginTop: 6 }}>Tap a point for weight · date · time.</div>}
             </div>
           ) : (
-            <div className="cc-cell-s" style={{ marginTop: 12 }}>No weigh-ins yet.</div>
+            <div className="cc-cell-s" style={{ marginTop: 12 }}>{(getDashboard(athleteId).bwEntries ?? []).length ? "No weigh-ins in the chart range they picked." : "No weigh-ins yet."}</div>
           )}
+          <BwLogList athleteId={athleteId} />
         </Panel>
 
         <Panel title="Weekly check-in">
