@@ -556,3 +556,16 @@ export function getMonth(
   }
   return cells;
 }
+
+/**
+ * What still has to be logged before a session can be confirmed. An exercise the
+ * athlete marked "not done" is settled, so its sets and RPEs don't count as open —
+ * otherwise a session with a skipped exercise could never be finished. `sets` is how
+ * many sets there are to log at all (0 = everything was skipped).
+ */
+export function openWork(s: Session): { sets: number; setsLeft: number; rpeLeft: number } {
+  const sets = s.exercises.filter((e) => !e.skipped).flatMap((e) => e.sets);
+  const logged = sets.filter((st) => (st.weightKg != null && !st.prefill) || st.failed || st.done || st.repsDone != null).length;
+  const rpeLeft = sets.filter((st) => st.requiresRpe && st.rpe == null && !st.failed).length;
+  return { sets: sets.length, setsLeft: sets.length - logged, rpeLeft };
+}

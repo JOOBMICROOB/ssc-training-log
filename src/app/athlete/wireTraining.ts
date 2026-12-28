@@ -24,7 +24,7 @@ import {
   setSessionGym,
   type ExBest,
 } from "../../lib/data/athleteData";
-import { addDays, CARDIO_DISCIPLINES, type Session, type SessionExercise, type LoggedSet, type SetLog } from "../../lib/program/program";
+import { addDays, CARDIO_DISCIPLINES, openWork, type Session, type SessionExercise, type LoggedSet, type SetLog } from "../../lib/program/program";
 import { fmtKg } from "../../lib/calc/records";
 import { showShareSheet } from "./shareSession";
 import { showToast } from "./toast";
@@ -951,8 +951,7 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
     // Don't let a session lock until BOTH every set has a weight AND every
     // required RPE is rated — otherwise tapping finish on the last set confirms
     // it with RPEs still blank ("locks too soon").
-    const setsLeft = session.setCount - session.loggedCount;
-    const rpeLeft = Math.max(0, session.rpeRequired - session.rpeLogged);
+    const { setsLeft, rpeLeft } = openWork(session); // skipped exercises don't count as open
     const canConfirm = !session.rest && setsLeft === 0 && rpeLeft === 0 && session.setCount > 0;
     const finishTxt = host.querySelector<HTMLElement>("#finishTxt");
     const finishNote = host.querySelector<HTMLElement>("#finishNote");
@@ -1285,11 +1284,12 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
       if (confirm("Unlock this confirmed session to make changes?")) setSessionMeta(athleteId, selected, { finished: false });
       return;
     }
-    if (s.loggedCount >= s.setCount && s.rpeLogged >= s.rpeRequired && s.setCount > 0) {
+    const { sets, setsLeft, rpeLeft } = openWork(s);
+    if (setsLeft === 0 && rpeLeft === 0 && s.setCount > 0) {
       setSessionMeta(athleteId, selected, { finished: true });
-      showShareSheet(athleteId, selected);
-    } else if (s.loggedCount >= s.setCount && s.rpeRequired > s.rpeLogged) {
-      showToast(`Rate the RPE on every set first — ${s.rpeRequired - s.rpeLogged} still to go.`);
+      if (sets > 0) showShareSheet(athleteId, selected); // nothing to share when all was skipped
+    } else if (setsLeft === 0) {
+      showToast(`Rate the RPE on every set first — ${rpeLeft} still to go.`);
     }
   });
 
