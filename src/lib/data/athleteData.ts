@@ -1,3 +1,4 @@
+import { nameKey, sameExercise } from "../program/exerciseNames";
 import seed from "./athleteSeed.json";
 import { supabase, coachSupabase } from "../supabase";
 import { computeAdherence, currentWeekWindow, type AdherenceView, type Weekday } from "../calc/adherence";
@@ -853,7 +854,6 @@ function applyGymHistory(d: DashboardData, s: Session, date: string) {
   const earlier = Object.keys(logs).filter((k) => k < date && k >= addDays(date, -183)).sort().reverse();
   for (const ex of s.exercises) {
     if (!isGymSpecific(ex)) continue;
-    const name = ex.name.trim().toLowerCase();
     let found: { date: string; list: DayTemplate["exercises"]; idx: number; prefix: string } | null = null;
     for (const d2 of earlier) {
       if (sessionGymOf(d, d2) !== gymId) continue;
@@ -862,7 +862,7 @@ function applyGymHistory(d: DashboardData, s: Session, date: string) {
       const choice = d.sessionChoice?.[d2];
       const prefix = choice === "P" && tpl.pain?.length ? "P" : choice === "B" && tpl.alt?.length ? "B" : "";
       const list = (prefix === "P" ? tpl.pain : prefix === "B" ? tpl.alt : tpl.exercises) ?? [];
-      const idx = list.findIndex((x) => x.name.trim().toLowerCase() === name);
+      const idx = list.findIndex((x) => sameExercise(x.name, ex.name));
       if (idx < 0) continue;
       const real = list[idx].sets.some((_, si) => { const p = logs[d2]?.sets?.[`${prefix}${idx}_${si}`]; return p?.weightKg != null && !p.prefill; });
       if (real) { found = { date: d2, list, idx, prefix }; break; }
@@ -899,7 +899,7 @@ export function exerciseBests(athleteId: string, gymId?: string): Map<string, Ex
   const logs = d.programLogs ?? {};
   const best = new Map<string, ExBest>();
   const add = (name: string, mainLift: MainLift | null, kg: number, reps: number, date: string) => {
-    const k = name.trim().toLowerCase();
+    const k = nameKey(name);
     if (!k) return;
     let b = best.get(k);
     if (!b) { b = { maxLoad: 0, byReps: {}, byRepsDate: {}, e1rm: 0, mainLift }; best.set(k, b); }
@@ -915,7 +915,7 @@ export function exerciseBests(athleteId: string, gymId?: string): Map<string, Ex
   // concrete "this is what they last did" alongside the all-time rep-maxes. Dates
   // ascending → the final write for a name is its latest session.
   const addLast = (name: string, date: string, set: ExLastSet) => {
-    const k = name.trim().toLowerCase();
+    const k = nameKey(name);
     if (!k) return;
     const b = best.get(k);
     if (!b) return;
@@ -967,7 +967,7 @@ export function repMaxRows(b: ExBest | undefined, max = 12): { reps: number; kg:
 
 /** Short label for the bests toggle. Compound → #RMs; accessory → top load. */
 export function bestLabel(name: string, mainLift: MainLift | null, bests: Map<string, ExBest>): string {
-  const b = bests.get(name.trim().toLowerCase());
+  const b = bests.get(nameKey(name));
   if (!b || b.maxLoad <= 0) return "";
   const compound = (b.mainLift ?? mainLift) != null;
   if (compound) {

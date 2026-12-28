@@ -206,3 +206,29 @@ describe("coach program migration off localStorage", () => {
     expect(cloud.row?.coachProgramsConflicts).toBeUndefined();
   });
 });
+
+describe("everything in the coach's row at once", () => {
+  it("a program saved while the release push is being claimed keeps both", async () => {
+    cloud.row = { other: "keep me", coachPrograms: { A: { program: prog("A", 2), updatedAt: "2026-10-01T00:00:00.000Z" } }, noticesSent: ["old"] };
+    const { sync } = await load();
+    sync.enableCoachProgramSync("coach");
+    const results = await Promise.all([
+      sync.writeCoachRow((cur) => ({ ...cur, coachPrograms: { ...cur.coachPrograms, B: { program: prog("B", 3), updatedAt: "2026-12-28T00:00:00.000Z" } } }) as unknown as typeof cur),
+      sync.writeCoachRow((cur) => ({ ...cur, noticesSent: [...(cur.noticesSent ?? []), "v2"] })),
+      sync.writeCoachRow((cur) => ({ ...cur, coachPrograms: { ...cur.coachPrograms, A: { program: prog("A", 4), updatedAt: "2026-12-28T00:00:01.000Z" } } }) as unknown as typeof cur),
+    ]);
+    expect(results).toEqual([true, true, true]);
+    expect(cloud.row).toMatchObject({ other: "keep me", noticesSent: ["old", "v2"] });
+    expect(coachPrograms().A.program.mesocycles[0].weeks).toHaveLength(4);
+    expect(coachPrograms().B.program.mesocycles[0].weeks).toHaveLength(3);
+  });
+  it("one failed write doesn't stop the next", async () => {
+    cloud.row = { noticesSent: [] };
+    const { sync } = await load();
+    sync.enableCoachProgramSync("coach");
+    cloud.failWrites = true;
+    expect(await sync.writeCoachRow((cur) => cur)).toBe(false);
+    cloud.failWrites = false;
+    expect(await sync.writeCoachRow((cur) => ({ ...cur, noticesSent: ["v2"] }))).toBe(true);
+  });
+});

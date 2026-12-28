@@ -5,6 +5,7 @@
  * built week back to the athlete `WeekTemplate` that `publishProgramWeek` writes
  * — so "Publish week to athlete" flows straight to the phone app.
  */
+import { nameKey, resolveName, sameExercise, standardName } from "../../lib/program/exerciseNames";
 import { DEFAULT_WEEK } from "../../lib/program/seedProgram";
 import { addDays, looseLift } from "../../lib/program/program";
 export { looseLift };
@@ -74,13 +75,12 @@ export function rpeSummary(row: { name: string; rpeMode?: RpeMode }): string {
 }
 /** This exercise's saved global RPE default (by name), if any. */
 export function getExerciseRpe(name: string): RpeMode | undefined {
-  return loadExercises().find((x) => x.name.trim().toLowerCase() === name.trim().toLowerCase())?.rpe;
+  return loadExercises().find((x) => sameExercise(x.name, name))?.rpe;
 }
 /** Save "always for this exercise" — the default used whenever this exercise is on auto. */
 export function setExerciseRpe(name: string, mode: RpeMode) {
-  const key = name.trim().toLowerCase();
   const list = loadExercises();
-  const i = list.findIndex((x) => x.name.trim().toLowerCase() === key);
+  const i = list.findIndex((x) => sameExercise(x.name, name));
   if (i >= 0) { const next = [...list]; next[i] = { ...next[i], rpe: mode }; saveExercises(next); }
   else saveExercises([{ id: uid("ex"), name: name.trim(), group: inferGroup(inferLift(name)), rpe: mode }, ...list]);
 }
@@ -583,24 +583,17 @@ export function saveProgram(p: Program) {
 
 // The exercise database is a shared catalogue (synced across coaches + the
 // Exercises page + the builder), so anything added anywhere shows everywhere.
+const SEED_IDS = new Set(DB_SEED.map((e) => e.id));
 export function loadExercises(): DbExercise[] {
-  // Keep the catalogue consistent: every name in CAPS, no case-only duplicates
-  // ("Comp Squat" vs "COMP SQUAT"). Normalized once and persisted, so later loads
-  // are a no-op (no repeated writes / cloud churn).
-  const raw = getSharedData<DbExercise[]>("exercises", DB_SEED);
-  const seen = new Set<string>();
-  const norm: DbExercise[] = [];
-  let changed = false;
-  for (const e of raw) {
-    const up = e.name.toUpperCase();
-    const key = up.trim();
-    if (seen.has(key)) { changed = true; continue; } // drop a case-only duplicate
-    seen.add(key);
-    if (up !== e.name) { changed = true; norm.push({ ...e, name: up }); }
-    else norm.push(e);
+  // One entry per exercise, in the house spelling: "COMP BENCH" and "COMP BENCH PRESS"
+  // that were both filed over time show as one, with the clip and RPE rule of either.
+  // Of several, the original (else the oldest) entry stays.
+  const out = new Map<string, DbExercise>();
+  for (const e of getSharedData<DbExercise[]>("exercises", DB_SEED)) {
+    const key = nameKey(e.name), had = out.get(key), first = had && SEED_IDS.has(had.id) ? had : e, other = first === e ? had : e;
+    out.set(key, { ...first, name: standardName(first.name), ...(first.video || other?.video ? { video: first.video || other?.video } : {}), ...(first.rpe || other?.rpe ? { rpe: first.rpe ?? other?.rpe } : {}) });
   }
-  if (changed) saveExercises(norm);
-  return norm;
+  return [...out.values()];
 }
 export function saveExercises(list: DbExercise[]) {
   setSharedData("exercises", list);
@@ -609,8 +602,8 @@ export function removeExercise(id: string) {
   saveExercises(loadExercises().filter((e) => e.id !== id));
 }
 export function addExercise(ex: DbExercise) {
-  if (loadExercises().some((e) => e.name.toLowerCase() === ex.name.toLowerCase())) return;
-  saveExercises([ex, ...loadExercises()]);
+  const list = loadExercises(), name = resolveName(ex.name, list.map((e) => e.name));
+  if (name && !list.some((e) => sameExercise(e.name, name))) saveExercises([{ ...ex, name }, ...list]);
 }
 
 // --- shared program library (share blocks between coaches) -------------------
@@ -757,9 +750,8 @@ export function diffDay(cur: ExRow[], prevRows: ExRow[] | null): DayDiff {
   if (prevRows === null) return { diffs: cur.map(() => ({ isNew: false, changed: false })), removed: [], count: 0 };
   const used = new Set<number>();
   const take = (name: string): ExRow | undefined => {
-    const key = name.trim().toLowerCase();
     for (let i = 0; i < prevRows.length; i++) {
-      if (!used.has(i) && prevRows[i].name.trim().toLowerCase() === key) { used.add(i); return prevRows[i]; }
+      if (!used.has(i) && sameExercise(prevRows[i].name, name)) { used.add(i); return prevRows[i]; }
     }
     return undefined;
   };

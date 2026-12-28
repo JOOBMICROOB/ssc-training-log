@@ -1,6 +1,6 @@
+import { exName, nameMatches, resolveName } from "../../lib/program/exerciseNames";
 import { useState } from "react";
 import { loadExercises, addExercise, removeExercise, uid, type ExGroup } from "./coachProgram";
-import { soft } from "../athlete/softText";
 
 /**
  * Dashboard → Exercises. The shared exercise database — the same store the
@@ -18,12 +18,15 @@ export function ExercisesView() {
   const [video, setVideo] = useState("");
 
   const all = loadExercises();
-  const shown = all.filter((e) => (filter === "all" || e.group === filter) && e.name.toLowerCase().includes(q.toLowerCase()));
+  const shown = all.filter((e) => (filter === "all" || e.group === filter) && nameMatches(e.name, q));
   const byGroup = (g: ExGroup) => all.filter((e) => e.group === g).length;
 
   const add = () => {
     if (!name.trim()) return;
     addExercise({ id: uid("db"), name: name.trim(), group, video: video.trim() || undefined });
+    // Show where it landed: the new one, or the one that was already there.
+    setQ(exName(resolveName(name, all.map((e) => e.name))));
+    setFilter("all");
     setName("");
     setVideo("");
   };
@@ -56,10 +59,10 @@ export function ExercisesView() {
             {shown.map((ex) => (
               <div key={ex.id} className="cc-db-item" style={{ cursor: "default", display: "flex", alignItems: "center", gap: 10 }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div className="cc-db-name">{soft(ex.name)}</div>
+                  <div className="cc-db-name">{exName(ex.name)}</div>
                   <div className="cc-db-grp">{ex.group}{ex.video ? " · clip" : ""}</div>
                 </div>
-                <button className="cc-wk-del" title="Remove" onClick={() => { if (confirm(`Remove ${ex.name} from the database?`)) removeExercise(ex.id); }}>×</button>
+                <button className="cc-wk-del" title="Remove" onClick={() => { if (confirm(`Remove ${exName(ex.name)} from the database?`)) removeExercise(ex.id); }}>×</button>
               </div>
             ))}
             {!shown.length && <div className="cc-cell-s">No matches.</div>}

@@ -1,3 +1,4 @@
+import { readCoachRow, writeCoachRow } from "../../app/coach/coachProgramSync";
 import { createClient } from "@supabase/supabase-js";
 import { coachSupabase } from "../supabase";
 import { hydrateAthletes, hydrateAthletesReadonly, hydrateShared, stopSync, enableCoachSync } from "../data/athleteData";
@@ -277,32 +278,31 @@ const BROADCASTS: { id: string; until: string; title: string; body: string }[] =
     title: "Nieuw in de app 💪",
     body: "Hou je vinger op een oefening om je rep-maxes (1RM–12RM) te zien. Open de app voor alle updates.",
   },
+  {
+    id: "v2-2026-12-28",
+    until: "2027-01-31",
+    title: "De app is vernieuwd",
+    body: "Alles staat nog op dezelfde plaats, maar rustiger en duidelijker. Je programma, logs en PR's zijn gewoon behouden.",
+  },
 ];
 let broadcastsRunning = false;
 export type BroadcastResult = { title: string; sent: number; off: number; failed: number };
-export async function sendBroadcastsOnce(coachUserId: string, ownedCodes: string[]): Promise<BroadcastResult[]> {
+export async function sendBroadcastsOnce(ownedCodes: string[]): Promise<BroadcastResult[]> {
   if (broadcastsRunning || !ownedCodes.length) return [];
   broadcastsRunning = true; // roster re-syncs (focus etc.) must not race a second send
   const today = new Date().toISOString().slice(0, 10);
-  const st = coachSupabase as unknown as {
-    from: (t: string) => {
-      select: (c: string) => { eq: (col: string, v: string) => { maybeSingle: () => Promise<{ data: { data?: Record<string, unknown> } | null; error: unknown }> } };
-      upsert: (v: unknown, o?: unknown) => Promise<{ error: unknown }>;
-    };
-  };
+  const dueOf = (sent: string[] | undefined) => BROADCASTS.filter((b) => today <= b.until && !(sent ?? []).includes(b.id));
   try {
-    const { data, error } = await st.from("app_state").select("data").eq("user_id", coachUserId).maybeSingle();
-    if (error) return [];
-    const base = data?.data ?? {};
-    const sent = (base.noticesSent as string[] | undefined) ?? [];
-    const due = BROADCASTS.filter((b) => today <= b.until && !sent.includes(b.id));
-    if (!due.length) return [];
-    // Claim the flags BEFORE sending so a second open can't double-send.
-    const { error: wErr } = await st.from("app_state").upsert(
-      { user_id: coachUserId, data: { ...base, noticesSent: [...sent, ...due.map((b) => b.id)] } },
-      { onConflict: "user_id" },
-    );
-    if (wErr) return [];
+    const row = await readCoachRow();
+    if (!row || !dueOf(row.noticesSent).length) return [];
+    // Claim the flags BEFORE sending so a second open can't double-send. The row also holds
+    // the coach's programs, so this waits its turn behind any program being saved.
+    let due: typeof BROADCASTS = [];
+    const claimed = await writeCoachRow((cur) => {
+      due = dueOf(cur.noticesSent);
+      return { ...cur, noticesSent: [...(cur.noticesSent ?? []), ...due.map((b) => b.id)] };
+    });
+    if (!claimed) return [];
     const results: BroadcastResult[] = [];
     for (const b of due) {
       const r: BroadcastResult = { title: b.title, sent: 0, off: 0, failed: 0 };

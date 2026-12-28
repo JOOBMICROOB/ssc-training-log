@@ -1,3 +1,4 @@
+import { nameKey } from "../../lib/program/exerciseNames";
 import { isAmrapReps, type Day, type ExRow, type Mesocycle, type Program, type Week } from "./coachProgram";
 import { rpeLoadRange } from "../../lib/calc/rpeChart";
 import { inferLift, nameInLiftFamily } from "../../lib/program/deriveRecords";
@@ -97,7 +98,7 @@ export type Plan = { step: Step; pick?: Pick; scope: Scope; skipDeloads?: boolea
 const mapRows = (d: Day, fn: (r: ExRow, i: number, list: ExRow[], alt: boolean) => ExRow): Day => ({ ...d, exercises: d.exercises.map((r, i, l) => fn(r, i, l, false)), ...(d.alt ? { alt: d.alt.map((r, i, l) => fn(r, i, l, true)) } : {}) });
 const mapWeeks = (p: Program, mesoId: string, fn: (w: Week, i: number, m: Mesocycle) => Week): Program =>
   ({ ...p, mesocycles: p.mesocycles.map((m) => (m.id === mesoId ? { ...m, weeks: m.weeks.map((w, i) => fn(w, i, m)) } : m)) });
-const key = (r: ExRow) => r.name.trim().toLowerCase();
+const key = (r: ExRow) => nameKey(r.name);
 /** The same exercise on the same weekday of another week: by name, and by place among equal names. */
 function twin(src: Week, d: Day, r: ExRow, i: number, list: ExRow[], alt: boolean): ExRow | undefined {
   const day = src.days.find((x) => x.weekday === d.weekday);

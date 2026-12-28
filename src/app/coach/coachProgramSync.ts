@@ -41,6 +41,7 @@ type CoachData = Record<string, unknown> & {
   coachPrograms?: Record<string, Entry>;
   coachProgramsBackups?: Record<string, Backup>;
   coachProgramsConflicts?: Record<string, Entry[]>;
+  noticesSent?: string[]; // one-off pushes already sent (coachAuth)
 };
 
 const untyped = coachSupabase as unknown as {
@@ -99,15 +100,27 @@ function clearPending(aid: string, updatedAt: string) {
   if (!cur || cur.updatedAt <= updatedAt) removeKey(pendKey(aid));
 }
 
-async function readCoachRow(): Promise<CoachData | null> {
+export async function readCoachRow(): Promise<CoachData | null> {
   if (!coachUserId) return null;
   const { data, error } = await untyped.from("app_state").select("data").eq("user_id", coachUserId).maybeSingle();
   if (error) throw error;
   return data?.data ?? {};
 }
 
-/** Read-merge-write the coach's row; true once the cloud accepted it. */
-async function writeCoachRow(mutate: (cur: CoachData) => CoachData): Promise<boolean> {
+/**
+ * Read-merge-write the coach's row; true once the cloud accepted it. One at a time: this
+ * row holds every program, so two writes that both started from the same copy would undo
+ * each other. EVERYTHING that writes this row goes through here.
+ */
+let rowQueue: Promise<unknown> = Promise.resolve();
+export function writeCoachRow(mutate: (cur: CoachData) => CoachData): Promise<boolean> {
+  const next = rowQueue.then(() => writeRowNow(mutate));
+  // A request that never answers (laptop asleep) must not hold up later saves for good.
+  let timer: ReturnType<typeof setTimeout>;
+  rowQueue = Promise.race([next, new Promise((r) => { timer = setTimeout(r, 30_000); })]).then(() => clearTimeout(timer));
+  return next;
+}
+async function writeRowNow(mutate: (cur: CoachData) => CoachData): Promise<boolean> {
   if (!coachUserId) return false;
   try {
     const cur = (await readCoachRow()) ?? {};

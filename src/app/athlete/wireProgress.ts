@@ -1,3 +1,4 @@
+import { exName } from "../../lib/program/exerciseNames";
 import { getDashboard, subscribeDashboard, sessionOnDate } from "../../lib/data/athleteData";
 import { DEFAULT_WEEK } from "../../lib/program/seedProgram";
 import { liftProgress, weekTonnage, estimatedTotal, type LiftProgress, type SessionTonnage } from "../../lib/program/progress";
@@ -34,7 +35,7 @@ function e1rmCard(lift: MainLift, p: LiftProgress): string {
       <div class="n-num" style="margin-top:6px"><span class="n-big">${p.currentLabel}</span> <span class="n-s">${p.deltaLabel}</span></div>
       <div class="n-bars n-num">${bars}</div>
       <p class="n-s" style="margin-top:10px">Calculated from each week's lowest-rep top set, not a tested max.</p></div>
-    ${p.variants.length ? `<div class="n-sec"><h2>Variations</h2><div class="n-list">${p.variants.map((v) => li(soft(v.name), `${fmtKg(v.weight)} kg`, `× ${v.reps}`)).join("")}</div></div>` : ""}`;
+    ${p.variants.length ? `<div class="n-sec"><h2>Variations</h2><div class="n-list">${p.variants.map((v) => li(exName(v.name), `${fmtKg(v.weight)} kg`, `× ${v.reps}`)).join("")}</div></div>` : ""}`;
 }
 
 function tonnageCard(ton: { total: string; caption: string; sessions: SessionTonnage[] }, scope: "week" | "block"): string {

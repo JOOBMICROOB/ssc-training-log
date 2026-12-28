@@ -297,6 +297,17 @@ const NOTICES: Notice[] = [
     ok: "Later",
     action: { label: "Voeg mijn gym toe", run: (athleteId) => openGyms(athleteId) },
   },
+  {
+    // 28 Dec 2026: V2, the new look (v135).
+    id: "v2-2026-12-28",
+    until: "2027-02-28",
+    icon: "✨",
+    title: "De app is vernieuwd",
+    html:
+      para("Alles staat nog op dezelfde plaats, maar rustiger en duidelijker. Je programma, logs en PR's zijn gewoon behouden.") +
+      para("Zie je iets vreemds? Stuur je coach een berichtje."),
+    ok: "Oké, laat zien",
+  },
 ];
 const noticeFlag = (athleteId: string, id: string) => `ssc.athlete.notice.${id}.${athleteId}`;
 function unseenNotices(athleteId: string): Notice[] {

@@ -1,3 +1,4 @@
+import { exName, nameKey } from "../../lib/program/exerciseNames";
 import {
   getSessionFor,
   getWeekFor,
@@ -287,7 +288,7 @@ const exKeyOf = (ex: SessionExercise, ei: number) => (ex.sets[0]?.key ?? `${ei}_
 
 function exerciseBlock(ex: SessionExercise, ei: number, expanded: boolean, locked: boolean, bests: Map<string, ExBest> | null): string {
   const exKey = exKeyOf(ex, ei);
-  const name = soft(ex.name);
+  const name = exName(ex.name);
   // Marked "not done": one quiet, struck-through line with an undo — nothing to log.
   if (ex.skipped) {
     const why = skipLabel(ex.skipped.reason);
@@ -555,7 +556,7 @@ function buildSkipPicker(onPick: (exKey: string, ei: number, reason: string | un
   const open = (exKey: string, ei: number, name: string) => {
     ctx = { exKey, ei };
     root.innerHTML = `<div class="n-sheet">
-      <div class="n-head"><h2>Didn't do ${escapeHtml(soft(name))}?</h2><button data-sk-close class="n-round" aria-label="Close">${icon("x")}</button></div>
+      <div class="n-head"><h2>Didn't do ${escapeHtml(exName(name))}?</h2><button data-sk-close class="n-round" aria-label="Close">${icon("x")}</button></div>
       <p class="n-lead">Your coach sees it as not done. Pick a reason if you like.</p>
       <div class="n-opts">${SKIP_REASONS.map((r) => `<button data-sk="${r.id}">${r.label}</button>`).join("")}</div>
       <button data-sk="" class="n-quiet">Not done, no reason</button>
@@ -772,7 +773,7 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
     const ex = session.exercises[Number(m[1])];
     const st = ex?.sets[Number(m[2])];
     if (!ex) return 0;
-    const best = exerciseBests(athleteId, sessionGymFor(athleteId, selected)).get(ex.name.trim().toLowerCase())?.maxLoad ?? 0;
+    const best = exerciseBests(athleteId, sessionGymFor(athleteId, selected)).get(nameKey(ex.name))?.maxLoad ?? 0;
     const nums = [
       best,
       st?.lastWeekKg ?? NaN,
@@ -805,7 +806,7 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
     if (pressFired) return; // already open from this press
     pressFired = true;
     const ex = getSessionFor(athleteId, selected).exercises[Number(exBtn.dataset.ex)];
-    if (ex) rmPopup.open(ex.lastAt ? `${soft(ex.name)}, ${ex.lastAt.gym}` : soft(ex.name), exerciseBests(athleteId, sessionGymFor(athleteId, selected)).get(ex.name.trim().toLowerCase()));
+    if (ex) rmPopup.open(ex.lastAt ? `${exName(ex.name)}, ${ex.lastAt.gym}` : exName(ex.name), exerciseBests(athleteId, sessionGymFor(athleteId, selected)).get(nameKey(ex.name)));
     try { navigator.vibrate?.(15); } catch { /* not supported */ }
   };
   body?.addEventListener("pointerdown", (e) => {

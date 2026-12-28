@@ -1,3 +1,4 @@
+import { sameExercise } from "./exerciseNames";
 import { currentWeekWindow, type Weekday } from "../calc/adherence";
 import { fmtKg } from "../calc/records";
 
@@ -285,7 +286,7 @@ export function getSession(template: WeekTemplate, logs: ProgramLogs, date: stri
   const prevExSource = prevDay && !prevDay.rest ? (usePain ? prevDay.pain : useB ? prevDay.alt : prevDay.exercises) : undefined;
   const samePrevEx = (ei: number, name: string) => {
     const p = prevExSource?.[ei];
-    return !!p && p.name.trim().toLowerCase() === name.trim().toLowerCase();
+    return !!p && sameExercise(p.name, name);
   };
 
   let setCount = 0;

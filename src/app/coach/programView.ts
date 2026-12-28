@@ -1,3 +1,4 @@
+import { exName, nameKey } from "../../lib/program/exerciseNames";
 import {
   dayDate, weekOrder, toTemplate, toPainTemplate, isAmrapReps, diffDay, movementGroup, rowPresc,
   type DayDiff, type ExGroup, type ExRow, type Week,
@@ -67,7 +68,7 @@ const canonSet = (s: { targetReps?: string; targetRpe?: string; targetLoad?: str
   bo: s.backoffPct ?? null, lp: s.linkPct ?? null, le: s.linkEi ?? null,
   fixed: !!s.fixedLoad, pm: !!s.percentOfMax, tf: !!s.toFailure, am: !!s.amrap, tm: !!s.timed, req: !!s.requiresRpe,
 });
-const canonEx = (e: { name: string; sets: Parameters<typeof canonSet>[0][] }) => ({ n: e.name.trim().toLowerCase(), s: e.sets.map(canonSet) });
+const canonEx = (e: { name: string; sets: Parameters<typeof canonSet>[0][] }) => ({ n: exName(e.name), s: e.sets.map(canonSet) });
 type CanonCardio = { kind: string; value: string; note?: string; discipline?: string };
 type CanonDayIn = { cardio?: CanonCardio[]; rest: boolean; exercises: { name: string; sets: Parameters<typeof canonSet>[0][] }[]; alt?: { name: string; sets: Parameters<typeof canonSet>[0][] }[]; note?: string };
 const REST_DAY: CanonDayIn = { rest: true, exercises: [] };
@@ -105,7 +106,7 @@ export function weekSyncStatus(athleteId: string, week: Week): SyncStatus | null
  * the exercise they were done on (or with its slot when it was only renamed).
  */
 export function loggedIndex(rows: { name: string }[], logged: { name: string }[]): (number | undefined)[] {
-  const key = (x: { name: string }) => x.name.trim().toLowerCase();
+  const key = (x: { name: string }) => nameKey(x.name);
   const built = rows.map(key), done = logged.map(key);
   return built.map((k, i) => {
     const nth = built.slice(0, i).filter((x) => x === k).length;
@@ -226,7 +227,7 @@ export const setLine = (reps: string, target: string) => (!reps || !target ? rep
 export function lastWeekLine(prevWeek: Week | null, weekday: number, rows: ExRow[], at: number, athleteId: string, live: boolean): string | null {
   const d = prevWeek?.days.find((x) => x.weekday === weekday);
   if (!prevWeek || !d || d.rest) return null;
-  const key = (x: { name: string }) => x.name.trim().toLowerCase();
+  const key = (x: { name: string }) => nameKey(x.name);
   const nth = rows.slice(0, at).filter((x) => key(x) === key(rows[at])).length;
   const i = d.exercises.map((x, j) => (key(x) === key(rows[at]) ? j : -1)).filter((j) => j >= 0)[nth];
   if (i === undefined) return null;

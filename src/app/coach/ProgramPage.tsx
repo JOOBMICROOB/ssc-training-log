@@ -1,8 +1,10 @@
+import { exName, nameKey, nameMatches, resolveName } from "../../lib/program/exerciseNames";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   loadProgram, saveProgram, loadExercises, saveExercises, toTemplate, toPainTemplate, blankRow, dbToRow, uid,
   startWeekday, weekForToday, landingWeek, blockIsOver, mondayOf, shareProgram, cloneShared, setExerciseRpe, dayDate,
   type DbExercise, type ExGroup, type ExRow, type Mesocycle, type Program, type RpeMode, type Week,
+  addExercise,
 } from "./coachProgram";
 import * as ops from "./programOps";
 import { changesBetween, followChart, progress, stepApplies, stepRow, type Locked, type Step } from "./progression";
@@ -188,11 +190,11 @@ export function ProgramPage({ athleteId, athleteName, avatar, live, coachName = 
   // ---- the shared exercise database ----
   /** New names typed into a program file themselves, in one write. */
   const fileExercises = (items: { name: string; mainLift: ExRow["mainLift"] }[]) => {
-    const list = loadExercises(), have = new Set(list.map((x) => x.name.toLowerCase()));
+    const list = loadExercises(), names = list.map((x) => x.name), have = new Set(names.map(nameKey));
     const added: DbExercise[] = [];
     for (const it of items) {
-      const name = it.name.trim(), k = name.toLowerCase();
-      if (!name || k === "new exercise" || have.has(k)) continue;
+      const name = resolveName(it.name, names), k = nameKey(name);
+      if (!name || name === "NEW EXERCISE" || have.has(k)) continue;
       have.add(k);
       added.push({ id: uid("db"), name, group: groupFromName(name, it.mainLift) });
     }
@@ -263,6 +265,11 @@ export function ProgramPage({ athleteId, athleteName, avatar, live, coachName = 
       open: (r) => { setEditing(r); if (r) setTarget({ weekId: r.weekId, loc: r.loc }); },
       patch: (r, patch) => edit(ops.patchRow(p(), r, patch), `${r.exId}:${Object.keys(patch).join()}`),
       named: (r) => {
+        const typed = rowAt(r);
+        if (!typed) return;
+        // One name per exercise, however it was typed (part of the same undo step).
+        const name = resolveName(typed.name, loadExercises().map((x) => x.name));
+        if (name !== typed.name) edit(ops.patchRow(p(), r, { name }), `${r.exId}:name`);
         const row = rowAt(r), w = weekOf(r.weekId)?.week;
         if (!row || !w) return;
         fileExercises([row]);
@@ -584,7 +591,7 @@ export function ProgramPage({ athleteId, athleteName, avatar, live, coachName = 
         )}
 
         {!readOnly && <>
-          <datalist id="ex-db">{exercises.map((x) => <option key={x.id} value={x.name} />)}</datalist>
+          <datalist id="ex-db">{exercises.map((x) => <option key={x.id} value={exName(x.name)} />)}</datalist>
         </>}
       </div>
 
@@ -638,7 +645,7 @@ function ExercisePanel({ exercises, setExercises, addTo, program, onAdd, onClose
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
   const [video, setVideo] = useState("");
-  const list = exercises.filter((x) => (group === "all" || x.group === group) && x.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const list = exercises.filter((x) => (group === "all" || x.group === group) && nameMatches(x.name, q));
   const where = (() => {
     const w = addTo && ops.findWeek(program, addTo.weekId)?.week;
     if (!addTo || !w) return null;
@@ -648,10 +655,10 @@ function ExercisePanel({ exercises, setExercises, addTo, program, onAdd, onClose
   })();
   const save = () => {
     if (!name.trim()) return;
-    const next = [{ id: uid("db"), name: name.trim(), group: group === "all" ? "accessory" as const : group, video: video.trim() || undefined }, ...loadExercises()];
-    saveExercises(next);
-    setExercises(next);
-    setName(""); setVideo(""); setAdding(false); setQ("");
+    const as = resolveName(name, loadExercises().map((x) => x.name));
+    addExercise({ id: uid("db"), name: as, group: group === "all" ? "accessory" : group, video: video.trim() || undefined });
+    setExercises(loadExercises());
+    setName(""); setVideo(""); setAdding(false); setGroup("all"); setQ(exName(as)); // the new one, or the one that was already there
   };
   return (
     <aside className="cc-panel cc-exp">
@@ -663,17 +670,17 @@ function ExercisePanel({ exercises, setExercises, addTo, program, onAdd, onClose
       </div>
       <div className="cc-exp-list">
         {list.map((ex) => (
-          <button key={ex.id} type="button" draggable onDragStart={(e) => e.dataTransfer.setData(DRAG, JSON.stringify({ db: ex.id }))} onClick={() => onAdd(dbToRow(ex))}>{soft(ex.name)}<small>{ex.group}</small></button>
+          <button key={ex.id} type="button" draggable onDragStart={(e) => e.dataTransfer.setData(DRAG, JSON.stringify({ db: ex.id }))} onClick={() => onAdd(dbToRow(ex))}>{exName(ex.name)}<small>{ex.group}</small></button>
         ))}
         {!list.length && <p>Nothing found.</p>}
       </div>
       {adding ? (
         <div className="cc-exp-new">
-          <input autoFocus className="cc-db-search" placeholder="Exercise name" value={name} onChange={(e) => setName(e.target.value.toUpperCase())} onKeyDown={(e) => { if (e.key === "Enter") save(); }} />
+          <input autoFocus className="cc-db-search" placeholder="Exercise name" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") save(); }} />
           <input className="cc-db-search" placeholder="Video link (optional)" value={video} onChange={(e) => setVideo(e.target.value)} />
           <button className="cc-mini cc-mini-solid" onClick={save}>Save {group === "all" ? "" : `under ${group}`}</button>
         </div>
-      ) : <button className="cc-fullbtn" onClick={() => { setAdding(true); setName(q.toUpperCase()); }}>New exercise</button>}
+      ) : <button className="cc-fullbtn" onClick={() => { setAdding(true); setName(q); }}>New exercise</button>}
     </aside>
   );
 }

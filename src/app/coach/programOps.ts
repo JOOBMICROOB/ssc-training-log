@@ -1,3 +1,4 @@
+import { nameKey, sameExercise } from "../../lib/program/exerciseNames";
 import {
   uid, blankRow, progressWeek, deloadWeek, nextWeekStart, weekOrder, mondayOf, smartDefaults, looseLift,
   type Program, type Mesocycle, type Week, type Day, type ExRow, type IntensityType, type ProgressOpts, type RpeMode, type CardioItem,
@@ -99,8 +100,7 @@ export function smartScheme(rows: ExRow[], exId: string): Partial<ExRow> | null 
 
 /** How the athlete is asked for an RPE, for every time this exercise appears in the block. */
 export const rpeModeInBlock = (p: Program, mesoId: string, name: string, mode: RpeMode): Program => {
-  const key = name.trim().toLowerCase();
-  const run = (rows: ExRow[]) => rows.map((e) => (e.name.trim().toLowerCase() === key ? { ...e, rpeMode: mode } : e));
+  const run = (rows: ExRow[]) => rows.map((e) => (sameExercise(e.name, name) ? { ...e, rpeMode: mode } : e));
   return mapMeso(p, mesoId, (m) => ({
     ...m,
     weeks: m.weeks.map((w) => ({
@@ -115,7 +115,7 @@ export const rpeModeInBlock = (p: Program, mesoId: string, name: string, mode: R
 export const intensityStep = (t: IntensityType) => (t === "rpe" ? 0.5 : t === "fixed" || t === "load" ? 2.5 : 1);
 export const rampable = (t: IntensityType) => t === "rpe" || t === "percent" || t === "fixed" || t === "load" || t === "seconds" || t === "backoff";
 const num = (v: unknown) => parseFloat(String(v ?? "").replace(",", "."));
-const keyOf = (e: ExRow) => e.name.trim().toLowerCase();
+const keyOf = (e: ExRow) => nameKey(e.name);
 
 /** The same slot in every week: same weekday, same name, same place among equal names. */
 function slotOf(p: Program, weekId: string, dayId: string, exId: string) {

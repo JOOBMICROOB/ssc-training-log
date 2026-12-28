@@ -1,3 +1,4 @@
+import { nameKey } from "../../lib/program/exerciseNames";
 import { fmtKg } from "../../lib/calc/records";
 import type { ExBest } from "../../lib/data/athleteData";
 
@@ -12,7 +13,7 @@ const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct
 const fmtDate = (iso: string) => { const d = new Date(`${iso}T00:00:00`); return `${d.getDate()} ${MON[d.getMonth()]}`; };
 
 export function ExDetail({ name, bests }: { name: string; bests: Map<string, ExBest> }) {
-  const b = bests.get(name.trim().toLowerCase());
+  const b = bests.get(nameKey(name));
   const reps = b ? Object.keys(b.byReps).map(Number).filter((r) => r >= 1 && r <= 8).sort((a, z) => a - z) : [];
   const hasRms = reps.length > 0 || (b?.e1rm ?? 0) > 0;
   const hasLast = !!b?.last?.sets.length;

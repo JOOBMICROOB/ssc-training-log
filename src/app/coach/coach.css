@@ -1841,6 +1841,8 @@ input.cc-in[type="number"]::-webkit-inner-spin-button { display: none; }
 .cc-edit p, .cc-exp p { margin: 0; }
 .cc-edit { outline: 0; scroll-margin: 190px 30px 40px; display: flex; flex-direction: column; gap: 10px; animation: cc-in .2s var(--n-ease); }
 .cc-edit .cc-in { min-height: 40px; font-size: 15px; }
+.cc-edit-as { margin: 6px 3px 0; font: 400 13.5px/1.3 var(--n-f); color: var(--n-ink3); }
+.cc-edit-as b { font-weight: 600; color: var(--n-on-tint); }
 .cc-edit .cc-edit-name { min-height: 44px; padding: 5px 12px; text-align: left; font-weight: 600; }
 .cc-edit .cc-in-left { padding: 5px 12px; text-align: left; }
 .cc-edit select.cc-in { padding-left: 10px; text-overflow: ellipsis; }

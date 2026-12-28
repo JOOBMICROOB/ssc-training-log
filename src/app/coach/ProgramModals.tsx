@@ -1,3 +1,4 @@
+import { exName } from "../../lib/program/exerciseNames";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { getSharedPrograms, peekProgram, startWeekday, RPE_MODE_LABEL, WEEKDAY_NAME, type Day, type ExRow, type Mesocycle, type Program, type ProgressOpts, type RpeMode, type Week } from "./coachProgram";
 import { getClients } from "./coachData";
@@ -40,7 +41,7 @@ export function ChoiceModal<T extends string>({ title, sub, choices, onPick, onC
 }
 export const RpeScopeModal = ({ name, mode, onPick, onClose }: { name: string; mode: RpeMode; onPick: (v: "session" | "block" | "always") => void; onClose: () => void }) => (
   <ChoiceModal
-    title={`Athlete logs RPE: ${RPE_MODE_LABEL[mode].toLowerCase()}`} sub={`Where should this count for ${soft(name) || "this exercise"}?`} onPick={onPick} onClose={onClose}
+    title={`Athlete logs RPE: ${RPE_MODE_LABEL[mode].toLowerCase()}`} sub={`Where should this count for ${exName(name) || "this exercise"}?`} onPick={onPick} onClose={onClose}
     choices={[["session", "Only this session", "Just this one exercise on this day."], ["block", "This whole block", "Every time it appears in this block."], ["always", "Always", "Saved as the default for this exercise, in any block."]]}
   />
 );
@@ -129,7 +130,7 @@ export function ProgressModal({ program, meso, week, tab: first, oneRm, locked, 
       {meso.weeks.some(isDeload) && (tab === "weeks" || scope !== "week") && <label className="cc-check-line"><input type="checkbox" checked={deloads} onChange={(e) => setDeloads(e.target.checked)} />Leave deload weeks as they are</label>}
       <div className="cc-changes" aria-live="polite">
         {changes.length ? changes.slice(0, 80).map((c, i) => (
-          <div key={i}><span><b>{soft(c.name)}</b><small>{manyWeeks ? `${soft(c.week)}, ` : ""}{WEEKDAY_NAME[c.weekday]}</small></span><span>{c.from} → <b>{c.to}</b></span></div>
+          <div key={i}><span><b>{exName(c.name)}</b><small>{manyWeeks ? `${soft(c.week)}, ` : ""}{WEEKDAY_NAME[c.weekday]}</small></span><span>{c.from} → <b>{c.to}</b></span></div>
         )) : <p>Nothing changes with these choices.</p>}
         {changes.length > 80 && <p>and {changes.length - 80} more</p>}
       </div>
@@ -298,7 +299,7 @@ export function BlockModal({ ex, weekNames, curWeekIndex, onRamp, onPushLater, o
   const valAt = (i: number) => (n <= 1 ? from : round(from + ((to - from) * i) / (n - 1)));
   const isLast = curWeekIndex >= n - 1;
   return (
-    <Modal title={`${soft(ex.name) || "This exercise"} in other weeks`} onClose={onClose}>
+    <Modal title={`${exName(ex.name) || "This exercise"} in other weeks`} onClose={onClose}>
 
         {canRamp ? (
           <>

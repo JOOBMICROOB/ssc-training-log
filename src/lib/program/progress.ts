@@ -1,3 +1,4 @@
+import { nameKey } from "./exerciseNames";
 import { epleyE1rm } from "../calc/epley";
 import { ipfGlPoints, type Sex } from "../calc/scores";
 import { currentWeekWindow, type Weekday } from "../calc/adherence";
@@ -113,8 +114,8 @@ export function liftProgress(
         if (!Number.isFinite(reps) || reps < 1) continue;
         points.push({ reps, weight: st.weightKg });
         if (!isCompLift) {
-          const cur = variantBest[ex.name];
-          if (!cur || st.weightKg > cur.weight) variantBest[ex.name] = { name: ex.name, weight: st.weightKg, reps };
+          const cur = variantBest[nameKey(ex.name)];
+          if (!cur || st.weightKg > cur.weight) variantBest[nameKey(ex.name)] = { name: ex.name, weight: st.weightKg, reps };
         }
       }
     }

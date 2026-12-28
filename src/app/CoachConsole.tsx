@@ -50,7 +50,7 @@ async function syncRoster(session: CoachSession): Promise<CoachAthlete[]> {
   setCoaches(coaches);
   applyRoster(list, session);
   // One-off pushes (release notes etc.): tell the coach how it went.
-  void sendBroadcastsOnce(session.userId, list.filter((a) => a.owned).map((a) => a.athleteId)).then((results) => {
+  void sendBroadcastsOnce(list.filter((a) => a.owned).map((a) => a.athleteId)).then((results) => {
     const lines = results.map((r) => {
       const parts = [`${r.sent} ontvangen`, r.off ? `${r.off} zonder meldingen aan` : "", r.failed ? `${r.failed} mislukt` : ""].filter(Boolean);
       return `Pushmelding “${r.title}” verstuurd: ${parts.join(" · ")}`;

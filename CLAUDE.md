@@ -61,6 +61,11 @@ athletes are Dutch.
 - Everything that makes training heavier (Progress button, "+ Week", copy, deload, RPE per
   week) goes through `src/app/coach/progression.ts` (pure, tested): RPE stops at 10, loads
   round to 2.5, ranges stay ranges, an AMRAP's `value` is a LOAD, logged days are skipped.
+- Exercise names go through `lib/program/exerciseNames.ts`: stored in CAPS, compared with
+  `nameKey` / `sameExercise` (never `===`), shown with `exName`; what a coach types is resolved
+  with `resolveName`, so one exercise never ends up under two spellings.
+- The coach's `app_state` row holds every program: write it only through `writeCoachRow`
+  (`coachProgramSync.ts`), which queues the writes so two never undo each other.
 - Meet names are the official ones: never translate or shorten them (`lib/data/meets.ts`).
 - Roles: only the SQL editor can make a coach / nutritionist (migration 0020).
 - The coach console is a lazy chunk (`App.tsx`); `public/sw.js` stores the page together

@@ -1,8 +1,10 @@
+import { exName, resolveName } from "../../lib/program/exerciseNames";
 import { createContext, memo, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   AMRAP_REPS, CARDIO_DISCIPLINES, RPE_MODES, RPE_MODE_LABEL, SCHEMES, WEEKDAY_NAME, WEEK_ORDER,
   isAmrapReps, movementGroup, rowPresc, rpeSummary,
   type CardioItem, type ExRow, type IntensityType, type RpeMode, type Week,
+  loadExercises,
 } from "./coachProgram";
 import { sameLoc, type Loc, type RowRef } from "./programOps";
 import {
@@ -89,6 +91,27 @@ function Txt({ value, onChange, onDone, ...rest }: { value: string; onChange: (v
       onFocus={(e) => { was.current = e.target.value; e.target.select(); }}
       onBlur={(e) => { if (e.target.value !== was.current) onDone?.(); }}
     />
+  );
+}
+
+/**
+ * Type a name any way you like: on leaving the field it becomes the exercise's one name
+ * ("comp bench", "COMP BENCH PRESS" → "Comp Benchpress"). What it will become shows below.
+ */
+function NameField({ row, onType, onDone }: { row: ExRow; onType: (name: string) => void; onDone: () => void }) {
+  const [typed, setTyped] = useState<string | null>(null);
+  const known = useMemo(() => loadExercises().map((x) => x.name), []);
+  const becomes = typed ? exName(resolveName(typed, known)) : "";
+  return (
+    <div>
+      <input
+        className="cc-in cc-edit-name" data-name aria-label="Exercise name" placeholder="Exercise name" list="ex-db" autoComplete="off" spellCheck={false}
+        value={typed ?? exName(row.name)} onFocus={(e) => e.target.select()}
+        onChange={(e) => { setTyped(e.target.value); onType(e.target.value.toUpperCase()); }}
+        onBlur={() => { if (typed !== null) { setTyped(null); onDone(); } }}
+      />
+      {becomes && becomes.toLowerCase() !== typed!.trim().toLowerCase() && <p className="cc-edit-as">Saved as <b>{becomes}</b></p>}
+    </div>
   );
 }
 
@@ -227,14 +250,14 @@ function RowEditor({ at, row, rows, full, done, lastWeek, children }: { at: RowR
         } else if (e.key === "Escape" || (e.key === "Enter" && t.tagName === "INPUT")) { e.preventDefault(); close(); }
       }}
     >
-      <Txt className="cc-in cc-edit-name" data-name aria-label="Exercise name" placeholder="Exercise name" list="ex-db" value={row.name} onChange={(v) => set({ name: v.toUpperCase() })} onDone={() => a.named(at)} />
+      <NameField row={row} onType={(name) => set({ name })} onDone={() => a.named(at)} />
       {children}
       {done && <p className="cc-edit-note">Already logged: a change here only reaches {athleteName}'s app if you overwrite the week.</p>}
       {kind === "linkpct" && (
         <Field label="Lighter than" wide>
           <select className="cc-in" value={row.linkEi ?? ""} onChange={(e) => set({ linkEi: e.target.value === "" ? undefined : Number(e.target.value) })}>
             <option value="">Choose an exercise</option>
-            {rows.slice(0, i).map((o, oi) => <option key={o.id} value={oi}>{soft(o.name) || `Exercise ${oi + 1}`}</option>)}
+            {rows.slice(0, i).map((o, oi) => <option key={o.id} value={oi}>{exName(o.name) || `Exercise ${oi + 1}`}</option>)}
           </select>
         </Field>
       )}
@@ -307,12 +330,12 @@ function ExItem({ ex, at, rows, editing, before, showDiff, diff, prevName, done,
       {!(editing && canEdit) && (
         <div className="cc-view-ex-head">
           {canEdit ? (
-            <button type="button" className="cc-view-ex-name cc-view-ex-toggle" title="More about this exercise" onClick={(e) => { e.stopPropagation(); open(); }}>{soft(ex.name) || "Unnamed exercise"}</button>
+            <button type="button" className="cc-view-ex-name cc-view-ex-toggle" title="More about this exercise" onClick={(e) => { e.stopPropagation(); open(); }}>{exName(ex.name) || "Unnamed exercise"}</button>
           ) : live && bests ? (
             <button type="button" className="cc-view-ex-name cc-view-ex-toggle" aria-expanded={history} onClick={() => setHistory((v) => !v)} title="Show rep maxes and the last session logged">
-              <span className="cc-exd-caret">{history ? "▾" : "▸"}</span>{soft(ex.name)}
+              <span className="cc-exd-caret">{history ? "▾" : "▸"}</span>{exName(ex.name)}
             </button>
-          ) : <span className="cc-view-ex-name">{soft(ex.name)}</span>}
+          ) : <span className="cc-view-ex-name">{exName(ex.name)}</span>}
           {canEdit ? <SchemePick at={at!} row={ex.row!} full={full} /> : <span className="cc-view-ex-scheme">{ex.scheme}</span>}
         </div>
       )}
@@ -510,7 +533,7 @@ function DayCard({ dv, week, prevWeek, editing, drop, onPlan }: { dv: ViewDay; w
       {diffs && prevWeek && dv.diff.removed.map((r) => (
         <div key={`rm_${r.id}`} className="cc-view-ex cc-ex-removed">
           <span className="cc-removed-chip">Removed</span>
-          <span className="cc-removed-name">{soft(r.name)}</span>
+          <span className="cc-removed-name">{exName(r.name)}</span>
           <span className="cc-removed-meta">was {r.sets}×{r.reps} · {rowPresc(r)}</span>
         </div>
       ))}

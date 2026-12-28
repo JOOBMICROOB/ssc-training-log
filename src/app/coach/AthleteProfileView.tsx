@@ -1,3 +1,4 @@
+import { exName } from "../../lib/program/exerciseNames";
 import { useEffect, useState } from "react";
 import { getDashboardModel, getDashboard, getSessionFor, setAthleteInfo, setCompPr, setCompTotal, setPrBaseline, markNoteChecked, removeNote, clearNotes, setWeekLockOff, IPF_CLASSES, streakInfo, setStreakFreeze } from "../../lib/data/athleteData";
 import { createAthlete, athleteLoginEmail, resetAthletePassword, listCoaches, shareAthlete, unshareAthlete, sharesForAthlete, setAthleteNutrition, notifyAthlete } from "../../lib/auth/coachAuth";
@@ -500,7 +501,7 @@ export function AthletePanels({ client, interactiveBw = true }: { client: Client
             <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 8 }}>
               {latest.session.exercises.map((ex, i) => (
                 <div key={i}>
-                  <div style={{ font: "600 14px/1.1 var(--font-heading)", color: "var(--navy)" }}>{soft(ex.name)}</div>
+                  <div style={{ font: "600 14px/1.1 var(--font-heading)", color: "var(--navy)" }}>{exName(ex.name)}</div>
                   <div className="cc-cell-s" style={{ marginTop: 2 }}>{ex.sets.map((s) => (s.weightKg != null ? `${fmtKg(s.weightKg)}${s.rpe != null ? `@${s.rpe}` : ""}` : "—")).join(" · ")}</div>
                 </div>
               ))}
