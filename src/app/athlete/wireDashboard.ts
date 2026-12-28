@@ -19,9 +19,12 @@ import {
   type DashboardData,
   type DashboardModel,
 } from "../../lib/data/athleteData";
-import { renderBwSvgInner, DASH_STYLE } from "../../lib/calc/bwChart";
+import { renderBwSvgInner, SOFT_STYLE } from "../../lib/calc/bwChart";
 import { logWithConfirm } from "./bwLog";
 import { THEMES, getTheme, themeName, applyTheme, type Theme } from "./theme";
+import { icon } from "./icons";
+import { soft, softDate } from "./softText";
+import { openSheet, closeSheet, fillSheet, pop } from "./motion";
 
 /**
  * Makes the injected 2a dashboard interactive:
@@ -33,13 +36,13 @@ import { THEMES, getTheme, themeName, applyTheme, type Theme } from "./theme";
  */
 
 const SLIDERS: { key: keyof CheckinScores; label: string }[] = [
-  { key: "training", label: "TRAINING" },
-  { key: "sleep", label: "SLEEP" },
-  { key: "nutrition", label: "NUTRITION" },
-  { key: "stress", label: "STRESS" },
-  { key: "overall", label: "OVERALL FEELING" },
-  { key: "motivation", label: "MOTIVATION" },
-  { key: "pain", label: "PAIN / ACHES" },
+  { key: "training", label: "Training" },
+  { key: "sleep", label: "Sleep" },
+  { key: "nutrition", label: "Nutrition" },
+  { key: "stress", label: "Stress" },
+  { key: "overall", label: "Overall feeling" },
+  { key: "motivation", label: "Motivation" },
+  { key: "pain", label: "Pain / aches" },
 ];
 
 function setText(host: HTMLElement, id: string, value: string) {
@@ -48,16 +51,11 @@ function setText(host: HTMLElement, id: string, value: string) {
 }
 
 function prRowHtml(p: { lift: string; key?: string; value: string; date: string; delta: string }): string {
-  return `<div data-lift="${p.key ?? ""}" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid rgba(var(--a-glass-rgb),.75);border-radius:16px;background:rgba(var(--a-glass-rgb),.62);backdrop-filter:blur(16px);box-shadow:rgba(20,36,52,.07) 0px 4px 14px;cursor:pointer;">
-    <span style="flex:1 1 0%;font:600 15px/1.1 'Barlow Condensed',sans-serif;letter-spacing:.04em;color: rgb(var(--a-ink-rgb));">${p.lift}</span>
-    <span data-pr-value style="flex:0 0 auto;font:600 20px/1 'Barlow Condensed',sans-serif;color: rgb(var(--a-ink-rgb));">${p.value}</span>
-    <span style="flex:0 0 auto;width:64px;text-align:right;font:400 10px/1.2 Barlow,sans-serif;color:rgb(107,116,128);">${p.date}</span>
-    <span style="flex:0 0 auto;width:46px;text-align:right;font:600 11px/1 'Barlow Condensed',sans-serif;letter-spacing:.06em;color:rgb(var(--a-accent2-rgb));">${p.delta}</span>
-  </div>`;
+  return `<button data-lift="${p.key ?? ""}" class="n-row n-num"><span class="t"><b>${soft(p.lift)}</b><span class="n-s">${softDate(p.date)}</span></span><span class="v"><span data-pr-value>${p.value}</span> kg</span><span class="d n-good">${p.delta}</span></button>`;
 }
 
-const NOTE_MON = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
-const NOTE_DOW = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+const NOTE_MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const NOTE_DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 function fmtNoteDate(iso: string): string {
   const d = new Date(`${iso}T00:00:00`);
   if (isNaN(d.getTime())) return iso;
@@ -74,12 +72,7 @@ function renderSentNotes(host: HTMLElement, model: DashboardModel) {
   if (wrap) wrap.style.display = notes.length ? "" : "none";
   list.innerHTML = notes
     .map(
-      (n) => `<div style="padding:10px 12px;border:1px solid rgba(29,31,32,.12);border-radius:16px;background:rgba(var(--a-glass-rgb),.62);backdrop-filter:blur(16px);box-shadow:rgba(20,36,52,.07) 0px 4px 14px;">
-        <div style="display:flex;justify-content:space-between;gap:8px;font:400 9px/1 Barlow,sans-serif;letter-spacing:.12em;color:rgb(138,146,156);">
-          <span>${fmtNoteDate(n.date)}</span><span style="${n.checkedAt ? "color:rgb(79,157,105);" : ""}">${n.checkedAt ? "SEEN ✓" : "SENT"}</span>
-        </div>
-        <div style="margin-top:4px;font:400 12.5px/1.45 Barlow,sans-serif;color:rgb(60,69,79);">${escapeHtml(n.text)}</div>
-      </div>`,
+      (n) => `<div class="n-note"><div class="n-between n-s"><span>${fmtNoteDate(n.date)}</span><span class="${n.checkedAt ? "n-good" : ""}">${n.checkedAt ? "Seen by coach" : "Sent"}</span></div><p style="margin-top:3px">${escapeHtml(n.text)}</p></div>`,
     )
     .join("");
 }
@@ -87,16 +80,17 @@ function renderSentNotes(host: HTMLElement, model: DashboardModel) {
 function applyModel(host: HTMLElement, model: DashboardModel) {
   const a = model.adherence;
   setText(host, "adPercent", a.percent);
-  setText(host, "adTag", a.tag);
-  setText(host, "adSets", a.sets);
-  setText(host, "adRpe", a.rpe);
-  setText(host, "adExtras", a.extras);
-  host.querySelector("#ringSets")?.setAttribute("stroke-dasharray", a.setsDash);
-  host.querySelector("#ringRpe")?.setAttribute("stroke-dasharray", a.rpeDash);
-  host.querySelector("#ringExtras")?.setAttribute("stroke-dasharray", a.extrasDash);
-  const detail = host.querySelector<HTMLElement>("#adDetail");
-  if (detail) detail.innerHTML = `${a.detailLine1}<br>${a.detailLine2}`;
-  setText(host, "checkinStatus", model.checkinStatus);
+  setText(host, "adTag", soft(a.tag));
+  setText(host, "adSets", a.sets.replace("/", "of"));
+  setText(host, "adRpe", a.rpe.replace("/", "of"));
+  setText(host, "adExtras", a.extras.replace("/", "of"));
+  for (const [id, dash] of [["#ringSets", a.setsDash], ["#ringRpe", a.rpeDash], ["#ringExtras", a.extrasDash]]) {
+    const ring = host.querySelector(id);
+    ring?.setAttribute("stroke-dasharray", dash);
+    ring?.setAttribute("opacity", parseFloat(dash) > 0 ? "1" : "0"); // a round cap would leave a dot at 0
+  }
+  setText(host, "adDetail", `${a.detailLine1}. ${a.detailLine2}.`);
+  setText(host, "checkinStatus", softDate(soft(model.checkinStatus).replace("Submitted ✓", "Submitted, thank you").replace(" · ", " ")));
 
   // "Your coach" card — the athlete's real (owning) coach, stamped onto their data
   // by that coach's console. Noa keeps her photo; other coaches show initials.
@@ -106,32 +100,26 @@ function applyModel(host: HTMLElement, model: DashboardModel) {
   const coachPic = host.querySelector<HTMLElement>("#coachPic");
   if (coachPic) {
     if (/^noa/i.test(coachName)) {
-      coachPic.innerHTML = `<img src="/assets/coach-noa.png" alt="" style="width:100%;height:100%;object-fit:cover;object-position:50% 22%;">`;
+      coachPic.innerHTML = `<img src="/assets/coach-noa.png" alt="" style="object-position:50% 22%;">`;
     } else {
       const initials = coachName.split(/\s+/).map((w) => w[0]).filter(Boolean).slice(0, 2).join("").toUpperCase() || "C";
-      coachPic.innerHTML = `<div style="width:100%;height:100%;display:grid;place-items:center;background:rgb(var(--a-navy-rgb));color:rgb(242,242,243);font:700 18px/1 'Barlow Condensed',sans-serif;">${initials}</div>`;
+      coachPic.textContent = initials;
     }
   }
 
   // "Nutritionist" card — stamped onto the athlete by their nutritionist's console
   // once a coach flags them. No nutritionist yet → the "Coming soon" default stays.
   const nutri = model.nutritionist;
-  const nutriCard = host.querySelector<HTMLElement>("#nutriCard");
   const nutriPic = host.querySelector<HTMLElement>("#nutriPic");
   if (nutri?.name?.trim()) {
     setText(host, "nutriName", nutri.name.trim());
     setText(host, "nutriRole", nutri.role?.trim() || "Nutritionist");
-    if (nutriCard) {
-      nutriCard.style.border = "1px solid rgba(var(--a-glass-rgb),.75)";
-      nutriCard.style.background = "rgba(var(--a-glass-rgb),.62)";
-    }
     if (nutriPic) {
       if (nutri.photo) {
-        nutriPic.style.background = "rgba(var(--a-glass-rgb),.62)";
-        nutriPic.innerHTML = `<img src="${nutri.photo}" alt="" style="width:100%;height:100%;object-fit:cover;">`;
+        nutriPic.innerHTML = `<img src="${nutri.photo}" alt="">`;
       } else {
         const ni = nutri.name.trim().split(/\s+/).map((w) => w[0]).filter(Boolean).slice(0, 2).join("").toUpperCase() || "N";
-        nutriPic.innerHTML = `<div style="width:100%;height:100%;display:grid;place-items:center;background:rgb(var(--a-accent2-rgb));color:rgb(242,242,243);font:700 18px/1 'Barlow Condensed',sans-serif;">${ni}</div>`;
+        nutriPic.textContent = ni;
       }
     }
   }
@@ -139,28 +127,18 @@ function applyModel(host: HTMLElement, model: DashboardModel) {
   // Bodyweight card
   const bw = model.bw;
   const svg = host.querySelector("#bwSvg");
-  if (svg) svg.innerHTML = renderBwSvgInner(bw, DASH_STYLE);
-  const tip = host.querySelector<HTMLElement>("#bwTip");
-  if (tip) {
-    tip.textContent = bw.currentLabel;
-    const wrap = tip.parentElement;
-    if (wrap) {
-      wrap.style.left = `${bw.tooltipLeftPct}%`;
-      wrap.style.top = `${bw.tooltipTopPct}%`;
-      wrap.style.display = bw.last ? "" : "none";
-    }
-  }
+  if (svg) svg.innerHTML = renderBwSvgInner(bw, SOFT_STYLE);
   setText(host, "bwValue", bw.currentLabel);
   setText(host, "bwClass2", model.bodyweight.classLabel);
   setText(host, "bwNote2", model.bodyweight.note);
   const input = host.querySelector<HTMLInputElement>("#bwInput");
   if (input) {
-    input.value = "";
-    input.placeholder = model.bwLoggedToday ? `Today: ${bw.currentLabel}` : "Enter BW for today";
+    if (document.activeElement !== input) input.value = ""; // a sync must not wipe what is being typed
+    input.placeholder = model.bwLoggedToday ? `Today: ${bw.currentLabel}` : "Today's weight";
   }
 
-  setText(host, "blockLabel", model.blockLabel);
-  setText(host, "welcomeSub", model.compCountdown);
+  setText(host, "blockLabel", soft(model.blockLabel).replace(" · ", ", "));
+  setText(host, "welcomeSub", soft(model.compCountdown));
   // Coach-set time off / events — show the nearest upcoming one as a chip.
   {
     const el = host.querySelector<HTMLElement>("#nextEvent");
@@ -180,24 +158,19 @@ function applyModel(host: HTMLElement, model: DashboardModel) {
     }
   }
   renderSentNotes(host, model);
-  setText(host, "nextLabel", model.todayCard.label);
-  setText(host, "nextTitle", model.todayCard.title);
+  setText(host, "nextLabel", soft(model.todayCard.label));
+  setText(host, "nextTitle", soft(model.todayCard.title));
   setText(host, "nextSub", model.todayCard.sub);
   {
-    const done = model.todayCard.done;
-    const rest = model.todayCard.rest;
-    const accent = done ? "79, 157, 105" : rest ? "138, 146, 156" : "var(--a-accent-rgb)";
-    const solid = done ? "rgb(79,157,105)" : rest ? "rgb(107,116,128)" : "rgb(var(--a-navy-rgb))";
-    const btn = host.querySelector<HTMLElement>("#nextSessionBtn");
-    const icon = host.querySelector<HTMLElement>("#nextIcon");
-    if (btn) {
-      btn.style.borderColor = `rgb(${accent})`;
-      btn.style.background = `rgba(${accent}, 0.14)`;
-    }
-    if (icon) {
-      icon.textContent = done ? "✓" : rest ? "○" : "›";
-      icon.style.background = solid;
-    }
+    const { done, rest } = model.todayCard;
+    host.querySelector("#nextSessionBtn")?.classList.toggle("done", done);
+    const ic = host.querySelector<HTMLElement>("#nextIcon");
+    if (ic) ic.innerHTML = icon(done ? "check" : rest ? "moon" : "go");
+  }
+  {
+    const mine = (model.competitions ?? []).filter((c) => (model.optedInComps ?? []).includes(c.id));
+    const nextMeet = mine.map((c) => c.date).filter((d) => d >= new Date().toISOString().slice(0, 10)).sort()[0];
+    setText(host, "compTileSub", nextMeet ? `Next on ${new Date(`${nextMeet}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}` : mine.length ? `${mine.length} opted in` : "Find a meet");
   }
 
   setText(host, "tileAgeVal", model.athlete.age);
@@ -216,12 +189,12 @@ function applyModel(host: HTMLElement, model: DashboardModel) {
   const prRows = host.querySelector("#prRows");
   if (prRows) prRows.innerHTML = model.prs.map(prRowHtml).join("");
 
-  setText(host, "welcomeName", model.athlete.firstName);
+  setText(host, "welcomeName", soft(model.athlete.firstName));
   // Streak flame — consecutive training days logged ≥80% (rest days don't break it).
   const streakBadge = host.querySelector<HTMLElement>("#streakBadge");
   if (streakBadge) {
     if (model.streak > 0) {
-      streakBadge.style.display = "inline-flex";
+      streakBadge.style.display = "";
       streakBadge.title = `${model.streak}-day streak — keep logging ≥80% of every session to grow it. Rest days are safe.`;
       const num = streakBadge.querySelector("#streakNum");
       if (num) num.textContent = String(model.streak);
@@ -232,7 +205,7 @@ function applyModel(host: HTMLElement, model: DashboardModel) {
   const pic = host.querySelector<HTMLElement>("#profilePic");
   if (pic)
     pic.innerHTML = model.athlete.avatar
-      ? `<img style="width:100%;height:100%;object-fit:cover;display:block;" src="${model.athlete.avatar}">`
+      ? `<img alt="" src="${model.athlete.avatar}">`
       : (model.athlete.firstName[0] ?? "").toUpperCase();
 }
 
@@ -249,18 +222,18 @@ function maybeAvatarPrompt(athleteId: string, hasAvatar: boolean): (() => void) 
 
   const root = document.createElement("div");
   root.dataset.sscPopup = "notice";
-  root.style.cssText = "position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;background:rgba(9,17,28,.55);backdrop-filter:blur(3px);padding:20px;";
+  root.className = "n-shade";
+  openSheet(root);
   const close = (remember: boolean) => {
     if (remember) { try { localStorage.setItem(flag, "1"); } catch { /* ignore */ } }
-    root.remove();
+    closeSheet(root, true);
   };
-  root.innerHTML = `
-    <div style="width:100%;max-width:340px;background:var(--a-panel-bg,#fbfdff);border-radius:20px;box-shadow:0 24px 60px rgba(9,17,28,.4);padding:22px 20px 18px;text-align:center;">
-      <div style="width:64px;height:64px;margin:0 auto 12px;border-radius:50%;background:rgba(var(--a-accent-rgb),.14);display:grid;place-items:center;font-size:30px;">📸</div>
-      <div style="font:600 20px/1.15 'Barlow Condensed',sans-serif;letter-spacing:.01em;color: rgb(var(--a-ink-rgb));">Add a profile picture?</div>
-      <div style="margin-top:8px;font:400 12.5px/1.5 Barlow,sans-serif;color:rgb(107,116,128);">Pop a photo on your profile so your coach recognises you at a glance. Takes two seconds — totally optional.</div>
-      <button data-add style="width:100%;margin-top:16px;padding:13px;border:1px solid rgb(var(--a-navy-rgb));border-radius:12px;background:rgb(var(--a-navy-rgb));color:rgb(242,242,243);font:600 13px/1 'Barlow Condensed',sans-serif;letter-spacing:.12em;cursor:pointer;">ADD A PHOTO</button>
-      <button data-skip style="width:100%;margin-top:9px;padding:11px;border:none;background:transparent;color:rgb(138,146,156);font:600 12px/1 'Barlow Condensed',sans-serif;letter-spacing:.1em;cursor:pointer;">NOT NOW</button>
+  root.innerHTML = `<div class="n-sheet n-msg">
+      <div class="em">📸</div>
+      <h2>Add a profile picture?</h2>
+      <p class="n-lead">So your coach recognises you at a glance. Totally optional.</p>
+      <button data-add class="n-btn">Add a photo</button>
+      <button data-skip class="n-quiet">Not now</button>
     </div>`;
   root.addEventListener("click", (e) => {
     const t = e.target as HTMLElement;
@@ -278,8 +251,8 @@ function maybeAvatarPrompt(athleteId: string, hasAvatar: boolean): (() => void) 
 // `action`: an optional main button that does something (e.g. open My gym); the ok
 // button then becomes a quiet secondary one. Either button marks the notice seen.
 type Notice = { id: string; until: string; icon: string; title: string; html: string; ok: string; action?: { label: string; run: (athleteId: string) => void } };
-const para = (t: string) => `<p style="margin:0 0 9px;">${t}</p>`;
-const bold = (t: string) => `<b style="color:rgb(var(--a-ink-rgb));">${t}</b>`;
+const para = (t: string) => `<p>${t}</p>`;
+const bold = (t: string) => `<b>${t}</b>`;
 const NOTICES: Notice[] = [
   {
     // Oct 2026: a bug reset some athletes' profile fields to the defaults.
@@ -292,7 +265,7 @@ const NOTICES: Notice[] = [
       para(`Kijk je even na of alles op je dashboard nog klopt? ${bold("Dubbeltik op een gegeven om het aan te passen.")}`) +
       para("Klopt je naam of geslacht niet? Laat het dan even weten aan je coach, dat kan je zelf niet wijzigen.") +
       para("Sorry voor het ongemak!"),
-    ok: "OKÉ, IK KIJK HET NA",
+    ok: "Oké, ik kijk het na",
   },
   {
     // 30 Oct 2026 release notes (v115–v119).
@@ -305,7 +278,7 @@ const NOTICES: Notice[] = [
       para(`${bold("🔢 Reps aanpassen")}<br>Tik op het REPS-vak van een set om in te geven hoeveel reps je echt deed. Dat telt ook mee voor je rep-maxes en PR's.`) +
       para(`${bold("🧾 Nieuwe set-weergave")}<br>Reps, RPE en gewicht staan op één lijn. Een vak met een blauwe rand en ✎ vul je zelf in, een grijs vak is het voorschrift van je coach.`) +
       para(`${bold("📅 Last week")}<br>Per set zie je nu de reps, het gewicht en de RPE van vorige week.`),
-    ok: "TOP, BEGREPEN!",
+    ok: "Top, begrepen!",
   },
   {
     // 10 Nov 2026 release notes (v124): gyms.
@@ -317,8 +290,8 @@ const NOTICES: Notice[] = [
       para(`${bold("📍 Voeg je gym toe")}<br>Tik op de tegel ${bold("MY GYM")} op je dashboard en voeg je hoofdgym toe: naam, stad en type gym.`) +
       para(`${bold("🏋️ Train je ook ergens anders?")}<br>Voeg een tweede gym toe. Bovenaan je sessie kies je dan in welke gym je traint.`) +
       para(`${bold("📊 Per gym bijgehouden")}<br>Machines, kabels en dumbbells hebben per gym hun eigen cijfers: je ziet je laatste keer en je rep-maxes van díe gym. Barbell-oefeningen blijven overal hetzelfde.`),
-    ok: "LATER",
-    action: { label: "VOEG MIJN GYM TOE", run: (athleteId) => openGyms(athleteId) },
+    ok: "Later",
+    action: { label: "Voeg mijn gym toe", run: (athleteId) => openGyms(athleteId) },
   },
 ];
 const noticeFlag = (athleteId: string, id: string) => `ssc.athlete.notice.${id}.${athleteId}`;
@@ -334,18 +307,17 @@ function maybeNotices(athleteId: string): (() => void) | undefined {
   if (!queue.length) return undefined;
   const root = document.createElement("div");
   root.dataset.sscPopup = "notice";
-  root.style.cssText = "position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;background:rgba(9,17,28,.55);backdrop-filter:blur(3px);padding:20px;";
+  root.className = "n-shade";
+  openSheet(root);
   const show = (n: Notice) => {
-    root.innerHTML = `
-    <div style="width:100%;max-width:340px;max-height:calc(100dvh - 40px);overflow-y:auto;background:var(--a-panel-bg,#fbfdff);border-radius:20px;box-shadow:0 24px 60px rgba(9,17,28,.4);padding:22px 20px 18px;text-align:center;">
-      <div style="width:64px;height:64px;margin:0 auto 12px;border-radius:50%;background:rgba(var(--a-accent-rgb),.14);display:grid;place-items:center;font-size:30px;">${n.icon}</div>
-      <div style="font:600 20px/1.15 'Barlow Condensed',sans-serif;letter-spacing:.01em;color: rgb(var(--a-ink-rgb));">${n.title}</div>
-      <div style="margin-top:10px;font:400 12.5px/1.5 Barlow,sans-serif;color:rgb(107,116,128);text-align:left;">${n.html}</div>
+    fillSheet(root, `<div class="n-sheet n-msg">
+      <div class="em">${n.icon}</div>
+      <h2>${n.title}</h2>
+      <div class="body">${n.html}</div>
       ${n.action
-        ? `<button data-act style="width:100%;margin-top:10px;padding:13px;border:1px solid rgb(var(--a-navy-rgb));border-radius:12px;background:rgb(var(--a-navy-rgb));color:rgb(242,242,243);font:600 13px/1 'Barlow Condensed',sans-serif;letter-spacing:.12em;cursor:pointer;">${n.action.label}</button>
-           <button data-ok style="width:100%;margin-top:6px;padding:10px;border:none;background:transparent;color:rgb(138,146,156);font:600 12px/1 'Barlow Condensed',sans-serif;letter-spacing:.1em;cursor:pointer;">${n.ok}</button>`
-        : `<button data-ok style="width:100%;margin-top:10px;padding:13px;border:1px solid rgb(var(--a-navy-rgb));border-radius:12px;background:rgb(var(--a-navy-rgb));color:rgb(242,242,243);font:600 13px/1 'Barlow Condensed',sans-serif;letter-spacing:.12em;cursor:pointer;">${n.ok}</button>`}
-    </div>`;
+        ? `<button data-act class="n-btn">${n.action.label}</button><button data-ok class="n-quiet">${n.ok}</button>`
+        : `<button data-ok class="n-btn">${n.ok}</button>`}
+    </div>`);
   };
   show(queue[0]);
   root.addEventListener("click", (e) => {
@@ -355,12 +327,12 @@ function maybeNotices(athleteId: string): (() => void) | undefined {
     const done = queue.shift();
     if (done) { try { localStorage.setItem(noticeFlag(athleteId, done.id), "1"); } catch { /* ignore */ } }
     if (act && done?.action) {
-      root.remove(); // any remaining notices show on the next open
+      closeSheet(root, true); // any remaining notices show on the next open
       done.action.run(athleteId);
       return;
     }
     if (queue.length) show(queue[0]);
-    else root.remove();
+    else closeSheet(root, true);
   });
   document.body.appendChild(root);
   return () => root.remove();
@@ -403,8 +375,7 @@ function editPrBaseline(athleteId: string, valueSpan: HTMLElement, lift: "squat"
   const inp = document.createElement("input");
   inp.value = current;
   inp.inputMode = "decimal";
-  inp.style.cssText =
-    "width:74px;font:600 18px/1 'Barlow Condensed',sans-serif;color: rgb(var(--a-ink-rgb));border:1px solid rgb(var(--a-accent-rgb));border-radius:8px;padding:2px 6px;background: rgb(var(--a-glass-rgb));text-align:right;";
+  inp.className = "n-edit";
   valueSpan.style.display = "none";
   valueSpan.parentElement?.insertBefore(inp, valueSpan.nextSibling);
   inp.focus();
@@ -455,8 +426,7 @@ function openTileEditor(athleteId: string, span: HTMLElement, field: EditField, 
     inp.size = 6;
     editor = inp;
   }
-  editor.style.cssText =
-    "font:600 16px/1 'Barlow Condensed',sans-serif;color: rgb(var(--a-ink-rgb));border:1px solid rgb(var(--a-accent-rgb));border-radius:8px;padding:2px 6px;background: rgb(var(--a-glass-rgb));max-width:100%;";
+  editor.className = "n-edit";
   span.style.display = "none";
   parent.appendChild(editor);
   editor.focus();
@@ -514,8 +484,7 @@ function editCompTotal(athleteId: string, span: HTMLElement) {
   inp.value = current === "—" ? "" : current;
   inp.size = 6;
   inp.placeholder = "kg";
-  inp.style.cssText =
-    "font:600 28px/1 'Barlow Condensed',sans-serif;color: rgb(var(--a-ink-rgb));border:1px solid rgb(var(--a-accent-rgb));border-radius:8px;padding:1px 6px;background: rgb(var(--a-glass-rgb));width:110px;max-width:100%;";
+  inp.className = "n-edit";
   span.style.display = "none";
   parent.appendChild(inp);
   inp.focus();
@@ -575,38 +544,21 @@ function buildModal(model: DashboardModel): {
 } {
   const scores = model.checkin.scores;
   const rows = SLIDERS.map(
-    ({ key, label }) => `
-      <div style="margin-top:14px">
-        <div style="display:flex;align-items:center;justify-content:space-between">
-          <span style="font:400 10px/1 Barlow,sans-serif;letter-spacing:.12em;color:#6b7480">${label}</span>
-          <span data-v="${key}" style="font:600 15px/1 'Barlow Condensed',sans-serif;color: rgb(var(--a-ink-rgb))">${scores[key]}</span>
-        </div>
-        <input type="range" min="0" max="10" value="${scores[key]}" data-k="${key}"
-          style="width:100%;margin-top:7px;height:6px;accent-color: rgb(var(--a-ink-rgb))">
-      </div>`,
+    ({ key, label }) => `<label class="n-slide" style="display:block"><div><span>${label}</span><b data-v="${key}" class="n-num">${scores[key]}</b></div>
+        <input type="range" min="0" max="10" value="${scores[key]}" data-k="${key}"></label>`,
   ).join("");
 
   const root = document.createElement("div");
-  root.style.cssText =
-    "position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(9,17,28,.55);backdrop-filter:blur(3px);z-index:1000;padding:16px";
-  root.innerHTML = `
-    <div style="width:330px;max-width:94vw;max-height:88vh;overflow-y:auto;background:linear-gradient(180deg,#f4f8fc,#eaf1f8);border:1px solid rgba(29,31,32,.12);border-radius:18px;box-shadow:0 20px 60px rgba(9,17,28,.4);padding:18px">
-      <div style="display:flex;align-items:flex-start;justify-content:space-between">
-        <div>
-          <div style="font:400 8.5px/1 Barlow,sans-serif;letter-spacing:.14em;color:#8a929c">WEEKLY CHECK-IN</div>
-          <div style="margin-top:5px;font:600 17px/1.1 'Barlow Condensed',sans-serif;color: rgb(var(--a-ink-rgb))">${model.checkinStatus}</div>
-        </div>
-        <button data-close style="border:0;background:transparent;color:rgb(var(--a-accent2-rgb));font-size:16px;cursor:pointer;line-height:1">▴</button>
-      </div>
-      <div style="height:1px;background:rgba(29,31,32,.1);margin:14px 0 2px"></div>
+  root.className = "n-shade";
+  root.innerHTML = `<div class="n-sheet">
+      <div class="n-head"><h2>Weekly check-in</h2><button data-close class="n-round" aria-label="Close">${icon("x")}</button></div>
+      <p class="n-lead">How was your week? Slide from 0 to 10.</p>
       ${rows}
-      <textarea data-note placeholder="Additional information for the coach" style="width:100%;min-height:64px;margin-top:16px;padding:11px;background:rgba(var(--a-glass-rgb),.6);border:1px solid rgba(29,31,32,.14);border-radius:12px;color: rgb(var(--a-ink-rgb));font-size:12.5px;resize:none;box-sizing:border-box">${model.checkin.note}</textarea>
-      <button data-submit style="width:100%;margin-top:12px;padding:14px;border:1px solid rgb(var(--a-navy-rgb));border-radius:12px;background:rgb(var(--a-navy-rgb));color:#f2f2f3;font:600 14px/1 'Barlow Condensed',sans-serif;letter-spacing:.14em;cursor:pointer">SUBMIT CHECK-IN</button>
+      <textarea data-note class="n-field" placeholder="Anything else for your coach" style="margin:20px 0 12px">${escapeHtml(model.checkin.note)}</textarea>
+      <button data-submit class="n-btn">Send check-in</button>
     </div>`;
 
-  const close = () => {
-    root.style.display = "none";
-  };
+  const close = () => closeSheet(root);
   root.querySelector<HTMLElement>("[data-close]")?.addEventListener("click", close);
   root.addEventListener("click", (e) => {
     if (e.target === root) close();
@@ -629,7 +581,7 @@ function buildModal(model: DashboardModel): {
     close();
   });
 
-  return { root, open: () => (root.style.display = "flex"), onSubmit: (cb) => (submitCb = cb) };
+  return { root, open: () => openSheet(root), onSubmit: (cb) => (submitCb = cb) };
 }
 
 export function wireDashboard(
@@ -643,7 +595,7 @@ export function wireDashboard(
 
   const modal = buildModal(getDashboardModel(athleteId));
   document.body.appendChild(modal.root);
-  modal.onSubmit((scores, note) => submitCheckin(athleteId, scores, note));
+  modal.onSubmit((scores, note) => { submitCheckin(athleteId, scores, note); const st = host.querySelector("#checkinStatus"); if (st) pop(st, 0.9); });
   host.querySelector<HTMLElement>("#checkinBtn")?.addEventListener("click", modal.open);
 
   // Next-session card opens the training screen.
@@ -676,6 +628,7 @@ export function wireDashboard(
     const msg = host.querySelector<HTMLElement>("#noteSentMsg");
     if (msg) {
       msg.style.display = "block";
+      pop(msg, 0.9);
       window.setTimeout(() => { msg.style.display = "none"; }, 2600);
     }
   });
@@ -732,41 +685,31 @@ export function wireDashboard(
  */
 function mountBlockNotesTile(host: HTMLElement, athleteId: string): { refresh: () => void; remove: () => void } {
   const row = host.querySelector<HTMLElement>("#competitionsBtn")?.parentElement;
-  // One row under Competitions / Team shop: BLOCK NOTES | MY GYM.
-  const wrap = document.createElement("div");
-  wrap.style.cssText = "display:flex;gap:8px;margin-top:8px;";
-  const tileCss = "flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:5px;padding:13px;border-radius:12px;cursor:pointer;text-align:left;";
-  const tile = document.createElement("button");
-  tile.id = "blockNotesBtn";
-  tile.style.cssText = tileCss + "border:1px solid rgba(var(--a-accent-rgb),.45);background:rgba(var(--a-accent-rgb),.08);";
-  const gymTile = document.createElement("button");
-  gymTile.id = "myGymBtn";
-  gymTile.style.cssText = tileCss + "border:1px solid rgba(29,31,32,.14);background:transparent;";
-  const title = (icon: string, t: string) => `<span style="font:600 15px/1.1 'Barlow Condensed',sans-serif;letter-spacing:.05em;color:rgb(var(--a-ink-rgb));white-space:nowrap;">${icon} ${t}</span>`;
-  const sub = (t: string, strong = false) => `<span style="font:400 10.5px/1.35 Barlow,sans-serif;color:${strong ? "rgb(var(--a-accent2-rgb))" : "rgb(107,116,128)"};${strong ? "font-weight:600;" : ""}">${t.replace(/</g, "&lt;")}</span>`;
+  const mk = (id: string) => { const b = document.createElement("button"); b.id = id; b.className = "n-tile"; return b; };
+  const tile = mk("blockNotesBtn");
+  const gymTile = mk("myGymBtn");
+  const fill = (ic: "book" | "pin", t: string, sub: string, strong = false) => `${icon(ic)}<span style="min-width:0"><b>${t}</b><span class="n-s${strong ? " n-acc" : ""}">${escapeHtml(sub)}</span></span>`;
   const refresh = () => {
-    const blocks = blocksFor(athleteId);
-    const cur = currentBlock(blocks);
+    const cur = currentBlock(blocksFor(athleteId));
     const fresh = cur && noteHasContent(cur.note);
-    tile.innerHTML = title("📘", "BLOCK NOTES") + sub(fresh ? `${cur!.name} · new notes from your coach` : cur ? `${cur.name} · coach notes` : "Your blocks & coach notes", !!fresh);
+    tile.innerHTML = fill("book", "Block notes", fresh ? "Notes from your coach" : cur ? soft(cur.name) : "Your blocks", !!fresh);
     const { gyms, mainId } = getGyms(athleteId);
     const main = gyms.find((g) => g.id === mainId);
-    gymTile.innerHTML = title("📍", "MY GYM") + (main
-      ? sub(`${main.name}${main.city ? ` · ${main.city}` : ""} · ${GYM_TYPE_SHORT[main.type]}${gyms.length > 1 ? ` · +${gyms.length - 1} more` : ""}`)
-      : sub("Add your main gym", true));
+    gymTile.innerHTML = main
+      ? fill("pin", gyms.length > 1 ? "My gyms" : "My gym", `${main.name}${gyms.length > 1 ? `, +${gyms.length - 1} more` : main.city ? `, ${main.city}` : ` (${GYM_TYPE_SHORT[main.type]})`}`)
+      : fill("pin", "My gym", "Add your main gym", true);
   };
   refresh();
   tile.addEventListener("click", () => openBlockNotes(athleteId));
   gymTile.addEventListener("click", () => openGyms(athleteId, refresh));
-  wrap.append(tile, gymTile);
-  row?.insertAdjacentElement("afterend", wrap);
+  row?.append(tile, gymTile);
   const label = host.querySelector<HTMLElement>("#blockLabel");
   const onLabel = () => openBlockNotes(athleteId);
   if (label) { label.style.cursor = "pointer"; label.addEventListener("click", onLabel); }
-  return { refresh, remove: () => { wrap.remove(); label?.removeEventListener("click", onLabel); } };
+  return { refresh, remove: () => { tile.remove(); gymTile.remove(); label?.removeEventListener("click", onLabel); } };
 }
 
-const CAL_MONTHS = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"];
+const CAL_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const calIso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 /**
@@ -783,7 +726,7 @@ function mountCalendarWidget(host: HTMLElement, athleteId: string): () => void {
   let view = { y: now.getFullYear(), m: now.getMonth() };
 
   const widget = document.createElement("div");
-  widget.className = "a-cal-widget";
+  widget.className = "n-sec";
 
   const dayDiff = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00`) - Date.parse(`${a}T00:00:00`)) / 86400000);
 
@@ -799,15 +742,8 @@ function mountCalendarWidget(host: HTMLElement, athleteId: string): () => void {
       .map((c) => {
         if (!c.date) return `<div></div>`;
         const comp = compByDate[c.date];
-        const tile =
-          c.status === "logged"
-            ? "background:rgba(var(--a-accent-rgb),.24);color: rgb(var(--a-ink-rgb));font-weight:700;"
-            : c.status === "training"
-              ? "background:#e6eaef;color: rgb(var(--a-ink-rgb));font-weight:600;"
-              : "background:transparent;color:#afb5bd;";
-        const ring = c.isToday ? "box-shadow:0 0 0 2px rgb(var(--a-accent-rgb)) inset;" : "";
-        const star = comp ? `<span style="position:absolute;top:1px;right:3px;font-size:8px;line-height:1;color:#7c6bd6;">★</span>` : "";
-        return `<div title="${comp ? comp.name.replace(/"/g, "&quot;") : ""}" style="position:relative;display:flex;align-items:center;justify-content:center;height:30px;border-radius:8px;font:600 12px/1 'Barlow Condensed',sans-serif;${tile}${ring}">${star}${Number(c.date.slice(-2))}</div>`;
+        const cls = [c.status === "logged" ? "on" : c.status === "training" ? "plan" : "", comp ? "meet" : "", c.isToday ? "today" : ""].join(" ");
+        return `<span class="${cls}" title="${comp ? escapeHtml(comp.name) : ""}">${Number(c.date.slice(-2))}${comp ? '<sup class="n-acc">★</sup>' : ""}</span>`;
       })
       .join("");
 
@@ -816,28 +752,16 @@ function mountCalendarWidget(host: HTMLElement, athleteId: string): () => void {
       .map((c) => {
         const dd = dayDiff(today, c.date);
         const when = dd === 0 ? "today" : dd === 1 ? "tomorrow" : dd < 14 ? `${dd} days` : `${Math.round(dd / 7)} weeks`;
-        return `<div style="display:flex;align-items:center;gap:7px;margin-top:6px;"><span style="color:#7c6bd6;">★</span><span style="flex:1 1 0;font:600 11.5px/1.2 'Barlow Condensed',sans-serif;letter-spacing:.02em;color: rgb(var(--a-ink-rgb));">${c.name}</span><span style="font:600 10px/1 Barlow,sans-serif;color:rgb(var(--a-accent2-rgb));">${when}</span></div>`;
+return `<div class="n-between" style="margin-top:8px"><span style="font-weight:600">★ ${escapeHtml(c.name)}</span><span class="n-2">${when}</span></div>`;
       })
       .join("");
 
     widget.innerHTML = `
-      <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
-        <span style="flex:1 1 0;font:600 10px/1 Barlow,sans-serif;letter-spacing:.14em;color:rgb(107,116,128);">YOUR CALENDAR</span>
-        <button data-cw="prev" style="width:26px;height:26px;border:1px solid rgba(29,31,32,.14);border-radius:8px;background: rgb(var(--a-glass-rgb));color:rgb(var(--a-accent2-rgb));cursor:pointer;font-size:13px;">‹</button>
-        <span style="font:600 12px/1 'Barlow Condensed',sans-serif;letter-spacing:.08em;color: rgb(var(--a-ink-rgb));min-width:96px;text-align:center;">${CAL_MONTHS[view.m]} ${view.y}</span>
-        <button data-cw="next" style="width:26px;height:26px;border:1px solid rgba(29,31,32,.14);border-radius:8px;background: rgb(var(--a-glass-rgb));color:rgb(var(--a-accent2-rgb));cursor:pointer;font-size:13px;">›</button>
-      </div>
-      <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:3px;font:400 8.5px/1 Barlow,sans-serif;letter-spacing:.08em;color:#8a929c;text-align:center;margin-bottom:4px;">
-        ${["M", "T", "W", "T", "F", "S", "S"].map((w) => `<div>${w}</div>`).join("")}
-      </div>
-      <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:3px;">${grid}</div>
-      ${hasTraining ? "" : `<div style="margin-top:8px;font:400 10.5px/1.4 Barlow,sans-serif;color:rgb(138,146,156);">No sessions planned this month yet.</div>`}
-      <div style="display:flex;gap:12px;margin-top:9px;font:400 8.5px/1 Barlow,sans-serif;letter-spacing:.05em;color:#8a929c;">
-        <span><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:#e6eaef;margin-right:4px;vertical-align:-1px;"></span>TRAINING</span>
-        <span><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:rgba(var(--a-accent-rgb),.5);margin-right:4px;vertical-align:-1px;"></span>LOGGED</span>
-        <span><span style="color:#7c6bd6;margin-right:3px;">★</span>COMP</span>
-      </div>
-      ${compLine ? `<div style="margin-top:8px;padding-top:9px;border-top:1px solid rgba(29,31,32,.08);"><div style="font:400 8.5px/1 Barlow,sans-serif;letter-spacing:.14em;color:#8a929c;margin-bottom:2px;">NEXT UP</div>${compLine}</div>` : ""}`;
+      <div class="n-head"><h2>${CAL_MONTHS[view.m]}${view.y === now.getFullYear() ? "" : ` ${view.y}`}</h2><span style="display:flex;gap:6px"><button data-cw="prev" class="n-round" aria-label="Previous month">${icon("back")}</button><button data-cw="next" class="n-round" aria-label="Next month">${icon("go")}</button></span></div>
+      <div class="n-cal n-num">${["M", "T", "W", "T", "F", "S", "S"].map((w) => `<span class="h">${w}</span>`).join("")}${grid}</div>
+      ${hasTraining ? "" : '<p class="n-s" style="margin-top:10px">No sessions planned this month yet.</p>'}
+      <div class="n-key n-s"><span><i style="background:var(--n-tint)"></i>Logged</span><span><i style="border:1.5px solid var(--n-faint)"></i>Planned</span><span><span class="n-acc">★</span>Competition</span></div>
+      ${compLine ? `<div style="margin-top:14px">${compLine}</div>` : ""}`;
   };
   render();
   anchor.insertAdjacentElement("afterend", widget);
@@ -856,64 +780,39 @@ function mountCalendarWidget(host: HTMLElement, athleteId: string): () => void {
 
 /** A theme card at the bottom of the dashboard + a preview popup to switch. */
 function mountThemeWidget(host: HTMLElement): () => void {
-  const anchor = host.querySelector("#sentNotesWrap");
-  if (!anchor) return () => {};
+  const rows = host.querySelector("#settingsRows");
+  if (!rows) return () => {};
 
-  const widget = document.createElement("div");
-  widget.className = "a-theme-widget";
+  const widget = document.createElement("button");
+  widget.className = "n-row";
   const renderWidget = () => {
-    const t = getTheme();
-    const sw = THEMES.find((x) => x.id === t)?.swatch ?? "";
-    widget.innerHTML = `
-      <div class="a-theme-w-left">
-        <span class="a-theme-w-dot" style="background:${sw}"></span>
-        <span><span class="a-theme-w-k">APP THEME</span><span class="a-theme-w-name">${themeName(t)}</span></span>
-      </div>
-      <span class="a-theme-w-cta">Change ›</span>`;
+    widget.innerHTML = `${icon("brush")}<span class="t">App theme</span><span class="n-s">${themeName(getTheme())}</span>${icon("go", "go")}`;
   };
   renderWidget();
-  anchor.insertAdjacentElement("afterend", widget);
+  rows.prepend(widget);
 
-  const pop = document.createElement("div");
-  pop.className = "a-theme-modal";
-  pop.style.display = "none";
-  pop.innerHTML = `
-    <div class="a-theme-sheet">
-      <div class="a-theme-sheet-head">
-        <div class="a-theme-sheet-title">Choose a theme</div>
-        <button class="a-theme-close" aria-label="Close">✕</button>
-      </div>
-      <div class="a-theme-grid">
-        ${THEMES.map((t) => `
-          <button class="a-theme-tile" data-pick="${t.id}" data-theme="${t.id}">
-            <div class="a-theme-preview">
-              <div class="a-theme-pv-bar"></div>
-              <svg class="a-theme-pv-graph" viewBox="0 0 100 26" preserveAspectRatio="none">
-                <polyline points="2,20 22,13 42,16 62,7 82,11 98,4" style="fill:none;stroke:rgb(var(--a-accent-rgb));stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round" />
-              </svg>
-              <div class="a-theme-pv-btn">DONE</div>
-            </div>
-            <div class="a-theme-tile-name"><span class="a-theme-w-dot" style="background:${t.swatch}"></span>${t.name}</div>
-            <div class="a-theme-tile-sub">${t.sub}</div>
-          </button>`).join("")}
-      </div>
+  const sheet = document.createElement("div");
+  sheet.className = "n-shade";
+  sheet.innerHTML = `<div class="n-sheet">
+      <div class="n-head"><h2>Choose a theme</h2><button data-close class="n-round" aria-label="Close">${icon("x")}</button></div>
+      <div class="n-themes">${THEMES.map((t) => `<button data-pick="${t.id}" data-theme="${t.id}"><div class="n-pv">${[30, 55, 42, 80].map((h) => `<i style="height:${h}%"></i>`).join("")}</div><b>${t.name}</b><span class="n-s">${t.sub}</span></button>`).join("")}</div>
     </div>`;
-  document.body.appendChild(pop);
+  document.body.appendChild(sheet);
 
   const mark = () => {
     const t = getTheme();
-    pop.querySelectorAll<HTMLElement>("[data-pick]").forEach((el) => el.classList.toggle("on", el.dataset.pick === t));
+    sheet.querySelectorAll<HTMLElement>("[data-pick]").forEach((el) => el.classList.toggle("on", el.dataset.pick === t));
   };
-  const open = () => { mark(); pop.style.display = "flex"; };
-  const close = () => { pop.style.display = "none"; };
+  const open = () => { mark(); openSheet(sheet); };
+  const close = () => closeSheet(sheet);
 
   widget.addEventListener("click", open);
-  pop.addEventListener("click", (e) => {
+  sheet.addEventListener("click", (e) => {
     const tgt = e.target as HTMLElement;
-    if (tgt === pop || tgt.closest(".a-theme-close")) return close();
+    if (tgt === sheet || tgt.closest("[data-close]")) return close();
     const pick = tgt.closest<HTMLElement>("[data-pick]");
     if (pick?.dataset.pick) { applyTheme(pick.dataset.pick as Theme); renderWidget(); mark(); close(); }
   });
 
-  return () => { widget.remove(); pop.remove(); };
+  return () => { widget.remove(); sheet.remove(); };
 }

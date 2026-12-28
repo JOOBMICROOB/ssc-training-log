@@ -30,6 +30,9 @@ import { showShareSheet } from "./shareSession";
 import { showToast } from "./toast";
 import { openBlockNotes, maybeLoomNotice, closeLoomNotice } from "./blockNotesSheet";
 import { pickSessionGym } from "./gymSheet";
+import { icon } from "./icons";
+import { soft } from "./softText";
+import { closeSheet, fillSheet, openSheet, repaint } from "./motion";
 
 /** Parse a coach load field: "105" → {lo:105,hi:105}; "80-90" → {lo:80,hi:90}. */
 function parseLoadRange(s?: string): { lo: number; hi: number } | null {
@@ -41,18 +44,17 @@ function parseLoadRange(s?: string): { lo: number; hi: number } | null {
 }
 
 /**
- * Wires the session-log screen (design 1a): day buttons (2-letter day + S#),
- * SBD session title with a calendar trigger, the exercise accordion with
- * per-set weight/RPE/notes logging, and the pain / session-RPE footer + finish.
- * A calendar popup navigates months and the week's sessions.
+ * Wires the session-log screen: the week strip, the session title with a calendar
+ * trigger, the exercise accordion with per-set reps / RPE / kg / notes logging, and
+ * the pain / session-RPE / finish dock. Look: look.css (n-*); motion: motion.ts.
  */
 
 const escapeHtml = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] as string));
 const MAX_SET_KG = 600; // anything heavier is a mistype
-const DAY2 = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
+const DAY1 = ["S", "M", "T", "W", "T", "F", "S"];
 const clampKg = (n: number) => Math.max(0, Math.min(MAX_SET_KG, Math.round(n * 2) / 2));
-const DAY_FULL = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"];
-const MONTHS = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"];
+const DAY_FULL = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const RPE_VALUES = [5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10]; // 5–10 in 0.5 steps
 const fmtRpeShort = (v: number) => String(v).replace(".", ","); // 8 → "8", 8.5 → "8,5"
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -65,7 +67,7 @@ function targetShort(st: { targetRpe: string; targetLoad?: string; targetPercent
   if (st.toFailure) return "to failure";
   if (st.targetLoad) return `${st.targetLoad} kg`;
   if (st.targetPercent) return `${st.targetPercent}%`;
-  if (st.targetRpe) return `RPE${st.targetRpe}`;
+  if (st.targetRpe) return `RPE ${st.targetRpe}`;
   return "";
 }
 
@@ -74,33 +76,33 @@ function prescription(ex: SessionExercise): string {
   if (!s.length) return "";
   // AMRAP: no rep target — show the load + goal, not a "× reps".
   if (s[0].amrap) {
-    const goal = [s[0].targetLoad ? `${s[0].targetLoad} kg` : "", s[0].targetRpe ? `RPE${s[0].targetRpe}` : ""].filter(Boolean).join(" @ ");
-    return `${s.length} × AMRAP${goal ? `  ·  ${goal}` : ""}`;
+    const goal = [s[0].targetLoad ? `${s[0].targetLoad} kg` : "", s[0].targetRpe ? `RPE ${s[0].targetRpe}` : ""].filter(Boolean).join(" at ");
+    return `${s.length} × AMRAP${goal ? `, ${goal}` : ""}`;
   }
   const t = targetShort(s[0]);
   const same = s.every((x) => x.targetReps === s[0].targetReps && targetShort(x) === t);
-  return same ? `${s.length} × ${s[0].targetReps}${t ? `  ·  ${t}` : ""}` : `${s.length} sets`;
+  return same ? `${s.length} × ${s[0].targetReps}${t ? (/^\d|^RPE/.test(t) ? ` at ${t}` : ` ${t}`) : ""}` : `${s.length} sets`;
 }
 
 // --- markup builders ---------------------------------------------------------
 
-function dayButtons(week: ReturnType<typeof getWeekFor>, selected: string): string {
-  return week
-    .map((d) => {
-      const active = d.date === selected;
-      const style = active
-        ? "border:1px solid rgb(var(--a-navy-rgb));background:rgb(var(--a-navy-rgb));color:rgb(242,242,243);"
-        : d.rest
-          ? "border:1px solid rgba(29,31,32,.14);background:transparent;color:rgb(138,146,156);"
-          : "border:1px solid rgba(29,31,32,.14);background:rgba(var(--a-accent-rgb),.12);color:rgb(60,69,79);";
-      return `<button data-day="${d.date}" style="flex:1 1 0;padding:5px 0;text-align:center;border-radius:8px;cursor:pointer;font:600 10px/1.2 'Barlow Condensed',sans-serif;letter-spacing:.08em;${style}">
-        <span style="display:block;font-size:8px;opacity:.7">${DAY2[d.weekday]}</span>
-        <span style="display:block;margin-top:1px">${d.sessionLabel}</span></button>`;
-    })
-    .join("");
+/** The week strip: ‹, seven days (letter, date, dot), ›. Dot = training, green = done. */
+function dayStrip(week: ReturnType<typeof getWeekFor>, selected: string, arrows = true): string {
+  const wk = (dir: number) => arrows ? `<button data-week="${dir}" class="wk" aria-label="${dir < 0 ? "Previous" : "Next"} week">${icon(dir < 0 ? "back" : "go", "sm")}</button>` : "";
+  const days = week.map((d) => {
+    const cls = [d.date === selected ? "on" : "", d.rest ? "" : "tr", d.status === "done" ? "dn" : ""].filter(Boolean).join(" ");
+    const what = d.rest ? "rest" : `${soft(d.name)}${d.status === "done" ? ", done" : ""}`;
+    return `<button data-day="${d.date}" class="${cls}" aria-label="${DAY_FULL[d.weekday]} ${Number(d.date.slice(8))}, ${escapeHtml(what)}">${DAY1[d.weekday]}<b class="n-num">${Number(d.date.slice(8))}</b><i></i></button>`;
+  }).join("");
+  return `<div class="n-days">${wk(-1)}${days}${wk(1)}</div>`;
 }
 
-function setRow(ex: SessionExercise, st: LoggedSet, si: number, locked: boolean, hideLastWeek = false): string {
+/** Sets that still need an RPE (a failed or timed set never does). */
+const unrated = (ex: SessionExercise) => ex.sets.filter((st) => st.requiresRpe && !st.timed && st.rpe == null && !st.failed).length;
+
+const COLUMNS = '<div class="n-g hd"><span></span><span>Reps</span><span>RPE</span><span>Kg</span><span></span></div>';
+
+function setRow(ex: SessionExercise, st: LoggedSet, si: number, locked: boolean, showLast: boolean): string {
   // The set's own log key — "0_1" for the planned session, "B0_1" / "P0_1" for Option B
   // or the pain alternative — so each session's sets are stored and read in one place.
   const key = st.key;
@@ -123,6 +125,9 @@ function setRow(ex: SessionExercise, st: LoggedSet, si: number, locked: boolean,
   const val = st.weightKg != null ? fmtKg(st.weightKg) : "";
   const dis = locked ? "disabled" : "";
   const ro = locked ? "readonly" : "";
+  const n = si + 1;
+  const num = (on: boolean, half = false) => `<span class="n-n${half ? " half" : ""}" data-tick="${key}" data-on="${on ? 1 : 0}">${on ? icon("check") : n}</span>`;
+  const notes = (ph: string) => `<input data-note="${key}" ${ro} class="n-notes" placeholder="${ph}" aria-label="Set ${n} notes" value="${escapeHtml(st.note)}">`;
 
   // Timed / hold set — no weight to log; the athlete just marks it done (they can
   // add a kg if it was weighted).
@@ -130,127 +135,69 @@ function setRow(ex: SessionExercise, st: LoggedSet, si: number, locked: boolean,
     const hold = st.holdSeconds || st.targetReps || "";
     const on = st.done || st.heldSeconds != null;
     const secVal = st.heldSeconds != null ? String(st.heldSeconds) : "";
-    return `<div style="margin-left:12px;padding:7px 10px 8px 12px;border-left:2px solid rgba(var(--a-accent-rgb),.45);">
-      <div style="display:flex;align-items:center;gap:8px;">
-        <span style="flex:0 0 auto;width:44px;font:600 12px/1 'Barlow Condensed',sans-serif;letter-spacing:.1em;color:rgb(107,116,128);">SET ${si + 1}</span>
-        <span style="flex:1 1 0;font:400 11.5px/1 Barlow,sans-serif;color:rgb(95,104,115);">Target hold ${hold ? `${hold} s` : "for time"}${st.heldSeconds != null ? ` · <span style="color:#2e7d5a;font-weight:600;">held ${st.heldSeconds}s</span>` : on ? ' · <span style="color:#2e7d5a;font-weight:600;">DONE</span>' : ""}</span>
-      </div>
-      <div style="display:flex;align-items:center;gap:6px;margin-top:5px;">
-        <input data-secs="${key}" ${ro} inputmode="numeric" placeholder="held (s)" value="${secVal}" style="flex:1.4 1 0;min-width:0;height:36px;padding:0 8px;text-align:center;border-radius:9px;font:600 15px/1 'Barlow Condensed',sans-serif;box-sizing:border-box;border:1px solid rgba(var(--a-accent-rgb),.45);background:rgba(var(--a-accent-rgb),.08);color:rgb(var(--a-navy-rgb));">
-        <input data-wi="${key}" ${ro} inputmode="decimal" placeholder="+kg" value="${val}" style="flex:1 1 0;min-width:0;height:36px;padding:0 8px;text-align:center;border-radius:9px;font:600 14px/1 'Barlow Condensed',sans-serif;box-sizing:border-box;border:1px solid rgba(var(--a-accent-rgb),.25);background:rgba(var(--a-accent-rgb),.05);color:rgb(var(--a-navy-rgb));">
-        <button data-done="${key}" ${dis} title="Mark done without a time" style="flex:0 0 auto;width:44px;height:36px;border-radius:9px;cursor:pointer;font:600 15px/1 'Barlow Condensed',sans-serif;border:1px solid ${on ? "#4f9d69" : "rgba(var(--a-accent-rgb),.45)"};background:${on ? "rgba(79,157,105,.16)" : "transparent"};color:${on ? "#2e7d5a" : "rgb(var(--a-accent2-rgb))"};">✓</button>
-      </div>
-      ${st.note ? `<input data-note="${key}" ${ro} placeholder="Notes" value="${st.note.replace(/"/g, "&quot;")}" style="width:100%;margin-top:6px;padding:7px 10px;background:rgb(242,242,243);border:1px solid rgba(29,31,32,.16);color:rgb(29,31,32);font-size:12.5px;border-radius:10px;">` : ""}
-    </div>`;
+    return `<div class="n-st"><div class="n-g n-num">${num(on)}
+        <label class="n-c ${st.heldSeconds != null ? "set" : ""}" style="grid-column:span 2"><input data-secs="${key}" ${ro} inputmode="numeric" placeholder="${escapeHtml(hold) || "sec"}" aria-label="Set ${n} seconds held" value="${secVal}"><small>seconds held${hold && secVal ? `, goal ${escapeHtml(hold)}` : ""}</small></label>
+        <input data-wi="${key}" ${ro} class="n-c ${val ? "set" : ""}" inputmode="decimal" placeholder="+ kg" aria-label="Set ${n} added weight" value="${val}">
+        <button data-done="${key}" ${dis} class="n-same ck ${on ? "on" : ""}" aria-label="Mark set ${n} done without a time">${icon("check")}</button>
+      </div>${st.note ? notes("Notes") : ""}</div>`;
   }
 
-  // One line per set: REPS · RPE · KG, each in its own box, then ↺ (same load as the
-  // set before) or ✓ (confirm a prescribed load). Notes / velocity sit underneath.
-  // A box with a solid accent border + ✎ is something to fill in; a flat grey box is
-  // just the coach's prescription for reference.
+  // One line per set: number (a tick once logged) · reps · RPE · kg · ↺ or ✓. A soft
+  // grey field is something to fill in; plain text is the coach's prescription.
   const hasWeight = (st.weightKg != null && !st.prefill) || st.failed || st.done;
   const rpeOk = !st.requiresRpe || st.rpe != null || st.failed; // a failed attempt needs no RPE
-  const isLogged = st.amrap ? st.repsDone != null : hasWeight && rpeOk;
-  const partial = !st.amrap && hasWeight && !rpeOk;
+  const entered = st.amrap ? st.repsDone != null : hasWeight;
+  const isLogged = entered && rpeOk;
+  const partial = entered && !rpeOk;
   // Fixed load / %1RM: the load is known, so rating RPE (or ✓) also logs it.
   const rpePrimary = hasFixed || !!st.percentOfMax || !!st.targetPercent;
   const rpeFixKg = hasFixed ? doneKg : isFinite(sugNum) ? sugNum : NaN;
   const fixAttr = isFinite(rpeFixKg) ? `data-fixkg="${rpeFixKg}"` : "";
+  const cell = (cls: string, main: string, small = "") => `class="n-c ${cls}">${main}${small ? `<small>${small}</small>` : ""}`;
 
-  const GREEN = "46,125,90", AMBER = "201,138,30", RED = "180,84,84";
-  const boxStyle = {
-    fill: "border:1.5px solid rgba(var(--a-accent-rgb),.5);background:rgba(var(--a-accent-rgb),.09);cursor:pointer;",
-    info: "border:1px solid rgba(29,31,32,.07);background:rgba(29,31,32,.035);",
-    tone: (rgb: string) => `border:1.5px solid rgba(${rgb},.6);background:rgba(${rgb},.11);cursor:pointer;`,
-    navy: "border:1.5px solid rgb(var(--a-navy-rgb));background:rgb(var(--a-navy-rgb));cursor:pointer;",
-  };
-  const cap = (t: string, color = "rgb(120,129,140)") =>
-    `<span style="font:600 8.5px/1 Barlow,sans-serif;letter-spacing:.12em;color:${color};white-space:nowrap;">${t}</span>`;
-  const big = (t: string, color: string) =>
-    `<span style="font:700 18px/1 'Barlow Condensed',sans-serif;color:${color};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">${t}</span>`;
-  const box = (attrs: string, style: string, flex: string, inner: string, tag = "div") =>
-    `<${tag} ${attrs} style="flex:${flex};min-width:0;height:50px;padding:0 4px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation;${style}">${inner}</${tag}>`;
-  const PEN = '<span style="opacity:.6;">✎</span>';
-  const navyTxt = "rgb(var(--a-navy-rgb))", muted = "rgb(120,129,140)";
-
-  // REPS — always one tap to log what was actually done. Shows the prescription
-  // until then; afterwards the real count (amber if fewer, green if hit), with the
-  // prescription struck through in the caption when it differs.
+  // REPS — one tap to log what was actually done; until then the prescription.
   const tgtLow = repsLowOf(st.targetReps);
-  let repsBox: string;
-  if (st.repsDone == null) {
-    repsBox = box(`data-repsedit="${key}"`, st.amrap ? boxStyle.tone(AMBER) : boxStyle.fill, "1 1 0",
-      cap(`${st.amrap ? "AMRAP" : "REPS"} ${PEN}`, st.amrap ? `rgb(${AMBER})` : "rgb(var(--a-accent2-rgb))") + big(st.amrap ? "?" : st.targetReps, navyTxt));
-  } else {
-    const tone = isFinite(tgtLow) && st.repsDone < tgtLow ? AMBER : GREEN;
-    const differs = String(st.repsDone) !== String(st.targetReps).trim();
-    repsBox = box(`data-repsedit="${key}"`, boxStyle.tone(tone), "1 1 0",
-      cap(`REPS${differs && !st.amrap ? ` · <s>${st.targetReps}</s>` : ""} ${PEN}`, `rgb(${tone})`) + big(String(st.repsDone), `rgb(${tone})`));
-  }
+  const less = st.repsDone != null && isFinite(tgtLow) && st.repsDone < tgtLow;
+  const differs = st.repsDone != null && !st.amrap && String(st.repsDone) !== String(st.targetReps).trim();
+  const reps = `<button data-repsedit="${key}" aria-label="Set ${n} reps done" ${
+    st.repsDone == null
+      ? st.amrap ? cell("need", "?", "max reps") : cell(isLogged ? "set" : "", escapeHtml(st.targetReps))
+      : cell(less ? "less" : "set", String(st.repsDone), differs ? `of ${escapeHtml(st.targetReps)}` : "")
+  }</button>`;
 
-  // RPE — a fill-in button only when the coach asks for it; otherwise the coach's
-  // target RPE as a plain reference.
-  const tgtRpe = st.targetRpe ? `@${st.targetRpe}` : "";
-  let rpeBox: string;
-  if (st.failed) {
-    rpeBox = box(`data-rpeopen="${key}" ${fixAttr}`, boxStyle.tone(RED), "1 1 0", cap("RPE ✎", `rgb(${RED})`) + big("FAILED", `rgb(${RED})`));
-  } else if (st.requiresRpe && st.rpe != null) {
-    rpeBox = box(`data-rpeopen="${key}" ${fixAttr}`, boxStyle.navy, "1 1 0",
-      cap(`RPE${tgtRpe ? ` · ${tgtRpe}` : ""} ${PEN}`, "rgba(242,242,243,.7)") + big(fmtRpeShort(st.rpe), "rgb(242,242,243)"));
-  } else if (st.requiresRpe) {
-    rpeBox = box(`data-rpeopen="${key}" ${fixAttr}`, partial ? boxStyle.tone(AMBER) : boxStyle.fill, "1 1 0",
-      cap(`RATE RPE ${PEN}`, partial ? `rgb(${AMBER})` : "rgb(var(--a-accent2-rgb))") + big(tgtRpe || "TAP", partial ? `rgb(${AMBER})` : navyTxt));
-  } else {
-    const ref = st.toFailure ? "FAIL" : tgtRpe || "—";
-    rpeBox = box("", boxStyle.info, "1 1 0", cap(st.toFailure ? "TARGET" : "RPE") + big(ref, muted));
-  }
+  // RPE — a field only when the coach asks for it; otherwise the target as information.
+  let rpe: string;
+  const rpeBtn = `<button data-rpeopen="${key}" ${fixAttr} data-goal="${escapeHtml(st.targetRpe || "")}" aria-label="Set ${n} RPE" `;
+  if (st.failed) rpe = `${rpeBtn}${cell("fail", "Fail")}</button>`;
+  else if (st.requiresRpe && st.rpe != null) rpe = `${rpeBtn}${cell("set", fmtRpeShort(st.rpe), st.targetRpe && st.targetRpe !== String(st.rpe) ? `goal ${escapeHtml(st.targetRpe)}` : "")}</button>`;
+  else if (st.requiresRpe) rpe = `${rpeBtn}${cell(partial ? "now" : "need", st.targetRpe ? `@ ${escapeHtml(st.targetRpe)}` : "Rate")}</button>`;
+  else rpe = `<span ${cell("info", st.toFailure ? "Fail" : st.targetRpe ? escapeHtml(st.targetRpe) : "–", st.toFailure ? "to failure" : "")}</span>`;
 
-  // KG — the athlete's own load is an input; a fixed / prescribed load reads as a
-  // reference (still editable to go lighter, capped as before). AMRAP: reference only.
-  const loadPh = st.targetLoad ? fmtKg(parseFloat(st.targetLoad.replace(",", ".")) || 0) || st.targetLoad : st.targetSuggest ? st.targetSuggest : isFinite(rpeFixKg) ? fmtKg(rpeFixKg) : "—";
-  const loadCap = hasFixed ? "KG · FIXED" : st.targetPercent ? `KG · ${st.targetPercent}%` : st.targetSuggest ? "KG · SUGG." : "KG ✎";
-  let loadBox: string;
+  // KG — the athlete's own load, or the prescribed one (still editable to go lighter).
+  const loadPh = st.targetLoad ? fmtKg(parseFloat(st.targetLoad.replace(",", ".")) || 0) || st.targetLoad : st.targetSuggest ? st.targetSuggest : isFinite(rpeFixKg) ? fmtKg(rpeFixKg) : "kg";
+  let load: string;
   if (st.amrap) {
-    loadBox = box("", boxStyle.info, "1.25 1 0", cap("KG") + big(st.targetLoad ? `${st.targetLoad}` : "—", muted));
+    load = `<span ${cell("info", st.targetLoad ? escapeHtml(st.targetLoad) : "–")}</span>`;
   } else {
     const logged = st.weightKg != null && !st.prefill;
-    const style = st.failed ? boxStyle.tone(RED) : logged ? boxStyle.tone(GREEN) : hasFixed || st.targetPercent || st.targetSuggest ? boxStyle.info + "cursor:text;" : boxStyle.fill + "cursor:text;";
-    const txt = st.failed ? `rgb(${RED})` : logged ? `rgb(${GREEN})` : navyTxt;
-    const input = `<input data-wi="${key}" ${isFinite(capKg) ? `data-fixed="${capKg}"` : ""} ${isFinite(minKg) ? `data-fixmin="${minKg}"` : ""} ${ro} inputmode="decimal" enterkeyhint="next" placeholder="${loadPh}" value="${val}" data-seed="${seed}" style="width:100%;min-width:0;border:none;outline:none;background:transparent;padding:0;text-align:center;font:700 18px/1 'Barlow Condensed',sans-serif;color:${txt};">`;
-    loadBox = box("", style, "1.25 1 0", cap(loadCap, logged ? `rgb(${GREEN})` : hasFixed || st.targetPercent || st.targetSuggest ? muted : "rgb(var(--a-accent2-rgb))") + input, "label");
+    const kind = logged || st.failed ? "" : hasFixed ? (range!.lo !== range!.hi ? `fixed, max ${fmtKg(range!.hi)}` : "fixed") : st.targetPercent ? `${escapeHtml(st.targetPercent)}%` : st.targetSuggest ? "suggested" : "";
+    load = `<label class="n-c ${st.failed ? "fail" : logged ? "set" : ""}"><input data-wi="${key}" ${isFinite(capKg) ? `data-fixed="${capKg}"` : ""} ${isFinite(minKg) ? `data-fixmin="${minKg}"` : ""} ${ro} inputmode="decimal" enterkeyhint="next" placeholder="${loadPh}" aria-label="Set ${n} weight in kg" value="${val}" data-seed="${seed}">${kind ? `<small>${kind}</small>` : ""}</label>`;
   }
 
   // ↺ same load as the set before, or ✓ to confirm a prescribed load (no RPE asked).
-  const sideBtn = (attrs: string, glyph: string, on: boolean, title: string) =>
-    `<button ${attrs} ${dis} title="${title}" style="flex:0 0 auto;width:40px;height:50px;border-radius:10px;cursor:pointer;font:600 17px/1 'Barlow Condensed',sans-serif;border:1px solid ${on ? "#4f9d69" : "rgba(29,31,32,.14)"};background:${on ? "rgba(79,157,105,.16)" : "transparent"};color:${on ? "#2e7d5a" : "rgb(var(--a-accent2-rgb))"};-webkit-tap-highlight-color:transparent;">${glyph}</button>`;
   const side = st.amrap
-    ? '<span style="flex:0 0 auto;width:40px;"></span>'
+    ? "<span></span>"
     : rpePrimary && !st.requiresRpe
-      ? sideBtn(`data-donefix="${key}" ${fixAttr}`, "✓", hasWeight, "Done at the prescribed load")
-      : sideBtn(`data-same="${key}"`, "↺", false, "Same load as the set before");
+      ? `<button data-donefix="${key}" ${fixAttr} ${dis} class="n-same ck ${hasWeight ? "on" : ""}" aria-label="Set ${n} done at the prescribed load">${icon("check")}</button>`
+      : `<button data-same="${key}" ${dis} class="n-same" aria-label="Same load as the set before">${icon("redo")}</button>`;
 
-  // Header: set number + the coach's load notes (top set, back-off, link) + status.
+  // The coach's load notes: top set, back-off, linked load.
   const tags = [
-    st.backoffPct != null && si === 0 ? "TOP SET" : "",
+    st.backoffPct != null && si === 0 ? "Top set" : "",
     st.backoffPct != null && si >= 1 && !st.targetLoad ? `−${st.backoffPct}% of set 1` : "",
     st.linkPct != null && !st.targetLoad ? `−${st.linkPct}% linked` : "",
-  ].filter(Boolean).map((t) => `<span style="color:rgb(var(--a-accent2-rgb));font-weight:600;">${t}</span>`).join(" · ");
-  const badge = isLogged ? '<span style="color:#2e7d5a;font-weight:700;">✓ LOGGED</span>' : partial ? '<span style="color:#c98a1e;font-weight:700;">RATE RPE</span>' : "";
-  const header = `<div style="display:flex;align-items:center;gap:8px;min-height:14px;">
-      <span style="flex:0 0 auto;font:600 12px/1 'Barlow Condensed',sans-serif;letter-spacing:.1em;color:rgb(107,116,128);">SET ${si + 1}</span>
-      <span style="flex:1 1 0;font:400 10.5px/1.2 Barlow,sans-serif;color:rgb(95,104,115);">${[tags, badge].filter(Boolean).join(" · ")}</span>
-    </div>`;
-  const rowTint = isLogged ? "border-left:2px solid #4f9d69;background:rgba(79,157,105,.05);" : partial ? "border-left:2px solid #d9a441;" : "border-left:2px solid rgba(var(--a-accent-rgb),.45);";
-  const last = st.lastWeek && !hideLastWeek
-    ? `<div style="margin-top:6px;font:400 10.5px/1 Barlow,sans-serif;letter-spacing:.06em;color:rgb(138,146,156);">${ex.lastAt ? `LAST @ ${escapeHtml(ex.lastAt.gym).toUpperCase()}` : "LAST WEEK"} · ${st.lastWeek}</div>`
-    : "";
-  const noteInput = `<input data-note="${key}" ${ro} placeholder="Notes / velocity" value="${st.note.replace(/"/g, "&quot;")}" style="width:100%;margin-top:7px;padding:7px 10px;background:rgb(242,242,243);border:1px solid rgba(29,31,32,.16);color:rgb(29,31,32);font-size:12.5px;border-radius:10px;box-sizing:border-box;">`;
-  return `<div style="margin-left:12px;padding:8px 10px 9px 12px;${rowTint}">
-    ${header}
-    <div style="display:flex;align-items:stretch;gap:6px;margin-top:7px;">${repsBox}${rpeBox}${loadBox}${side}</div>
-    ${noteInput}
-    ${last}
-  </div>`;
+  ].filter(Boolean).join(", ");
+  return `<div class="n-st">${tags ? `<div class="n-tag">${tags}</div>` : ""}<div class="n-g n-num">${num(isLogged, partial)}${reps}${rpe}${load}${side}</div><div class="n-under${st.note || partial ? " wide" : ""}">${notes(partial ? "Rate the RPE to finish this set" : "Notes / velocity")}${showLast && st.lastWeek ? `<span class="n-last n-num">${ex.lastAt ? "Last time" : "Last week"} ${st.lastWeek.replace("@ RPE", "@")}</span>` : ""}</div></div>`;
 }
 
 /** Lowest whole number in a reps prescription ("5" → 5, "8-10" → 8), else NaN. */
@@ -262,33 +209,24 @@ const repsLowOf = (s: string): number => { const m = String(s ?? "").match(/\d+/
  */
 function buildRepsEditor(onSave: (key: string, reps: number | null) => void): { root: HTMLElement; open: (key: string, target: string, current: number | null) => void } {
   const root = document.createElement("div");
-  root.style.cssText =
-    "position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(9,17,28,.55);backdrop-filter:blur(3px);z-index:1000;padding:16px;";
+  root.className = "n-shade";
   let key = "";
   let value = 0;
-  const btn = "border-radius:12px;cursor:pointer;font:700 22px/1 'Barlow Condensed',sans-serif;border:1.5px solid rgba(var(--a-accent-rgb),.35);background:rgba(var(--a-accent-rgb),.08);color:rgb(var(--a-navy-rgb));";
   const paint = (target: string) => {
     const low = repsLowOf(target);
     const base = isFinite(low) ? low : value;
     const picks = Array.from(new Set([base - 3, base - 2, base - 1, base, base + 1, base + 2].filter((n) => n >= 0)));
-    root.innerHTML = `<div style="width:320px;max-width:96vw;background:#f4f8fc;border:1px solid rgba(29,31,32,.12);border-radius:20px;box-shadow:0 24px 60px rgba(9,17,28,.4);padding:16px;">
-      <div style="display:flex;align-items:center;justify-content:space-between;">
-        <div style="font:600 18px/1 'Barlow Condensed',sans-serif;letter-spacing:.02em;color:rgb(var(--a-navy-rgb));">REPS DONE</div>
-        <button data-rx-close style="border:none;background:rgba(29,31,32,.06);width:30px;height:30px;border-radius:50%;font-size:13px;color:#5f6873;cursor:pointer;">✕</button>
-      </div>
-      <div style="margin-top:4px;font:400 11px/1.4 Barlow,sans-serif;color:rgb(107,116,128);">Prescribed: ${isFinite(repsLowOf(target)) ? `${target} reps` : "as many as possible"}. How many did you actually do?</div>
-      <div style="display:flex;align-items:center;justify-content:center;gap:14px;margin-top:14px;">
-        <button data-rx-step="-1" style="width:52px;height:52px;${btn}">−</button>
-        <div data-rx-val style="min-width:70px;text-align:center;font:700 44px/1 'Barlow Condensed',sans-serif;color:rgb(var(--a-navy-rgb));">${value}</div>
-        <button data-rx-step="1" style="width:52px;height:52px;${btn}">+</button>
-      </div>
-      <div style="display:flex;gap:6px;justify-content:center;margin-top:12px;">${picks.map((n) => `<button data-rx-pick="${n}" style="flex:1 1 0;height:36px;font-size:16px;${btn}${n === value ? "background:rgb(var(--a-navy-rgb));color:rgb(242,242,243);border-color:rgb(var(--a-navy-rgb));" : ""}">${n}</button>`).join("")}</div>
-      <button data-rx-save style="width:100%;margin-top:14px;padding:13px;border:1px solid rgb(var(--a-navy-rgb));border-radius:12px;background:rgb(var(--a-navy-rgb));color:rgb(242,242,243);font:600 13px/1 'Barlow Condensed',sans-serif;letter-spacing:.12em;cursor:pointer;">SAVE</button>
-      <button data-rx-clear style="width:100%;margin-top:8px;padding:11px;border:none;background:transparent;color:rgb(138,146,156);font:600 12px/1 'Barlow Condensed',sans-serif;letter-spacing:.1em;cursor:pointer;">AS PRESCRIBED (CLEAR)</button>
-    </div>`;
+    fillSheet(root, `<div class="n-sheet">
+      <div class="n-head"><h2>Reps done</h2><button data-rx-close class="n-round" aria-label="Close">${icon("x")}</button></div>
+      <p class="n-lead">${isFinite(repsLowOf(target)) ? `Prescribed: ${escapeHtml(target)}.` : "As many as possible."} How many did you do?</p>
+      <div class="n-stepper"><button data-rx-step="-1" class="n-round" aria-label="One less">−</button><b class="n-num">${value}</b><button data-rx-step="1" class="n-round" aria-label="One more">+</button></div>
+      <div class="n-picks n-num">${picks.map((n) => `<button data-rx-pick="${n}" class="${n === value ? "on" : ""}">${n}</button>`).join("")}</div>
+      <button data-rx-save class="n-btn">Save</button>
+      <button data-rx-clear class="n-quiet">As prescribed</button>
+    </div>`);
   };
   let target = "";
-  const close = () => { root.style.display = "none"; };
+  const close = () => closeSheet(root);
   root.addEventListener("click", (e) => {
     const t = e.target as HTMLElement;
     if (t === root || t.closest("[data-rx-close]")) return close();
@@ -305,7 +243,7 @@ function buildRepsEditor(onSave: (key: string, reps: number | null) => void): { 
     const low = repsLowOf(tgt);
     value = current ?? (isFinite(low) ? low : 5);
     paint(tgt);
-    root.style.display = "flex";
+    openSheet(root);
   };
   return { root, open };
 }
@@ -313,8 +251,7 @@ function buildRepsEditor(onSave: (key: string, reps: number | null) => void): { 
 /** Centered popup: an exercise's rep-maxes 1–12 with the date each was done. */
 function buildRmPopup(): { root: HTMLElement; open: (name: string, b: ExBest | undefined) => void } {
   const root = document.createElement("div");
-  root.style.cssText =
-    "position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(9,17,28,.55);backdrop-filter:blur(3px);z-index:1000;padding:16px;";
+  root.className = "n-shade";
   const fmtDate = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
   const open = (name: string, b: ExBest | undefined) => {
     const rows = repMaxRows(b, 12);
@@ -325,37 +262,30 @@ function buildRmPopup(): { root: HTMLElement; open: (name: string, b: ExBest | u
         // e.g. a 3-rep set also makes the 2RM) reads softer than the real one.
         const next = rows[i + 1];
         const implied = !!next && r.kg != null && r.kg === next.kg && r.date === next.date;
-        return `<div style="display:flex;align-items:center;gap:10px;padding:8px 4px;border-top:1px solid rgba(29,31,32,.07);">
-          <span style="flex:0 0 46px;font:700 15px/1 'Barlow Condensed',sans-serif;letter-spacing:.04em;color:rgb(var(--a-accent2-rgb));">${r.reps}RM</span>
-          <span style="flex:1 1 0;font:700 17px/1 'Barlow Condensed',sans-serif;color:${r.kg == null ? "rgb(170,176,184)" : implied ? "rgb(120,129,140)" : "rgb(var(--a-navy-rgb))"};">${r.kg == null ? "—" : `${fmtKg(r.kg)} kg`}</span>
-          <span style="flex:0 0 auto;font:400 11px/1 Barlow,sans-serif;color:rgb(138,146,156);">${r.date && r.kg != null ? fmtDate(r.date) : ""}</span>
-        </div>`;
+        return `<div class="n-li n-num"><span class="n-acc" style="width:48px;font-weight:600">${r.reps}RM</span><b class="${r.kg == null || implied ? "n-2" : ""}" style="flex:1${r.kg == null || implied ? ";font-weight:500" : ""}">${r.kg == null ? "–" : `${fmtKg(r.kg)} kg`}</b><span class="n-s">${r.date && r.kg != null ? fmtDate(r.date) : ""}</span></div>`;
       })
       .join("");
-    root.innerHTML = `<div style="width:340px;max-width:96vw;max-height:calc(100dvh - 32px);overflow-y:auto;background:#f4f8fc;border:1px solid rgba(29,31,32,.12);border-radius:20px;box-shadow:0 24px 60px rgba(9,17,28,.4);padding:16px;">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
-        <div style="font:600 18px/1.1 'Barlow Condensed',sans-serif;letter-spacing:.02em;color:rgb(var(--a-navy-rgb));">${escapeHtml(name)}</div>
-        <button data-rm-close style="flex:0 0 auto;border:none;background:rgba(29,31,32,.06);width:30px;height:30px;border-radius:50%;font-size:13px;color:#5f6873;cursor:pointer;">✕</button>
-      </div>
-      <div style="margin:4px 0 8px;font:400 11px/1.4 Barlow,sans-serif;color:rgb(107,116,128);">Your rep maxes — the heaviest load you've done for at least that many reps.</div>
-      ${any ? list : `<div style="padding:18px 4px;text-align:center;font:400 12.5px/1.5 Barlow,sans-serif;color:rgb(138,146,156);">No logged sets for this exercise yet.</div>`}
-      ${b && b.e1rm > 0 ? `<div style="margin-top:8px;padding-top:9px;border-top:1px solid rgba(29,31,32,.1);font:600 11px/1 Barlow,sans-serif;letter-spacing:.08em;color:rgb(107,116,128);">ESTIMATED 1RM · ${fmtKg(Math.round(b.e1rm * 2) / 2)} kg</div>` : ""}
+    root.innerHTML = `<div class="n-sheet">
+      <div class="n-head"><h2>${escapeHtml(name)}</h2><button data-rm-close class="n-round" aria-label="Close">${icon("x")}</button></div>
+      <p class="n-lead">The heaviest load you did for at least that many reps.</p>
+      ${b && b.e1rm > 0 ? `<div class="n-tot n-num" style="margin-top:16px"><span class="n-s">Estimated 1RM</span><b>${fmtKg(Math.round(b.e1rm * 2) / 2)} <small>kg</small></b></div>` : ""}
+      <div class="n-list">${any ? list : '<p class="n-empty">No logged sets for this exercise yet.</p>'}</div>
     </div>`;
-    root.style.display = "flex";
+    openSheet(root);
   };
   root.addEventListener("click", (e) => {
     const t = e.target as HTMLElement;
-    if (t === root || t.closest("[data-rm-close]")) root.style.display = "none";
+    if (t === root || t.closest("[data-rm-close]")) closeSheet(root);
   });
   return { root, open };
 }
 
 // Why an exercise wasn't done (optional) — short labels for the athlete + coach.
-const SKIP_REASONS: { id: string; label: string; short: string; icon: string }[] = [
-  { id: "pain", label: "Pain", short: "Pain", icon: "🩹" },
-  { id: "time", label: "No time", short: "No time", icon: "⏱" },
-  { id: "equipment", label: "Equipment busy / not there", short: "Equipment", icon: "🏋️" },
-  { id: "other", label: "Other", short: "Other", icon: "•" },
+const SKIP_REASONS: { id: string; label: string; short: string }[] = [
+  { id: "pain", label: "Pain", short: "pain" },
+  { id: "time", label: "No time", short: "no time" },
+  { id: "equipment", label: "Equipment busy or not there", short: "equipment" },
+  { id: "other", label: "Other", short: "other reason" },
 ];
 const skipLabel = (id?: string) => SKIP_REASONS.find((r) => r.id === id)?.short ?? "";
 /** An exercise's log prefix + index ("0", "B1", "P0"), taken from its own set keys. */
@@ -363,136 +293,92 @@ const exKeyOf = (ex: SessionExercise, ei: number) => (ex.sets[0]?.key ?? `${ei}_
 
 function exerciseBlock(ex: SessionExercise, ei: number, expanded: boolean, locked: boolean, bests: Map<string, ExBest> | null): string {
   const exKey = exKeyOf(ex, ei);
+  const name = soft(ex.name);
   // Marked "not done": one quiet, struck-through line with an undo — nothing to log.
   if (ex.skipped) {
     const why = skipLabel(ex.skipped.reason);
-    return `<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;border:1px dashed rgba(29,31,32,.2);background:rgba(29,31,32,.03);">
-      <div style="flex:1 1 0;min-width:0;">
-        <div style="font:600 15px/1.1 'Barlow Condensed',sans-serif;letter-spacing:.03em;color:rgb(150,158,168);text-decoration:line-through;">${escapeHtml(ex.name)}</div>
-        <div style="margin-top:4px;font:600 9.5px/1 Barlow,sans-serif;letter-spacing:.12em;color:rgb(138,146,156);">⊘ NOT DONE${why ? ` · ${escapeHtml(why).toUpperCase()}` : ""}</div>
-      </div>
-      <button data-unskip="${exKey}" style="flex:0 0 auto;padding:7px 11px;border:1px solid rgba(29,31,32,.16);border-radius:9px;background:transparent;color:rgb(var(--a-accent2-rgb));font:600 10.5px/1 'Barlow Condensed',sans-serif;letter-spacing:.1em;cursor:pointer;">UNDO</button>
-    </div>`;
+    return `<div class="n-ex skip${ei ? "" : " first"}" data-flip="${exKey}" data-enter><div class="n-exh"><div class="t"><b>${escapeHtml(name)}</b><span class="n-s">Not done${why ? `, ${why}` : ""}</span></div><button data-unskip="${exKey}" class="n-link">Undo</button></div></div>`;
   }
-  const headStyle = expanded
-    ? "border:1px solid rgb(var(--a-accent-rgb));background:rgba(var(--a-accent-rgb),.14);"
-    : "border:1px solid rgba(29,31,32,.14);background:rgba(255,255,255,.62);";
-  const clip = ex.video
-    ? `<span data-video="${encodeURI(ex.video)}" title="Watch the coach's clip" style="flex:0 0 auto;display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:6px;background:rgb(var(--a-navy-rgb));color:rgb(242,242,243);font:600 8px/1 Barlow,sans-serif;letter-spacing:.06em;cursor:pointer;">▶ WATCH</span>`
-    : ex.clip
-      ? `<span title="Coach attached a clip" style="flex:0 0 auto;display:grid;place-items:center;width:15px;height:15px;border-radius:5px;background:rgb(var(--a-navy-rgb));color:rgb(242,242,243);font-size:7px;">▶</span>`
-      : "";
-  const header = `<button data-ex="${ei}" style="-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;width:100%;display:flex;align-items:center;gap:10px;text-align:left;padding:11px 12px;cursor:pointer;border-radius:12px;backdrop-filter:blur(16px);box-shadow:rgba(20,36,52,.07) 0px 4px 14px;${headStyle}">
-    <div style="flex:1 1 0;">
-      <div style="font:600 16px/1.1 'Barlow Condensed',sans-serif;letter-spacing:.03em;color:rgb(var(--a-navy-rgb));">${ex.name}</div>
-      <div style="display:flex;align-items:center;gap:6px;margin-top:2px;">${clip}
-        <span style="font:400 10.5px/1.2 Barlow,sans-serif;color:rgb(138,146,156);">${ex.scheme}</span></div>
-      ${ex.cue && ex.cue.trim() ? `<div style="margin-top:5px;padding:6px 9px;border-radius:8px;background:rgba(var(--a-accent-rgb),.08);border:1px solid rgba(var(--a-accent-rgb),.18);font:400 11.5px/1.35 Barlow,sans-serif;color:rgb(var(--a-accent2-rgb));white-space:normal;"><span style="font:600 8.5px/1 Barlow,sans-serif;letter-spacing:.12em;color:rgb(107,116,128);">COACH · </span>${escapeHtml(ex.cue.trim())}</div>` : ""}
-      ${(() => {
-        if (bests) { const b = bestLabel(ex.name, ex.mainLift, bests); return b ? `<div style="margin-top:3px;font:400 9.5px/1 Barlow,sans-serif;letter-spacing:.06em;color:rgb(var(--a-accent2-rgb));">BESTS · ${b}</div>` : ""; }
-        // Per-gym exercise (machine / cable / dumbbell, 2+ gyms): the last time AT THIS GYM.
-        if (ex.lastAt) {
-          const when = ex.lastAt.date ? new Date(`${ex.lastAt.date}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "";
-          return `<div style="margin-top:3px;font:400 9.5px/1.3 Barlow,sans-serif;letter-spacing:.06em;color:rgb(var(--a-accent2-rgb));">📍 ${ex.lastWeekLabel ? `LAST @ ${escapeHtml(ex.lastAt.gym).toUpperCase()} (${when}) · ${ex.lastWeekLabel}` : `FIRST TIME @ ${escapeHtml(ex.lastAt.gym).toUpperCase()} — tracked per gym`}</div>`;
-        }
-        return ex.lastWeekLabel ? `<div style="margin-top:3px;font:400 9.5px/1 Barlow,sans-serif;letter-spacing:.06em;color:rgb(var(--a-accent2-rgb));">LAST WEEK · ${ex.lastWeekLabel}</div>` : "";
-      })()}
-    </div>
-    <div style="flex:0 0 auto;text-align:right;">
-      <div style="font:600 16px/1.15 'Barlow Condensed',sans-serif;letter-spacing:.02em;white-space:nowrap;color:rgb(74,84,96);">${prescription(ex)}</div>
-      <div style="margin-top:2px;font:400 9.5px/1 Barlow,sans-serif;letter-spacing:.08em;color:rgb(var(--a-accent2-rgb));">${ex.loggedCount} / ${ex.setCount} LOGGED</div>
-    </div>
-    <span style="flex:0 0 auto;font-size:11px;color:rgb(var(--a-accent2-rgb));">${expanded ? "▴" : "▾"}</span>
+  const allIn = ex.loggedCount >= ex.setCount && ex.setCount > 0;
+  const rpeOpen = allIn ? unrated(ex) : 0;
+  const done = allIn && !rpeOpen;
+  // Reference line: last week's loads (per gym where that applies), or all-time bests.
+  let ref = "";
+  // Sets that differed read as their loads on one line: "147,5 / 127,5 / 127,5 kg".
+  const loads = ex.sets.map((x) => x.lastWeekKg);
+  const lastLine = /  ·  /.test(ex.lastWeekLabel) && loads.every((x) => x != null)
+    ? `${loads.map((x) => fmtKg(x as number)).join(" / ")} kg`
+    : ex.lastWeekLabel.replace(/\s+·\s+/g, ", ");
+  if (bests) {
+    const b = bestLabel(ex.name, ex.mainLift, bests);
+    ref = b ? `Best ${b}` : "";
+  } else if (ex.lastAt) {
+    // Per-gym exercise (machine / cable / dumbbell, 2+ gyms): the last time AT THIS GYM.
+    const when = ex.lastAt.date ? new Date(`${ex.lastAt.date}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "";
+    ref = lastLine ? `${escapeHtml(ex.lastAt.gym)}, ${when}: ${lastLine}` : `First time at ${escapeHtml(ex.lastAt.gym)}`;
+  } else if (lastLine) ref = `Last week ${lastLine}`;
+  // Last week per set (inside the opened exercise) only when the sets differ —
+  // otherwise the line above says it all. Shown per set, the line above can go.
+  const perSet = !bests && new Set(ex.sets.map((x) => x.lastWeek).filter(Boolean)).size > 1;
+  if (expanded && perSet) ref = ex.lastAt ? `Last time at ${escapeHtml(ex.lastAt.gym)}` : "";
+  const clip = !expanded && (ex.video || ex.clip) ? ` <span class="n-acc">${icon("play", "sm").replace("<svg ", '<svg style="display:inline-block;vertical-align:-3px;color:inherit;transform:none" ')}</span>` : "";
+  const header = `<button data-ex="${ei}" class="n-exh" aria-expanded="${expanded}">
+    <div class="t"><b>${escapeHtml(name)}${clip}</b><span class="n-num n-2">${escapeHtml(prescription(ex))}</span>${ref ? `<span class="n-s n-num">${ref}</span>` : ""}</div>
+    <span class="c n-num ${done ? "ok" : ""}">${done ? "Done" : rpeOpen ? `${rpeOpen} RPE left` : `${ex.loggedCount} of ${ex.setCount}`}</span>${icon("down")}
   </button>`;
+  if (!expanded) return `<div class="n-ex${ei ? "" : " first"}" data-flip="${exKey}" data-enter>${header}</div>`;
+  const cue = ex.cue?.trim() ? `<div class="n-cue">${escapeHtml(ex.cue.trim())}</div>` : "";
+  const video = ex.video ? `<button data-video="${encodeURI(ex.video)}" class="n-watch">${icon("play", "sm")}Watch the clip</button>` : "";
   // Nothing logged yet → a quiet way to say "I didn't do this one" (keeps the log tidy).
-  const skipBtn = expanded && ex.loggedCount === 0
-    ? `<button data-skip="${exKey}" data-skip-ei="${ei}" style="margin:8px 0 10px 12px;padding:8px 11px;border:1px dashed rgba(29,31,32,.2);border-radius:9px;background:transparent;color:rgb(138,146,156);font:600 10.5px/1 Barlow,sans-serif;letter-spacing:.04em;cursor:pointer;">⊘ Didn't do this exercise</button>`
-    : "";
-  const body = expanded ? ex.sets.map((st, si) => setRow(ex, st, si, locked, !!bests)).join("") + skipBtn : "";
-  return `<div>${header}${body}</div>`;
+  const skipBtn = ex.loggedCount === 0 ? `<button data-skip="${exKey}" data-skip-ei="${ei}" class="n-txt">I didn't do this exercise</button>` : "";
+  const cols = ex.sets.every((x) => x.timed) ? "" : COLUMNS;
+  return `<div class="n-ex open${ei ? "" : " first"}" data-flip="${exKey}" data-enter>${header}<div class="n-exb" data-reveal="${exKey}">${cue}${video}${cols}${ex.sets.map((st, si) => setRow(ex, st, si, locked, perSet)).join("")}${skipBtn}</div></div>`;
 }
 
 function bodyMarkup(week: ReturnType<typeof getWeekFor>, session: Session, selected: string, isOpen: (ei: number) => boolean, bests: Map<string, ExBest> | null, noProgram = false, gymChip = "", painUsed: string | null = null): string {
-  // The calendar trigger lives in the day row so it's ALWAYS reachable — including
-  // on rest days and weeks with no program — letting the athlete jump to any past
-  // (or future) week even when the current one has nothing scheduled.
-  const calBtn = `<button id="calOpen" title="Open calendar — jump to any week" style="flex:0 0 auto;width:38px;display:grid;place-items:center;border:1px solid rgba(29,31,32,.14);border-radius:8px;background:rgba(var(--a-accent-rgb),.10);color:rgb(var(--a-navy-rgb));cursor:pointer;font-size:16px;line-height:1;">📅</button>`;
-  // Step a whole week back / forward — the direct way to reach last week's session
-  // (the calendar is still there for jumping further). Always present, every state.
-  const wkBtn = (dir: number, glyph: string) => `<button data-week="${dir}" title="${dir < 0 ? "Previous" : "Next"} week" style="flex:0 0 auto;width:26px;display:grid;place-items:center;border:1px solid rgba(29,31,32,.14);border-radius:8px;background:transparent;color:rgb(var(--a-accent2-rgb));cursor:pointer;font:600 15px/1 'Barlow Condensed',sans-serif;">${glyph}</button>`;
-  const dayRow = `<div style="flex:0 0 auto;display:flex;align-items:stretch;gap:4px;padding:14px 0 12px;">${wkBtn(-1, "‹")}${dayButtons(week, selected)}${wkBtn(1, "›")}${calBtn}</div>`;
+  const strip = dayStrip(week, selected);
+  // The calendar trigger is always there — also on rest days and weeks with no program —
+  // so the athlete can jump to any past (or future) week.
+  const top = (title: string) => `${strip}<div class="n-between"><h1>${escapeHtml(title)}</h1><button id="calOpen" class="n-round" aria-label="Open calendar, jump to any week">${icon("cal")}</button></div>`;
+  const dayBtn = `<button id="dayPickBtn">${DAY_FULL[session.weekday]}${selected === iso(new Date()) ? ", today" : ""}</button>`;
   if (noProgram) {
-    return `${dayRow}<div style="flex:0 0 auto;padding:40px 20px;text-align:center;">
-      <div style="font:600 20px/1.1 'Barlow Condensed',sans-serif;letter-spacing:.04em;color:rgb(107,116,128);">NO PROGRAM THIS WEEK</div>
-      <div style="margin-top:8px;font:400 12.5px/1.5 Barlow,sans-serif;color:rgb(138,146,156);">Your coach hasn't assigned training for these dates yet.<br>Use ‹ › or the calendar to review your past weeks.</div>
-    </div>`;
+    return `${top("No program")}<div class="n-meta"><span>${dayBtn}</span></div><div class="n-empty" data-enter><div class="n-round">${icon("cal")}</div>Your coach hasn't assigned training for these dates yet. Use the arrows or the calendar to look back at past weeks.</div>`;
   }
   if (session.rest) {
-    return `${dayRow}<div style="flex:0 0 auto;padding:24px 0;text-align:center;font:600 20px/1 'Barlow Condensed',sans-serif;letter-spacing:.04em;color:rgb(107,116,128);">REST DAY</div>`;
+    return `${top("Rest day")}<div class="n-meta"><span>${dayBtn}</span></div><div class="n-empty" data-enter><div class="n-round">${icon("moon")}</div>Nothing programmed. Recover well.</div>`;
   }
-  const bestsOn = !!bests;
-  const refToggle = `<button id="refToggle" title="Switch between last week's loads and your all-time bests" style="flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border:1px solid ${bestsOn ? "rgb(var(--a-accent-rgb))" : "rgba(var(--a-accent-rgb),.4)"};border-radius:9px;background:${bestsOn ? "rgba(var(--a-accent-rgb),.14)" : "transparent"};color:rgb(41,61,80);font:600 9.5px/1 Barlow,sans-serif;letter-spacing:.1em;cursor:pointer;">${bestsOn ? "BESTS" : "LAST WEEK"} ⇄</button>`;
-  const title = `<div style="flex:0 0 auto;padding-bottom:10px;">
-    <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;">
-      <span style="font:600 25px/1 'Barlow Condensed',sans-serif;letter-spacing:.01em;color:rgb(var(--a-navy-rgb));">${session.name || (session.cardio.length ? "CARDIO" : "SESSION")}</span>
-      <button id="dayPickBtn" style="display:inline-flex;align-items:center;gap:6px;padding:3px 9px 4px;border:1px solid rgb(var(--a-accent-rgb));border-radius:9px;background:rgba(var(--a-accent-rgb),.1);color:rgb(var(--a-navy-rgb));font:600 24px/1 'Barlow Condensed',sans-serif;letter-spacing:.02em;cursor:pointer;">${DAY_FULL[session.weekday]}<span style="font-size:12px;color:rgb(var(--a-accent2-rgb));">▾</span></button>
-    </div>
-    <div style="margin-top:6px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-      <span style="font:400 11px/1 Barlow,sans-serif;letter-spacing:.1em;color:rgb(107,116,128);">${session.exercises.length === 0 && session.cardio.length ? `${session.cardio.length} CARDIO` : `${session.exercises.length} EXERCISES · ${session.loggedCount} / ${session.setCount} SETS LOGGED`}</span>
-      ${refToggle}${gymChip}
-    </div>
-  </div>`;
+  const refToggle = `<button id="refToggle" class="n-link" title="Switch between last week's loads and your all-time bests">${bests ? "Bests" : "Last week"} ⇄</button>`;
+  const work = openWork(session);
+  const pct = work.sets ? Math.round(((work.sets - work.setsLeft) / work.sets) * 100) : session.setCount ? 100 : 0;
+  const title = `${top(soft(session.name) || (session.cardio.length ? "Cardio" : "Session"))}
+    <div class="n-meta"><span style="display:flex;gap:6px;min-width:0">${dayBtn}${gymChip}</span>${session.exercises.length ? refToggle : ""}</div>
+    ${session.setCount ? `<div class="n-prog" role="progressbar" aria-valuenow="${pct}" aria-label="Sets logged"><i data-bar="session" data-pct="${pct}" style="transform:translateX(${pct - 100}%)"></i></div>` : ""}`;
   // The week's pain alternative replaces the whole day, so the A/B choice hides while it's on.
   const altBlock = session.option === "P" ? "" : session.hasAlt ? altSelector(session) : "";
   const painBlock = painControl(session, painUsed);
   const exercises = session.exercises.map((ex, ei) => exerciseBlock(ex, ei, isOpen(ei), session.confirmed, bests)).join("");
   // Coach-prescribed cardio — the athlete logs type / time / distance / RPE.
-  const CARDIO_LABEL: Record<string, string> = { time: "TIME", distance: "DISTANCE", interval: "INTERVAL" };
+  const CARDIO_LABEL: Record<string, string> = { time: "Time", distance: "Distance", interval: "Interval" };
   const cro = session.confirmed ? "disabled" : "";
-  const cin = "height:34px;padding:0 9px;border-radius:9px;font:600 13px/1 'Barlow Condensed',sans-serif;box-sizing:border-box;border:1px solid rgba(var(--a-accent-rgb),.3);background:rgba(var(--a-glass-rgb),.5);color:rgb(var(--a-navy-rgb));";
   const cardioBlock = session.cardio && session.cardio.length
-    ? `<div style="flex:0 0 auto;margin-top:6px;">
-        <div style="font:600 10px/1 Barlow,sans-serif;letter-spacing:.14em;color:rgb(107,116,128);margin-bottom:8px;">CARDIO</div>
+    ? `<div class="${session.exercises.length ? "n-sec" : ""}" data-flip="cardio" data-enter>${session.exercises.length ? '<div class="n-head"><h2>Cardio</h2></div>' : ""}
         ${session.cardio.map((c) => {
           const g = c.log ?? {};
-          return `
-          <div style="padding:12px 14px;margin-bottom:8px;border:1px solid rgba(29,31,32,.12);border-radius:14px;background:rgba(var(--a-glass-rgb),.62);">
-            <div style="display:flex;align-items:center;gap:10px;">
-              <span style="font-size:17px;">🏃</span>
-              <div style="flex:1;min-width:0;">
-                <div style="font:600 9px/1 Barlow,sans-serif;letter-spacing:.14em;color:rgb(138,146,156);">${c.discipline ? escapeHtml(c.discipline.toUpperCase()) + " · " : ""}${CARDIO_LABEL[c.kind] ?? "CARDIO"}</div>
-                <div style="margin-top:3px;font:600 15px/1.2 'Barlow Condensed',sans-serif;letter-spacing:.01em;color:rgb(var(--a-navy-rgb));">${escapeHtml(c.value || "—")}</div>
-                ${c.note ? `<div style="margin-top:2px;font:400 11px/1.3 Barlow,sans-serif;color:rgb(107,116,128);">${escapeHtml(c.note)}</div>` : ""}
-              </div>
-            </div>
-            <div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:10px;">
-              <select data-cid="${c.id}" data-cf="type" ${cro} style="flex:1 1 90px;${cin}">
-                ${["", ...CARDIO_DISCIPLINES].map((o) => `<option value="${o}"${(g.type ?? c.discipline ?? "") === o ? " selected" : ""}>${o || "Discipline…"}</option>`).join("")}
-              </select>
-              <input data-cid="${c.id}" data-cf="time" ${cro} inputmode="text" placeholder="time" value="${escapeHtml(g.time ?? "")}" style="flex:1 1 70px;min-width:0;text-align:center;${cin}">
-              <input data-cid="${c.id}" data-cf="distance" ${cro} inputmode="text" placeholder="distance" value="${escapeHtml(g.distance ?? "")}" style="flex:1 1 80px;min-width:0;text-align:center;${cin}">
-              <input data-cid="${c.id}" data-cf="rpe" ${cro} inputmode="numeric" placeholder="RPE" value="${g.rpe ?? ""}" style="flex:0 0 58px;min-width:0;text-align:center;${cin}">
-            </div>
-          </div>`;
+          const field = (f: "time" | "distance" | "rpe", ph: string, mode: string) => `<label class="n-c ${g[f] != null && g[f] !== "" ? "set" : ""}"><input data-cid="${c.id}" data-cf="${f}" ${cro} inputmode="${mode}" placeholder="–" value="${escapeHtml(String(g[f] ?? ""))}"><small>${ph}</small></label>`;
+          return `<div style="margin-bottom:18px"><div class="n-row" style="gap:12px">${icon("run")}<span class="t"><b>${escapeHtml(c.value || CARDIO_LABEL[c.kind] || "Cardio")}</b><span class="n-s">${escapeHtml([c.discipline ? soft(c.discipline) : "", c.note ?? ""].filter(Boolean).join(", "))}</span></span></div>
+            <select data-cid="${c.id}" data-cf="type" ${cro} class="n-field" aria-label="Discipline">${["", ...CARDIO_DISCIPLINES].map((o) => `<option value="${o}"${(g.type ?? c.discipline ?? "") === o ? " selected" : ""}>${o ? soft(o) : "What did you do?"}</option>`).join("")}</select>
+            <div class="n-num" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px">${field("time", "time", "text")}${field("distance", "distance", "text")}${field("rpe", "RPE", "numeric")}</div></div>`;
         }).join("")}
       </div>`
     : "";
-  return dayRow + title + painBlock + altBlock + exercises + cardioBlock;
+  return title + painBlock + altBlock + `<div style="margin-top:6px">${exercises}</div>` + cardioBlock;
 }
 
 /** Option A / Option B toggle + the coach's note, shown when the day has an alternate session. */
 function altSelector(session: Session): string {
-  const btn = (opt: "A" | "B") => {
-    const on = session.option === opt;
-    return `<button data-opt="${opt}" style="flex:1 1 0;padding:9px 0;border:1px solid ${on ? "rgb(var(--a-accent-rgb))" : "rgba(var(--a-accent-rgb),.28)"};border-radius:10px;background:${on ? "rgba(var(--a-accent-rgb),.14)" : "transparent"};color:${on ? "rgb(var(--a-navy-rgb))" : "rgb(107,116,128)"};font:600 15px/1 'Barlow Condensed',sans-serif;letter-spacing:.06em;cursor:pointer;">OPTION ${opt}</button>`;
-  };
-  const note = session.note
-    ? `<div style="margin-top:9px;padding:10px 12px;border-radius:10px;background:rgba(var(--a-accent-rgb),.08);border:1px solid rgba(var(--a-accent-rgb),.18);font:400 13px/1.45 Barlow,sans-serif;color:rgb(var(--a-accent2-rgb));"><span style="display:block;font:600 10px/1 Barlow,sans-serif;letter-spacing:.14em;color:rgb(107,116,128);margin-bottom:4px;">FROM YOUR COACH</span>${escapeHtml(session.note)}</div>`
-    : "";
-  return `<div style="flex:0 0 auto;padding-bottom:12px;">
-    <div style="display:flex;gap:6px;">${btn("A")}${btn("B")}</div>
-    ${note}
-  </div>`;
+  const btn = (opt: "A" | "B") => `<button data-opt="${opt}" class="${session.option === opt ? "on" : ""}">Option ${opt}</button>`;
+  const note = session.note ? `<div class="n-cue" style="margin:10px 0 0">${escapeHtml(session.note)}</div>` : "";
+  return `<div style="margin:12px 0 4px"><div class="n-seg">${btn("A")}${btn("B")}</div>${note}</div>`;
 }
 
 /**
@@ -503,46 +389,30 @@ function altSelector(session: Session): string {
 function painControl(session: Session, usedOn: string | null): string {
   if (!session.hasPain) return "";
   if (session.option === "P") {
-    const note = session.note
-      ? `<div style="margin-top:8px;font:400 13px/1.45 Barlow,sans-serif;color:rgb(122,84,24);"><span style="display:block;font:600 10px/1 Barlow,sans-serif;letter-spacing:.14em;color:rgb(160,120,60);margin-bottom:4px;">FROM YOUR COACH</span>${escapeHtml(session.note)}</div>`
-      : "";
-    return `<div style="flex:0 0 auto;margin-bottom:12px;padding:11px 12px;border-radius:12px;border:1.5px solid rgba(201,138,30,.55);background:rgba(201,138,30,.1);">
-      <div style="font:600 14px/1.2 'Barlow Condensed',sans-serif;letter-spacing:.06em;color:rgb(150,98,16);">🩹 PAIN ALTERNATIVE</div>
-      <div style="margin-top:3px;font:400 11.5px/1.4 Barlow,sans-serif;color:rgb(122,84,24);">This replaces today's planned session. You can use it once this week.</div>
-      ${note}
-      <button data-pain="off" style="margin-top:10px;padding:8px 12px;border:1px solid rgba(150,98,16,.45);border-radius:9px;background:transparent;color:rgb(150,98,16);font:600 11px/1 'Barlow Condensed',sans-serif;letter-spacing:.1em;cursor:pointer;">↩ BACK TO THE PLANNED SESSION</button>
-    </div>`;
+    return `<div class="n-cue warn" style="margin:12px 0 4px"><b style="font-weight:600">Pain alternative</b><br>This replaces today's session. You can use it once this week.${session.note ? `<div style="margin-top:8px">${escapeHtml(session.note)}</div>` : ""}<button data-pain="off" style="display:block;padding:10px 0 2px;font-weight:600">Back to the planned session</button></div>`;
   }
   if (usedOn) {
     const when = new Date(`${usedOn}T00:00:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "short" });
-    return `<div style="flex:0 0 auto;margin-bottom:10px;font:400 10.5px/1.4 Barlow,sans-serif;letter-spacing:.04em;color:rgb(150,158,168);">🩹 Pain alternative already used this week (${when}).</div>`;
+    return `<p class="n-s" style="margin-top:8px">Pain alternative used this week, on ${when}.</p>`;
   }
-  return `<button data-pain="on" style="flex:0 0 auto;align-self:flex-start;margin-bottom:10px;padding:6px 10px;border:1px dashed rgba(201,138,30,.55);border-radius:9px;background:transparent;color:rgb(150,98,16);font:600 10.5px/1.2 Barlow,sans-serif;letter-spacing:.04em;cursor:pointer;text-align:left;">🩹 Pain too high? Do this week's alternative session instead</button>`;
+  return `<button data-pain="on" class="n-swap">Pain too high? Do the alternative session</button>`;
 }
 
 /** Blurred lock screen for a future week the athlete hasn't earned yet. */
 function lockMarkup(week: ReturnType<typeof getWeekFor>, selected: string, currentPct: number, backTo: string): string {
-  const dayRow = `<div style="flex:0 0 auto;display:flex;gap:5px;padding:14px 0 12px;">${dayButtons(week, selected)}</div>`;
-  return `${dayRow}
-    <div style="flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px 22px;gap:14px;">
-      <div style="width:64px;height:64px;border-radius:20px;display:grid;place-items:center;background:rgba(var(--a-accent-rgb),.12);border:1px solid rgba(var(--a-accent-rgb),.3);font-size:30px;">🔒</div>
-      <div style="font:600 22px/1.1 'Barlow Condensed',sans-serif;letter-spacing:.02em;color:rgb(var(--a-navy-rgb));">NEXT WEEK IS LOCKED</div>
-      <div style="max-width:280px;font:400 12.5px/1.5 Barlow,sans-serif;color:rgb(89,101,115);">
-        You've logged <strong>${currentPct}%</strong> of this week so far. Get to <strong>50%</strong> and next week unlocks automatically — it keeps your training honest and your coach's data clean.
-      </div>
-      <button data-goto="${backTo}" style="display:inline-flex;align-items:center;gap:8px;margin-top:4px;padding:11px 18px;border-radius:12px;border:1px solid rgb(var(--a-accent-rgb));background:rgb(var(--a-navy-rgb));color:rgb(242,242,243);font:600 13px/1 'Barlow Condensed',sans-serif;letter-spacing:.06em;cursor:pointer;">← BACK TO THE WEEK YOU'RE LOGGING</button>
-      <div style="max-width:280px;font:400 11px/1.5 Barlow,sans-serif;color:rgb(138,146,156);">
-        Need this week opened early? Message your coach — they can unlock it for you.
-      </div>
-    </div>`;
+  return `${dayStrip(week, selected)}<div class="n-empty" data-enter><div class="n-round">${icon("lock")}</div>
+      <h2>Next week is locked</h2>
+      <p>You logged <b>${currentPct}%</b> of this week. At 50% the next week opens by itself.</p>
+      <button data-goto="${backTo}" class="n-btn">Back to this week</button>
+      <p class="n-s">Need it earlier? Your coach can open it for you.</p></div>`;
 }
 
 // --- calendar popup ----------------------------------------------------------
 
 function statusLabel(s: { setCount: number; loggedCount: number; status: string }): string {
-  if (s.status === "done") return "DONE";
-  if (s.status === "upcoming") return "UPCOMING";
-  return `${s.loggedCount}/${s.setCount}`;
+  if (s.status === "done") return "Done";
+  if (s.status === "upcoming") return "Upcoming";
+  return `${s.loggedCount} of ${s.setCount}`;
 }
 
 function buildCalendar(
@@ -551,12 +421,11 @@ function buildCalendar(
   onPick: (date: string) => void,
 ): { root: HTMLDivElement; open: () => void } {
   const root = document.createElement("div");
-  root.style.cssText =
-    "position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(9,17,28,.55);backdrop-filter:blur(3px);z-index:1000;padding:16px;overflow-y:auto";
+  root.className = "n-shade";
   let year = 0;
   let month = 0;
   const today = iso(new Date());
-  const close = () => (root.style.display = "none");
+  const close = () => closeSheet(root);
 
   function draw() {
     const selected = getSelected();
@@ -567,21 +436,8 @@ function buildCalendar(
         if (!c.date) return `<div></div>`;
         const sel = c.date === selected;
         const ev = eventMap[c.date];
-        // No dot on rest days (a plain tile already reads as rest).
-        const dotColor = c.status === "rest" ? "transparent" : c.status === "logged" ? "rgb(var(--a-navy-rgb))" : "rgb(var(--a-accent-rgb))";
-        const tile = sel
-          ? "background:rgb(var(--a-navy-rgb));color:#f2f2f3;"
-          : ev
-            ? (ev.type === "vacation" ? "background:rgba(232,161,58,.24);color:rgb(var(--a-navy-rgb));" : "background:rgba(124,107,214,.2);color:rgb(var(--a-navy-rgb));")
-            : c.status === "logged"
-              ? "background:rgba(var(--a-accent-rgb),.22);color:rgb(var(--a-navy-rgb));" // logged → light blue
-              : c.status === "training"
-                ? "background:#e6eaef;color:rgb(var(--a-navy-rgb));" // planned, not logged → light grey
-                : "background:transparent;color:#aab0b8;"; // rest → plain
-        const ring = c.isToday && !sel ? "box-shadow:0 0 0 2.5px rgb(var(--a-accent-rgb)) inset;" : "";
-        const evMark = ev ? `<span style="position:absolute;top:2px;right:4px;font-size:8px;line-height:1;">${ev.type === "vacation" ? "🌴" : "★"}</span>` : "";
-        return `<button data-cal="${c.date}" title="${ev ? ev.title.replace(/"/g, "&quot;") : ""}" style="position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:44px;border:0;border-radius:11px;cursor:pointer;font:600 13px/1 'Barlow Condensed',sans-serif;${tile}${ring}">
-          ${evMark}<span>${c.day}</span><span style="width:5px;height:5px;border-radius:50%;background:${dotColor};"></span></button>`;
+        const cls = [sel ? "now" : ev ? (ev.type === "vacation" ? "off" : "meet") : c.status === "logged" ? "on" : c.status === "training" ? "plan" : "", c.isToday ? "today" : ""].join(" ");
+        return `<button data-cal="${c.date}" class="${cls}" title="${ev ? escapeHtml(ev.title) : ""}">${c.day}${ev ? `<sup>${ev.type === "vacation" ? "🌴" : "★"}</sup>` : ""}</button>`;
       })
       .join("");
     const week = getWeekFor(athleteId, selected, today).filter((d) => !d.rest);
@@ -589,36 +445,16 @@ function buildCalendar(
       .map((d) => {
         const sel = d.date === selected;
         const status = statusLabel(d);
-        return `<button data-cal="${d.date}" style="width:100%;display:flex;align-items:center;gap:12px;text-align:left;padding:11px 12px;margin-top:6px;border-radius:14px;cursor:pointer;border:1px solid ${sel ? "rgb(var(--a-accent-rgb))" : "rgba(29,31,32,.10)"};background:${sel ? "rgba(var(--a-accent-rgb),.12)" : "rgba(255,255,255,.7)"};">
-          <span style="flex:0 0 auto;width:30px;text-align:center;font:600 16px/1 'Barlow Condensed',sans-serif;letter-spacing:.04em;color:rgb(var(--a-accent2-rgb));">${d.sessionLabel}</span>
-          <span style="flex:1 1 0;">
-            <span style="display:block;font:600 13px/1.1 'Barlow Condensed',sans-serif;letter-spacing:.02em;color:rgb(var(--a-navy-rgb));">${d.name} · ${DAY_FULL[d.weekday]}</span>
-            <span style="display:block;margin-top:2px;font:400 10.5px/1 Barlow,sans-serif;color:#8a929c;">${d.exerciseCount} exercises · ${d.setCount} sets</span>
-          </span>
-          <span style="flex:0 0 auto;font:600 9.5px/1 'Barlow Condensed',sans-serif;letter-spacing:.1em;color:rgb(var(--a-accent2-rgb));">${status}</span>
-        </button>`;
+        return `<button data-cal="${d.date}" class="n-row"><span class="t"><b class="${sel ? "n-acc" : ""}">${escapeHtml(soft(d.name))}</b><span class="n-s">${DAY_FULL[d.weekday]}, ${d.exerciseCount} exercises</span></span><span class="${d.status === "done" ? "n-good" : "n-2"}" style="font-weight:500">${status}</span></button>`;
       })
       .join("");
-    root.innerHTML = `<div style="width:344px;max-width:96vw;max-height:calc(100dvh - 32px);overflow-y:auto;background:#f4f8fc;border:1px solid rgba(29,31,32,.12);border-radius:20px;box-shadow:0 24px 60px rgba(9,17,28,.4);padding:16px;">
-      <div style="display:flex;align-items:center;gap:8px;">
-        <button data-cal-prev style="width:34px;height:34px;border:1px solid rgba(29,31,32,.14);border-radius:9px;background:#fff;color:rgb(var(--a-accent2-rgb));cursor:pointer;">‹</button>
-        <div style="flex:1 1 0;text-align:center;font:600 15px/1 'Barlow Condensed',sans-serif;letter-spacing:.1em;color:rgb(var(--a-navy-rgb));">${MONTHS[month]} ${year}</div>
-        <button data-cal-next style="width:34px;height:34px;border:1px solid rgba(29,31,32,.14);border-radius:9px;background:#fff;color:rgb(var(--a-accent2-rgb));cursor:pointer;">›</button>
-        <button data-cal-close style="width:34px;height:34px;border:0;background:transparent;color:rgb(var(--a-accent2-rgb));font-size:16px;cursor:pointer;">✕</button>
-      </div>
-      <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:12px;font:400 9px/1 Barlow,sans-serif;letter-spacing:.1em;color:#8a929c;text-align:center;">
-        ${["M", "T", "W", "T", "F", "S", "S"].map((d) => `<div>${d}</div>`).join("")}
-      </div>
-      <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:6px;">${grid}</div>
-      <div style="display:flex;gap:14px;margin-top:12px;font:400 9px/1 Barlow,sans-serif;letter-spacing:.06em;color:#6b7480;">
-        <span><span style="display:inline-block;width:9px;height:9px;border-radius:3px;background:#e6eaef;margin-right:5px;vertical-align:-1px;"></span>TRAINING</span>
-        <span><span style="display:inline-block;width:9px;height:9px;border-radius:3px;background:rgba(var(--a-accent-rgb),.4);margin-right:5px;vertical-align:-1px;"></span>LOGGED</span>
-      </div>
-      <button data-cal="${today}" style="width:100%;margin-top:12px;padding:11px;border:1px solid rgb(var(--a-accent-rgb));border-radius:12px;background:rgba(var(--a-accent-rgb),.12);color:rgb(var(--a-navy-rgb));font:600 12px/1 'Barlow Condensed',sans-serif;letter-spacing:.12em;cursor:pointer;">GO TO TODAY'S SESSION</button>
-      <div style="height:1px;background:rgba(29,31,32,.1);margin:14px 0 4px;"></div>
-      <div style="font:400 9px/1 Barlow,sans-serif;letter-spacing:.14em;color:#8a929c;">SESSIONS THIS WEEK</div>
-      ${sessions}
-    </div>`;
+    fillSheet(root, `<div class="n-sheet">
+      <div class="n-head"><h2 style="flex:1">${MONTHS[month]} ${year}</h2><button data-cal-prev class="n-round" aria-label="Previous month">${icon("back")}</button><button data-cal-next class="n-round" aria-label="Next month">${icon("go")}</button><button data-cal-close class="n-round" aria-label="Close">${icon("x")}</button></div>
+      <div class="n-cal n-num" style="margin-top:12px">${["M", "T", "W", "T", "F", "S", "S"].map((d) => `<span class="h">${d}</span>`).join("")}${grid}</div>
+      <div class="n-key n-s"><span><i style="background:var(--n-tint)"></i>Logged</span><span><i style="border:1.5px solid var(--n-faint)"></i>Planned</span></div>
+      <button data-cal="${today}" class="n-btn q" style="margin-top:16px">Go to today</button>
+      ${sessions ? `<h3 class="n-sub" style="margin:22px 0 2px">Sessions this week</h3>${sessions}` : ""}
+    </div>`);
   }
 
   root.addEventListener("click", (e) => {
@@ -645,7 +481,7 @@ function buildCalendar(
       year = d.getFullYear();
       month = d.getMonth();
       draw();
-      root.style.display = "flex";
+      openSheet(root);
     },
   };
 }
@@ -666,93 +502,53 @@ function firstOpenDate(athleteId: string, today: string): string {
 
 // Plain-language cue for each RPE, so the picker reads as effort, not a bare number.
 const RPE_WORD: Record<string, string> = {
-  "10": "MAX — nothing left", "9.5": "maybe ½ rep left", "9": "1 rep left", "8.5": "1–2 reps left",
-  "8": "2 reps left", "7.5": "2–3 reps left", "7": "3 reps left", "6.5": "3–4 reps left",
-  "6": "easy — 4+ left", "5.5": "very easy", "5": "warm-up easy",
+  "10": "all out", "9.5": "maybe 1", "9": "1 left", "8.5": "1 to 2 left", "8": "2 left", "7.5": "2 to 3 left", "7": "3 left",
+  "6.5": "3 to 4 left", "6": "4 left", "5.5": "very easy", "5": "warm-up",
 };
 // Session RPE reads as overall energy / how much the whole session took out of you,
 // not reps-in-reserve.
 const SESS_RPE_WORD: Record<string, string> = {
-  "10": "all-out — completely spent", "9.5": "almost nothing left", "9": "very hard",
-  "8.5": "hard", "8": "tough but doable", "7.5": "solid effort", "7": "moderate",
-  "6.5": "comfortable", "6": "easy", "5.5": "light", "5": "very light — barely tired",
+  "10": "all out", "9": "very hard", "8": "tough", "7": "moderate", "6": "easy", "5": "very light",
 };
 
 // Pain scale (0 = none) — optional, defaults to zero until the athlete sets it.
 const PAIN_VALUES = Array.from({ length: 11 }, (_, i) => i); // 0..10
-const painWord = (v: number) => (v === 0 ? "no pain" : v <= 3 ? "mild" : v <= 6 ? "moderate — keep an eye on it" : v <= 9 ? "high — tell your coach" : "severe — stop, message your coach");
+const painWord = (v: number) => (v === 0 ? "none" : v <= 3 ? "mild" : v <= 6 ? "moderate" : v <= 9 ? "high" : "severe");
 
 // Opaque context carried through the per-set RPE picker (which set + its fixed load).
 type PickCtx = { key: string; fixKg: number | null } | null;
 
 /**
- * A centered value-picker popup (same overlay as the calendar, not a full-screen
- * sheet): a big scrollable scale of tappable pills, current pick highlighted, with
- * an optional FAILED row. Reused for per-set RPE, session RPE and pain.
+ * A value-picker bottom sheet: a grid of big tappable numbers with a word each, the
+ * current pick filled and the coach's target outlined, plus an optional "Failed".
+ * Reused for per-set RPE, session RPE and pain.
  */
 function buildPicker(
-  opts: { title: string; sub: string; values: number[]; wordOf: (v: number) => string; allowFail?: boolean; fmt?: (v: number) => string },
+  opts: { title: string; sub: string; values: number[]; wordOf: (v: number) => string; allowFail?: boolean; three?: boolean },
   onPick: (value: number | null, failed: boolean, ctx: PickCtx) => void,
-): { root: HTMLElement; open: (current: number | null, failed: boolean, ctx?: PickCtx) => void } {
-  const fmt = opts.fmt ?? fmtRpeShort;
+): { root: HTMLElement; open: (current: number | null, failed: boolean, ctx?: PickCtx, goal?: string) => void } {
   const root = document.createElement("div");
-  root.style.cssText =
-    "position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(9,17,28,.55);backdrop-filter:blur(3px);z-index:1000;padding:16px;";
-  const pill = (v: number) =>
-    `<button data-pv="${v}" style="display:flex;align-items:center;gap:12px;width:100%;padding:11px 13px;border-radius:12px;cursor:pointer;text-align:left;border:1.5px solid rgba(var(--a-accent-rgb),.28);background:rgba(var(--a-accent-rgb),.06);">
-       <span class="a-pk-num" style="flex:0 0 auto;width:40px;text-align:center;font:700 21px/1 'Barlow Condensed',sans-serif;color:rgb(var(--a-navy-rgb));">${fmt(v)}</span>
-       <span class="a-pk-word" style="flex:1 1 0;font:400 12px/1.2 Barlow,sans-serif;color:rgb(95,104,115);">${opts.wordOf(v)}</span>
-       <span class="a-pk-tick" style="flex:0 0 auto;font-size:15px;color:transparent;">✓</span>
-     </button>`;
-  const pills = opts.values.slice().reverse().map(pill).join(""); // highest at the top
-  const failPill = opts.allowFail
-    ? `<button data-pv="fail" style="display:flex;align-items:center;gap:12px;width:100%;margin-top:2px;padding:11px 13px;border-radius:12px;cursor:pointer;text-align:left;border:1.5px solid rgba(217,138,138,.5);background:rgba(217,138,138,.1);">
-         <span class="a-pk-num" style="flex:0 0 auto;width:40px;text-align:center;font:700 15px/1 'Barlow Condensed',sans-serif;color:#b45454;">✕</span>
-         <span style="flex:1 1 0;font:600 12.5px/1.2 Barlow,sans-serif;color:#b45454;">FAILED — couldn't complete the reps</span>
-         <span class="a-pk-tick" style="flex:0 0 auto;font-size:15px;color:transparent;">✓</span>
-       </button>`
-    : "";
-  root.innerHTML = `<div style="width:344px;max-width:96vw;max-height:calc(100dvh - 32px);overflow-y:auto;background:#f4f8fc;border:1px solid rgba(29,31,32,.12);border-radius:20px;box-shadow:0 24px 60px rgba(9,17,28,.4);padding:16px;">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
-        <div style="font:600 18px/1 'Barlow Condensed',sans-serif;letter-spacing:.02em;color:rgb(var(--a-navy-rgb));">${opts.title}</div>
-        <button data-pk-close style="border:none;background:rgba(29,31,32,.06);width:30px;height:30px;border-radius:50%;font-size:13px;color:#5f6873;cursor:pointer;">✕</button>
-      </div>
-      <div style="font:400 11px/1.4 Barlow,sans-serif;color:rgb(107,116,128);margin-bottom:11px;">${opts.sub}</div>
-      <div style="display:flex;flex-direction:column;gap:6px;">${pills}${failPill}</div>
-    </div>`;
-  const close = () => { root.style.display = "none"; };
+  root.className = "n-shade";
   let ctx: PickCtx = null;
-  const open = (current: number | null, failed: boolean, c: PickCtx = null) => {
+  const open = (current: number | null, failed: boolean, c: PickCtx = null, goal = "") => {
     ctx = c;
-    root.querySelectorAll<HTMLElement>("[data-pv]").forEach((el) => {
-      const raw = el.dataset.pv!;
-      const on = raw === "fail" ? failed : !failed && current != null && Number(raw) === current;
-      const tick = el.querySelector<HTMLElement>(".a-pk-tick");
-      if (raw === "fail") {
-        el.style.background = on ? "rgba(217,138,138,.22)" : "rgba(217,138,138,.1)";
-        el.style.borderColor = on ? "#d98a8a" : "rgba(217,138,138,.5)";
-        if (tick) tick.style.color = on ? "#b45454" : "transparent";
-      } else {
-        el.style.background = on ? "rgb(var(--a-navy-rgb))" : "rgba(var(--a-accent-rgb),.06)";
-        el.style.borderColor = on ? "rgb(var(--a-navy-rgb))" : "rgba(var(--a-accent-rgb),.28)";
-        const num = el.querySelector<HTMLElement>(".a-pk-num");
-        const word = el.querySelector<HTMLElement>(".a-pk-word");
-        if (num) num.style.color = on ? "rgb(242,242,243)" : "rgb(var(--a-navy-rgb))";
-        if (word) word.style.color = on ? "rgba(242,242,243,.85)" : "rgb(95,104,115)";
-        if (tick) tick.style.color = on ? "rgb(242,242,243)" : "transparent";
-      }
-    });
-    root.style.display = "flex";
+    const target = parseFloat(goal.replace(",", "."));
+    root.innerHTML = `<div class="n-sheet">
+      <div class="n-head"><h2>${opts.title}</h2><button data-pk-close class="n-round" aria-label="Close">${icon("x")}</button></div>
+      <p class="n-lead">${isFinite(target) ? `Your target is ${escapeHtml(goal.replace(".", ","))}.` : opts.sub}</p>
+      <div class="n-scale n-num ${opts.three ? "three" : ""}">${opts.values.map((v) => `<button data-pv="${v}" class="${!failed && current === v ? "on" : v === target ? "tgt" : ""}">${fmtRpeShort(v)}<small>${opts.wordOf(v)}</small></button>`).join("")}${opts.allowFail ? `<button data-pv="fail" class="f ${failed ? "on" : ""}">Failed<small>missed reps</small></button>` : ""}</div>
+    </div>`;
+    openSheet(root);
   };
   root.addEventListener("click", (e) => {
     const t = e.target as HTMLElement;
-    if (t === root || t.closest("[data-pk-close]")) return close();
+    if (t === root || t.closest("[data-pk-close]")) return closeSheet(root);
     const p = t.closest<HTMLElement>("[data-pv]");
     if (!p) return;
     const raw = p.dataset.pv!;
     if (raw === "fail") onPick(null, true, ctx);
     else onPick(Number(raw), false, ctx);
-    close();
+    closeSheet(root);
   });
   return { root, open };
 }
@@ -760,31 +556,24 @@ function buildPicker(
 /** Small popup: why wasn't this exercise done? (optional) */
 function buildSkipPicker(onPick: (exKey: string, ei: number, reason: string | undefined) => void): { root: HTMLElement; open: (exKey: string, ei: number, name: string) => void } {
   const root = document.createElement("div");
-  root.style.cssText = "position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(9,17,28,.55);backdrop-filter:blur(3px);z-index:1000;padding:16px;";
+  root.className = "n-shade";
   let ctx: { exKey: string; ei: number } | null = null;
   const open = (exKey: string, ei: number, name: string) => {
     ctx = { exKey, ei };
-    root.innerHTML = `<div style="width:330px;max-width:96vw;background:#f4f8fc;border:1px solid rgba(29,31,32,.12);border-radius:20px;box-shadow:0 24px 60px rgba(9,17,28,.4);padding:16px;">
-      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;">
-        <div>
-          <div style="font:600 18px/1.1 'Barlow Condensed',sans-serif;letter-spacing:.02em;color:rgb(var(--a-navy-rgb));">DIDN'T DO ${escapeHtml(name).toUpperCase()}?</div>
-          <div style="margin-top:5px;font:400 11px/1.4 Barlow,sans-serif;color:rgb(107,116,128);">Your coach sees it as not done. Pick a reason if you like.</div>
-        </div>
-        <button data-sk-close style="flex:0 0 auto;border:none;background:rgba(29,31,32,.06);width:30px;height:30px;border-radius:50%;font-size:13px;color:#5f6873;cursor:pointer;">✕</button>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:6px;margin-top:12px;">
-        ${SKIP_REASONS.map((r) => `<button data-sk="${r.id}" style="display:flex;align-items:center;gap:10px;width:100%;padding:11px 13px;border-radius:12px;cursor:pointer;text-align:left;border:1.5px solid rgba(var(--a-accent-rgb),.28);background:rgba(var(--a-accent-rgb),.06);font:600 13px/1.2 Barlow,sans-serif;color:rgb(var(--a-navy-rgb));"><span style="width:20px;text-align:center;">${r.icon}</span>${r.label}</button>`).join("")}
-        <button data-sk="" style="width:100%;margin-top:2px;padding:10px;border:none;background:transparent;color:rgb(138,146,156);font:600 12px/1 'Barlow Condensed',sans-serif;letter-spacing:.1em;cursor:pointer;">MARK AS NOT DONE WITHOUT A REASON</button>
-      </div>
+    root.innerHTML = `<div class="n-sheet">
+      <div class="n-head"><h2>Didn't do ${escapeHtml(soft(name))}?</h2><button data-sk-close class="n-round" aria-label="Close">${icon("x")}</button></div>
+      <p class="n-lead">Your coach sees it as not done. Pick a reason if you like.</p>
+      <div class="n-opts">${SKIP_REASONS.map((r) => `<button data-sk="${r.id}">${r.label}</button>`).join("")}</div>
+      <button data-sk="" class="n-quiet">Not done, no reason</button>
     </div>`;
-    root.style.display = "flex";
+    openSheet(root);
   };
   root.addEventListener("click", (e) => {
     const t = e.target as HTMLElement;
-    if (t === root || t.closest("[data-sk-close]")) { root.style.display = "none"; return; }
+    if (t === root || t.closest("[data-sk-close]")) return closeSheet(root);
     const b = t.closest<HTMLElement>("[data-sk]");
     if (!b || !ctx) return;
-    root.style.display = "none";
+    closeSheet(root);
     onPick(ctx.exKey, ctx.ei, b.dataset.sk || undefined);
   });
   return { root, open };
@@ -798,9 +587,15 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
   // (some but not all sets done) so logging never collapses under you.
   const manualOpen = new Map<number, boolean>();
   let showBests = false; // reference line: false = last week's loads, true = all-time bests
-  const inProgress = (ex: SessionExercise) => ex.loggedCount > 0 && ex.loggedCount < ex.setCount;
-  const isExOpen = (session: Session, ei: number) =>
-    manualOpen.has(ei) ? manualOpen.get(ei)! : !!session.exercises[ei] && inProgress(session.exercises[ei]);
+  const inProgress = (ex: SessionExercise) => ex.loggedCount > 0 && (ex.loggedCount < ex.setCount || unrated(ex) > 0);
+  const isExOpen = (session: Session, ei: number) => {
+    if (manualOpen.has(ei)) return manualOpen.get(ei)!;
+    const auto = !!session.exercises[ei] && inProgress(session.exercises[ei]);
+    // Once shown open it stays open until the athlete closes it — entering the last
+    // weight must not fold the exercise away before its RPE is rated.
+    if (auto) manualOpen.set(ei, true);
+    return auto;
+  };
 
   const body = host.querySelector<HTMLElement>("#trainBody");
   const painBtn = host.querySelector<HTMLElement>("#painBtn");
@@ -809,17 +604,17 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
 
   // Share-to-story button (shown once the session is confirmed).
   const shareBtn = document.createElement("button");
-  shareBtn.textContent = "↗ SHARE TO STORY";
-  shareBtn.style.cssText =
-    "width:100%;margin-top:8px;padding:13px;border:1px solid rgb(var(--a-accent-rgb));border-radius:14px;background:rgba(var(--a-accent-rgb),.12);color:rgb(var(--a-navy-rgb));font:600 13px/1 'Barlow Condensed',sans-serif;letter-spacing:.12em;cursor:pointer;display:none;";
-  finishBtn?.parentElement?.insertBefore(shareBtn, finishBtn.nextSibling);
+  shareBtn.className = "n-btn q";
+  shareBtn.innerHTML = `${icon("share")}Share to story`;
+  shareBtn.style.display = "none";
+  finishBtn?.closest(".n-dock")?.appendChild(shareBtn);
   shareBtn.addEventListener("click", () => showShareSheet(athleteId, selected));
 
   // Header block label (coach-set block name + computed week number).
   const blockEl = host.querySelector<HTMLElement>("#blockLabel");
   if (blockEl) {
     const m = getDashboardModel(athleteId);
-    blockEl.textContent = `${m.blockLabel} · ${m.athlete.firstName}`;
+    blockEl.textContent = soft(m.blockLabel).replace(" · ", ", ") || m.athlete.firstName;
     // Tap the block label → the athlete's blocks with the coach's notes.
     blockEl.style.cursor = "pointer";
     blockEl.title = "Block notes";
@@ -836,7 +631,7 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
   // Per-set RPE picker. Choosing a value logs it (and, for a fixed / %1RM set, the
   // prescribed load too, so one tap completes the set).
   const rpeSheet = buildPicker(
-    { title: "HOW HARD DID IT FEEL?", sub: "Tap the effort — 10 is all-out, 5 is very easy.", values: RPE_VALUES, wordOf: (v) => RPE_WORD[String(v)] ?? "", allowFail: true },
+    { title: "How hard was that set?", sub: "10 is all out, 5 is very easy.", values: RPE_VALUES, wordOf: (v) => RPE_WORD[String(v)] ?? "", allowFail: true },
     (rpe, failed, ctx) => {
       if (isLocked() || !ctx) return;
       const patch: SetLog = failed ? { failed: true, rpe: null } : { rpe, failed: false };
@@ -850,12 +645,12 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
   );
   // Session-level effort — the same scale for the whole session.
   const sessRpeSheet = buildPicker(
-    { title: "HOW HARD WAS THE SESSION?", sub: "How much did the whole session take out of you?", values: [5, 6, 7, 8, 9, 10], wordOf: (v) => SESS_RPE_WORD[String(v)] ?? "" },
+    { three: true, title: "How hard was the session?", sub: "How much did the whole session take out of you?", values: [5, 6, 7, 8, 9, 10], wordOf: (v) => SESS_RPE_WORD[String(v)] ?? "" },
     (v) => { if (!isLocked() && v != null) setSessionMeta(athleteId, selected, { sessionRpe: v }); },
   );
   // Pain — optional, defaults to zero (None) until the athlete sets it.
   const painSheet = buildPicker(
-    { title: "ANY PAIN TODAY?", sub: "Optional — 0 is none, 10 is severe. Leave it if you're pain-free.", values: PAIN_VALUES, wordOf: painWord, fmt: (v) => String(v) },
+    { title: "Any pain today?", sub: "0 is none, 10 is severe. From 7 up, message your coach too.", values: PAIN_VALUES, wordOf: painWord },
     (v) => { if (!isLocked() && v != null) setSessionMeta(athleteId, selected, { pain: v }); },
   );
   // Reps actually done on a set — opened by tapping the set's REPS box.
@@ -875,6 +670,19 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
   document.body.appendChild(sessRpeSheet.root);
   document.body.appendChild(painSheet.root);
 
+  // The dock's main button: what it says, whether it does something, and a line below.
+  const setFinish = (txt: string, note = "", cls: "" | "wait" | "ok" = "wait") => {
+    const t = host.querySelector<HTMLElement>("#finishTxt");
+    const n = host.querySelector<HTMLElement>("#finishNote");
+    if (t) t.textContent = txt;
+    if (n) { n.textContent = note; n.style.display = note ? "" : "none"; }
+    if (finishBtn) finishBtn.className = `n-btn ${cls}`;
+    const dock = finishBtn?.closest<HTMLElement>(".n-dock");
+    if (dock) dock.style.display = txt === "Locked" ? "none" : "";
+  };
+  const paint = (html: string) => { if (body) repaint(body, html, selected, committed); };
+  let committed: Element | null = null; // the field whose own change is being saved
+
   function render() {
     const session = getSessionFor(athleteId, selected);
     const week = getWeekFor(athleteId, selected, today);
@@ -893,17 +701,8 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
         curWeek.find((d) => { const s = getSessionFor(athleteId, d.date); return !s.rest && !s.confirmed; })?.date ??
         curWeek.find((d) => !d.rest)?.date ??
         curWeekStart;
-      if (body) body.innerHTML = lockMarkup(week, selected, pct, backTo);
-      const finishTxt = host.querySelector<HTMLElement>("#finishTxt");
-      const finishNote = host.querySelector<HTMLElement>("#finishNote");
-      if (finishTxt) finishTxt.textContent = "LOCKED";
-      if (finishNote) finishNote.textContent = "Log this week to unlock the next one.";
-      if (finishBtn) {
-        finishBtn.style.cursor = "default";
-        finishBtn.style.background = "transparent";
-        finishBtn.style.color = "rgb(138,146,156)";
-        finishBtn.style.border = "1px solid rgba(29,31,32,.16)";
-      }
+      paint(lockMarkup(week, selected, pct, backTo));
+      setFinish("Locked");
       shareBtn.style.display = "none";
       return;
     }
@@ -911,22 +710,13 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
     // No published week covers this date → show a clear "no program" state instead
     // of a session (a week no longer bleeds onto dates it wasn't assigned to).
     if (!athleteHasProgramOn(athleteId, selected)) {
-      if (body) body.innerHTML = bodyMarkup(week, session, selected, () => false, null, true);
-      const finishTxt = host.querySelector<HTMLElement>("#finishTxt");
-      const finishNote = host.querySelector<HTMLElement>("#finishNote");
-      if (finishTxt) finishTxt.textContent = "NO PROGRAM";
-      if (finishNote) finishNote.textContent = "Nothing scheduled for this week.";
-      if (finishBtn) {
-        finishBtn.style.cursor = "default";
-        finishBtn.style.background = "transparent";
-        finishBtn.style.color = "rgb(138,146,156)";
-        finishBtn.style.border = "1px solid rgba(29,31,32,.16)";
-      }
+      paint(bodyMarkup(week, session, selected, () => false, null, true));
+      setFinish("No program");
       shareBtn.style.display = "none";
       return;
     }
 
-    if (body) body.innerHTML = bodyMarkup(week, session, selected, (ei) => isExOpen(session, ei), showBests ? exerciseBests(athleteId, sessionGymFor(athleteId, selected)) : null, false, gymChip(), painUsedOn(athleteId, selected));
+    paint(bodyMarkup(week, session, selected, (ei) => isExOpen(session, ei), showBests ? exerciseBests(athleteId, sessionGymFor(athleteId, selected)) : null, false, gymChip(), painUsedOn(athleteId, selected)));
 
     // Pain (defaults to None / 0) + session RPE buttons — open the picker on tap.
     const painVal = host.querySelector<HTMLElement>("#painVal");
@@ -935,17 +725,13 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
       // logs an actual pain level (>0). A logged 0 looks the same as the default.
       const has = session.pain != null && session.pain > 0;
       painVal.textContent = has ? String(session.pain) : "0";
-      painBtn.style.border = has ? "1px solid #d98a8a" : "1px solid rgba(29,31,32,.14)";
-      painBtn.style.background = has ? "rgba(217,138,138,.14)" : "#fff";
-      painBtn.style.color = has ? "#b45454" : "rgb(138,146,156)";
+      painBtn.classList.toggle("pain", has);
     }
     const sessRpeVal = host.querySelector<HTMLElement>("#sessRpeVal");
     if (sessRpeVal && sessRpeBtn) {
       const has = session.sessionRpe != null;
-      sessRpeVal.textContent = has ? fmtRpeShort(session.sessionRpe!) : "RATE";
-      sessRpeBtn.style.background = has ? "rgb(var(--a-navy-rgb))" : "rgba(var(--a-accent-rgb),.08)";
-      sessRpeBtn.style.color = has ? "rgb(242,242,243)" : "rgb(var(--a-navy-rgb))";
-      sessRpeBtn.style.borderColor = has ? "rgb(var(--a-navy-rgb))" : "rgba(var(--a-accent-rgb),.45)";
+      sessRpeVal.textContent = has ? fmtRpeShort(session.sessionRpe!) : "RPE";
+      sessRpeBtn.classList.toggle("set", has);
     }
 
     // Don't let a session lock until BOTH every set has a weight AND every
@@ -953,41 +739,14 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
     // it with RPEs still blank ("locks too soon").
     const { setsLeft, rpeLeft } = openWork(session); // skipped exercises don't count as open
     const canConfirm = !session.rest && setsLeft === 0 && rpeLeft === 0 && session.setCount > 0;
-    const finishTxt = host.querySelector<HTMLElement>("#finishTxt");
-    const finishNote = host.querySelector<HTMLElement>("#finishNote");
     const locked = session.confirmed; // hand-confirmed or auto-locked (2h untouched)
-    if (finishTxt)
-      finishTxt.textContent = session.rest
-        ? "REST DAY"
-        : locked
-          ? "SESSION CONFIRMED ✓ · TAP TO UNLOCK"
-          : setsLeft > 0
-            ? `LOG EVERY SET TO FINISH · ${setsLeft} LEFT`
-            : rpeLeft > 0
-              ? `RATE RPE ON EVERY SET · ${rpeLeft} LEFT`
-              : "CONFIRM SESSION";
-    if (finishBtn) {
-      const active = canConfirm || locked;
-      finishBtn.style.cursor = active ? "pointer" : "default";
-      finishBtn.style.background = locked ? "rgba(46,125,90,.14)" : canConfirm ? "rgb(var(--a-navy-rgb))" : "transparent";
-      finishBtn.style.color = locked ? "#2e7d5a" : canConfirm ? "rgb(242,242,243)" : "rgb(138,146,156)";
-      finishBtn.style.border = locked
-        ? "1px solid rgba(46,125,90,.5)"
-        : canConfirm
-          ? "1px solid rgb(var(--a-navy-rgb))"
-          : "1px solid rgba(29,31,32,.16)";
-    }
-    if (finishNote)
-      finishNote.textContent = session.rest
-        ? ""
-        : locked
-          ? "Confirmed — your coach can see this session."
-          : setsLeft > 0
-            ? `${setsLeft} set${setsLeft === 1 ? "" : "s"} still need a weight before you can confirm.`
-            : rpeLeft > 0
-              ? `${rpeLeft} RPE rating${rpeLeft === 1 ? "" : "s"} still to enter before you can confirm.`
-              : "Everything's logged — confirm to lock the session.";
-    shareBtn.style.display = locked ? "block" : "none";
+    if (session.rest) setFinish("Rest day");
+    else if (locked) setFinish("Finished", "Your coach can see this session. Tap to unlock it.", "ok");
+    else if (!session.setCount) setFinish(session.cardio.length ? "Cardio only" : "Nothing to log");
+    else if (setsLeft > 0) setFinish(`${setsLeft} ${setsLeft === 1 ? "set" : "sets"} to go`);
+    else if (rpeLeft > 0) setFinish(`${rpeLeft} RPE to rate`);
+    else setFinish("Finish session", "", canConfirm ? "" : "wait");
+    shareBtn.style.display = locked ? "" : "none";
   }
 
   // Locked = read-only. Only a hand-confirm or the 2h auto-lock locks a session —
@@ -1026,10 +785,9 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
     if (!gyms.length) return "";
     const g = gyms.find((x) => x.id === sessionGymFor(athleteId, selected)) ?? gyms[0];
     // One gym: just a quiet grey hint that gyms exist (tap → add another).
-    if (gyms.length === 1) {
-      return `<button id="gymPick" title="Your gym — tap to add another" style="flex:0 0 auto;border:none;background:transparent;padding:4px 2px;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:rgb(150,158,168);font:500 9.5px/1 Barlow,sans-serif;letter-spacing:.08em;cursor:pointer;">📍 ${escapeHtml(g.name).toUpperCase()}</button>`;
-    }
-    return `<button id="gymPick" title="Which gym is this session at?" style="flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border:1px solid rgba(var(--a-accent-rgb),.4);border-radius:9px;background:transparent;color:rgb(41,61,80);font:600 9.5px/1 Barlow,sans-serif;letter-spacing:.1em;cursor:pointer;max-width:170px;"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">📍 ${escapeHtml(g.name).toUpperCase()}</span> ▾</button>`;
+    return gyms.length === 1
+      ? `<button id="gymPick" class="gym n-s" title="Your gym. Tap to add another">${escapeHtml(g.name)}</button>`
+      : `<button id="gymPick" class="gym n-acc" style="font-weight:600" title="Which gym is this session at?">${escapeHtml(g.name)} ▾</button>`;
   };
 
   // Long-press (≈0.5 s, finger held still) on an exercise header opens its rep maxes;
@@ -1043,7 +801,7 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
     if (pressFired) return; // already open from this press
     pressFired = true;
     const ex = getSessionFor(athleteId, selected).exercises[Number(exBtn.dataset.ex)];
-    if (ex) rmPopup.open(ex.lastAt ? `${ex.name} @ ${ex.lastAt.gym}` : ex.name, exerciseBests(athleteId, sessionGymFor(athleteId, selected)).get(ex.name.trim().toLowerCase()));
+    if (ex) rmPopup.open(ex.lastAt ? `${soft(ex.name)}, ${ex.lastAt.gym}` : soft(ex.name), exerciseBests(athleteId, sessionGymFor(athleteId, selected)).get(ex.name.trim().toLowerCase()));
     try { navigator.vibrate?.(15); } catch { /* not supported */ }
   };
   body?.addEventListener("pointerdown", (e) => {
@@ -1134,7 +892,15 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
       // toggle still wins over the in-progress auto-open, and closing just closes i.
       if (willOpen) session.exercises.forEach((_, j) => manualOpen.set(j, j === i));
       else manualOpen.set(i, false);
-      return render();
+      const wasAt = body.scrollTop;
+      render();
+      // Closing a long exercise above can push the tapped one out of sight: bring it back.
+      const head = body.querySelector<HTMLElement>(`[data-ex="${i}"]`);
+      const off = head ? head.getBoundingClientRect().top - body.getBoundingClientRect().top : 0;
+      // Opened near the bottom, its sets would sit below the screen: slide it up.
+      if (willOpen && off > body.clientHeight * 0.4) body.scrollTo({ top: body.scrollTop + off - 8, behavior: "smooth" });
+      else if (off < 0) body.scrollTo({ top: Math.max(0, Math.min(wasAt, body.scrollTop) + off - 8), behavior: "smooth" });
+      return;
     }
 
     // Tap a set's REPS box → log how many were actually done.
@@ -1171,7 +937,7 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
       let cur: number | null = null;
       let failed = false;
       getSessionFor(athleteId, selected).exercises.forEach((ex) => ex.sets.forEach((st) => { if (st.key === k) { cur = st.rpe; failed = st.failed; } }));
-      rpeSheet.open(cur, failed, { key: k, fixKg: isFinite(fixKg) ? fixKg : null });
+      rpeSheet.open(cur, failed, { key: k, fixKg: isFinite(fixKg) ? fixKg : null }, rpeOpen.dataset.goal);
       return;
     }
 
@@ -1192,7 +958,10 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
   });
 
   body?.addEventListener("change", (e) => {
-    const t = e.target as HTMLInputElement;
+    committed = e.target as Element; // this field shows the stored value again after saving
+    try { onFieldChange(e.target as HTMLInputElement); } finally { committed = null; }
+  });
+  function onFieldChange(t: HTMLInputElement) {
     if (isLocked()) return;
     if (t.matches("[data-cf]")) {
       const id = t.dataset.cid!;
@@ -1246,7 +1015,7 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
         }
       }
     }
-  });
+  }
   // Enter / the keyboard's "Next" on a weight field logs it (via the blur→change
   // above) and jumps straight to the NEXT SET of the same exercise — never the next
   // exercise — so logging set after set is one keypress. Only on Enter, so tapping
@@ -1289,7 +1058,14 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
       setSessionMeta(athleteId, selected, { finished: true });
       if (sets > 0) showShareSheet(athleteId, selected); // nothing to share when all was skipped
     } else if (setsLeft === 0) {
-      showToast(`Rate the RPE on every set first — ${rpeLeft} still to go.`);
+      showToast(`Rate the RPE on every set first: ${rpeLeft} still to go.`);
+    } else {
+      // Still sets to do → take them to the first exercise that needs logging.
+      const i = s.exercises.findIndex((ex) => !ex.skipped && ex.loggedCount < ex.setCount);
+      if (i < 0) return;
+      s.exercises.forEach((_, j) => manualOpen.set(j, j === i));
+      render();
+      body?.querySelector<HTMLElement>(`[data-ex="${i}"]`)?.scrollIntoView({ block: "start", behavior: "smooth" });
     }
   });
 

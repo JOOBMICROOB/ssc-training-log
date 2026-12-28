@@ -218,6 +218,23 @@ export const DASH_STYLE: BwStyle = {
   runoutDash: "3 6",
 };
 
+/** The athlete app's own charts: follows the theme through the --n-* tokens. */
+export const SOFT_STYLE: BwStyle = {
+  uid: "soft",
+  areaColor: "var(--n-accent)",
+  areaOpacity: 0.2,
+  line: "var(--n-accent)",
+  lineWidth: 2.5,
+  glow: false,
+  pointFill: "var(--n-bg)",
+  pointStroke: "var(--n-accent)",
+  pointR: 2.6,
+  lastFill: "var(--n-accent)",
+  lastR: 5.5,
+  runout: "var(--n-faint)",
+  runoutDash: "2 6",
+};
+
 export const FULL_STYLE: BwStyle = {
   uid: "full",
   areaColor: "color-mix(in srgb, rgb(var(--a-accent-rgb)) 60%, #fff)",

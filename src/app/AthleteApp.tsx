@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import "./athlete/design.css";
+import "./athlete/look.css";
 import "./athlete/athlete-shell.css";
 import { AthleteLogin } from "./athlete/LoginScreen";
 import { wireDashboard } from "./athlete/wireDashboard";
@@ -10,13 +11,16 @@ import { wireShop } from "./athlete/wireShop";
 import { wireCompetitions } from "./athlete/wireCompetitions";
 import type { MainLift } from "../lib/program/program";
 import { getSession, signOut, subscribe, type AthleteSession } from "../lib/auth/authClient";
-import { finalizeWeeklyAdherence, hydrateFromServer, autoLockStaleSessions } from "../lib/data/athleteData";
+import { finalizeWeeklyAdherence, hydrateFromServer, autoLockStaleSessions, isBlankDashboard } from "../lib/data/athleteData";
 import { wirePullToRefresh } from "./athlete/pullToRefresh";
 import { pushSupported, pushPermission, enablePush } from "../lib/push/push";
 import { getTheme } from "./athlete/theme";
+import { openBlockNotes } from "./athlete/blockNotesSheet";
+import { showToast } from "./athlete/toast";
+import { icon, type IconName } from "./athlete/icons";
+import { enablePressFeedback, screenIn } from "./athlete/motion";
 
-// The REAL design frames (rendered markup captured from Claude Design), imported
-// verbatim. The app renders these directly so it IS the design, not a rebuild.
+// The screens' static markup; the wire* modules fill them with the athlete's data.
 import frame2a from "./athlete/frames/2a.html?raw";
 import frame1a from "./athlete/frames/1a.html?raw";
 import frame6a from "./athlete/frames/6a.html?raw";
@@ -33,12 +37,6 @@ const FRAME: Record<Exclude<Screen, "login">, string> = {
   shop: frame5b,
   competitions: frame5a,
 };
-
-// The captured frames reference real asset paths under /assets — served as-is.
-// The frosted content panel is routed through --a-panel-bg so themes can swap it.
-function prep(html: string): string {
-  return html.replace(/url\(&quot;assets\/bg-frost-light2\.png&quot;\)[^;"]*/g, "var(--a-panel-bg)");
-}
 
 const SCREEN_KEY = "ssc.athlete.screen";
 const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
@@ -60,12 +58,25 @@ function restoreScreen(hasSession: boolean): Screen {
   return "dashboard"; // new day / first open → dashboard
 }
 
+const NAV: { icon: IconName; label: string; screen?: Screen }[] = [
+  { icon: "home", label: "Home", screen: "dashboard" },
+  { icon: "bar", label: "Training", screen: "training" },
+  { icon: "up", label: "Progress", screen: "lift" },
+  { icon: "book", label: "Block notes" },
+];
+const HYDRATE_WAIT_MS = 6000; // offline / slow: show what we have after this
+
 export function AthleteApp() {
   const [session, setSession] = useState<AthleteSession | null>(() => getSession());
   const [screen, setScreen] = useState<Screen>(() => restoreScreen(!!getSession()));
   const [selectedLift, setSelectedLift] = useState<MainLift>("squat");
   const shellRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
+  // A fresh device has nothing to show until the first sync → pulse a skeleton
+  // instead of an empty profile. With data on the phone this is never shown.
+  const [waiting, setWaiting] = useState(() => { const s = getSession(); return !!s && isBlankDashboard(s.athleteId); });
+
+  useEffect(enablePressFeedback, []);
 
   // Apply the saved theme before paint — on <html> (so body-appended popups
   // inherit it) and on the shell. The dashboard widget drives it thereafter.
@@ -82,10 +93,15 @@ export function AthleteApp() {
   // snapshot last week's final adherence if a new week has begun.
   useEffect(() => {
     if (!session) return;
+    setWaiting(isBlankDashboard(session.athleteId));
+    const giveUp = window.setTimeout(() => setWaiting(false), HYDRATE_WAIT_MS);
     void hydrateFromServer(session.athleteId).finally(() => {
+      window.clearTimeout(giveUp);
+      setWaiting(false);
       finalizeWeeklyAdherence(session.athleteId);
       autoLockStaleSessions(session.athleteId); // confirm sessions left untouched ≥2h
     });
+    return () => window.clearTimeout(giveUp);
   }, [session?.athleteId]);
 
   // Remember the current screen + day so a background reload resumes it.
@@ -121,22 +137,18 @@ export function AthleteApp() {
     if (!showFrame) return;
     const host = hostRef.current;
     if (!host) return;
-    host.innerHTML = prep(FRAME[screen as Exclude<Screen, "login">]);
+    host.innerHTML = FRAME[screen as Exclude<Screen, "login">];
+    const view = host.querySelector<HTMLElement>("[data-scroll]");
+    if (view) screenIn(view);
 
     const go = (s: Screen) => (e: Event) => {
       e.preventDefault();
       e.stopPropagation();
       setScreen(s);
     };
-    const clickable = (el: HTMLElement) => {
-      el.style.cursor = "pointer";
-    };
 
-    // Logo (top-left) -> dashboard.
-    host.querySelectorAll<HTMLElement>('img[src^="data:image/svg"]').forEach((img) => {
-      clickable(img);
-      img.addEventListener("click", go("dashboard"));
-    });
+    // Emblem (top-left) -> dashboard.
+    host.querySelector(".n-logo")?.addEventListener("click", go("dashboard"));
 
     let cleanup: (() => void) | undefined;
 
@@ -146,13 +158,7 @@ export function AthleteApp() {
     // there kept fighting the scroll. Athletes refresh from the dashboard / other
     // screens instead; the training screen is left to scroll cleanly, untouched.
     let ptrCleanup: (() => void) | undefined;
-    if (session && screen !== "training") {
-      const bp = host.querySelector<HTMLElement>(".blueprint");
-      const card =
-        host.querySelector<HTMLElement>('div[style*="overflow-y: auto"]') ??
-        bp?.querySelector<HTMLElement>(':scope > div[style*="flex: 1 1 0%"]');
-      if (card) ptrCleanup = wirePullToRefresh(card, () => hydrateFromServer(session.athleteId));
-    }
+    if (session && screen !== "training" && view) ptrCleanup = wirePullToRefresh(view, () => hydrateFromServer(session.athleteId));
 
     if (screen === "dashboard") {
       // Data-driven adherence + interactive weekly check-in, bodyweight log
@@ -171,29 +177,31 @@ export function AthleteApp() {
       host.querySelector<HTMLElement>("#teamShopBtn")?.addEventListener("click", go("shop"));
       host.querySelector<HTMLElement>("#competitionsBtn")?.addEventListener("click", go("competitions"));
 
-      // Log-out control, injected INSIDE the scrolling dashboard content so it
-      // sits within the phone frame (not off-screen below it).
-      const scroll = host.querySelector<HTMLElement>('div[style*="overflow-y: auto"]');
-      if (scroll && session && pushSupported() && pushPermission() !== "granted") {
+      // Notifications + log out, below the theme row the dashboard wiring adds.
+      const rows = host.querySelector<HTMLElement>("#settingsRows");
+      if (rows && session && pushSupported() && pushPermission() !== "granted") {
         const nb = document.createElement("button");
-        nb.textContent = "🔔 Turn on notifications";
-        nb.style.cssText =
-          "align-self:center;margin:8px auto 0;border:1px solid rgba(89,128,166,.4);background:rgba(89,128,166,.1);color:rgb(29,45,61);font:600 11px/1 'Barlow Condensed',sans-serif;letter-spacing:.1em;text-transform:uppercase;padding:11px 22px;border-radius:999px;cursor:pointer;";
+        nb.className = "n-row";
+        const label = (state: string) => { nb.innerHTML = `${icon("bell")}<span class="t">Notifications</span><span class="n-s">${state}</span>`; };
+        label("Turn on");
         nb.addEventListener("click", async () => {
-          nb.disabled = true; nb.textContent = "Enabling…";
+          nb.disabled = true; label("One moment…");
           const r = await enablePush(session.athleteId);
-          if (r.ok) nb.textContent = "🔔 Notifications on ✓";
-          else { nb.textContent = "🔔 Turn on notifications"; nb.disabled = false; alert(r.error ?? "Could not enable notifications."); }
+          if (r.ok) label("On");
+          else { label("Turn on"); nb.disabled = false; showToast(r.error ?? "Could not turn on notifications.", 5000); }
         });
-        scroll.appendChild(nb);
+        rows.appendChild(nb);
       }
-      if (scroll && session) {
+      if (rows && session) {
         const btn = document.createElement("button");
-        btn.textContent = `Log out · ${session.athleteId}`;
-        btn.style.cssText =
-          "align-self:center;margin:6px auto 2px;border:1px solid rgba(29,31,32,.16);background:transparent;color:rgb(107,116,128);font:600 11px/1 'Barlow Condensed',sans-serif;letter-spacing:.16em;text-transform:uppercase;padding:11px 22px;border-radius:999px;cursor:pointer;";
+        btn.className = "n-row";
+        btn.innerHTML = `${icon("out")}<span class="t">Log out</span>`;
+        const id = document.createElement("span");
+        id.className = "n-s";
+        id.textContent = session.athleteId;
+        btn.appendChild(id);
         btn.addEventListener("click", () => { if (confirm("Log out of the app?")) void signOut(); });
-        scroll.appendChild(btn);
+        rows.appendChild(btn);
       }
     }
 
@@ -214,23 +222,13 @@ export function AthleteApp() {
     }
 
     if (screen === "training" || screen === "lift" || screen === "shop" || screen === "competitions") {
-      // Put a real, tappable back control in the header, immediately left of the
-      // emblem — grouped with it so the emblem shifts right and the block label
-      // stays on the right.
-      const header = host.querySelector<HTMLElement>(".blueprint > div");
-      const emblemNode = header?.firstElementChild as HTMLElement | null;
-      if (header && emblemNode) {
-        const back = document.createElement("button");
-        back.className = "athlete-back";
-        back.setAttribute("aria-label", "Back to dashboard");
-        back.textContent = "‹";
-        back.addEventListener("click", go("dashboard"));
-        const group = document.createElement("div");
-        group.style.cssText = "display:flex;align-items:center;gap:12px;";
-        header.insertBefore(group, emblemNode);
-        group.appendChild(back);
-        group.appendChild(emblemNode);
-      }
+      // Back to the dashboard, left of the emblem.
+      const back = document.createElement("button");
+      back.className = "n-round";
+      back.setAttribute("aria-label", "Back to dashboard");
+      back.innerHTML = icon("back");
+      back.addEventListener("click", go("dashboard"));
+      host.querySelector(".n-bar-l")?.prepend(back);
     }
 
     if (screen === "training" && session) {
@@ -254,7 +252,32 @@ export function AthleteApp() {
           onSignOut={() => void signOut()}
         />
       ) : (
-        <div ref={hostRef} className="athlete-frame" />
+        <div className="n-phone">
+          <div className="n-stage">
+            <div ref={hostRef} className="n-host" />
+            {(screen === "dashboard" || screen === "training") && (
+              <div className={`n-skel${waiting ? "" : " gone"}`} aria-hidden={!waiting} role="status" aria-label="Loading your training">
+                <i style={{ height: 30, width: "58%" }} />
+                <i style={{ height: 16, width: "38%" }} />
+                <i style={{ height: 220, borderRadius: 30 }} />
+                {[0, 1, 2].map((k) => <i key={k} style={{ height: 58 }} />)}
+              </div>
+            )}
+          </div>
+          <nav className="n-nav" aria-label="Main menu">
+            {NAV.map((n) => (
+              <button
+                key={n.label}
+                type="button"
+                className={n.screen === screen ? "on" : ""}
+                aria-label={n.label}
+                aria-current={n.screen === screen ? "page" : undefined}
+                onClick={() => (n.screen ? setScreen(n.screen) : session && openBlockNotes(session.athleteId))}
+                dangerouslySetInnerHTML={{ __html: icon(n.icon) }}
+              />
+            ))}
+          </nav>
+        </div>
       )}
       {/* Portrait-only app: on a phone held sideways, cover the tacky stretched
           layout with a clean "rotate back" prompt (the manifest already locks the

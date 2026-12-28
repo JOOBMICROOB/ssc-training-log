@@ -2,7 +2,7 @@ import { epleyE1rm } from "../calc/epley";
 import { ipfGlPoints, type Sex } from "../calc/scores";
 import { currentWeekWindow, type Weekday } from "../calc/adherence";
 import { fmtKg, fmtGl } from "../calc/records";
-import { getSession, addDays, setReps, type WeekTemplate, type ProgramLogs, type MainLift } from "./program";
+import { getSession, addDays, setReps, type Session, type WeekTemplate, type ProgramLogs, type MainLift } from "./program";
 import { inferLift, countsForLift } from "./deriveRecords";
 
 /**
@@ -34,12 +34,12 @@ function weekStartOf(weekStartsOn: Weekday, dateISO: string): string {
 }
 
 /** e1RM for the comp lift that week: lowest-rep set, heaviest at that rep count. */
-function weekE1rm(template: WeekTemplate, logs: ProgramLogs, lift: MainLift, weekStartISO: string): number {
+function weekE1rm(sessionOn: (date: string) => Session, lift: MainLift, weekStartISO: string): number {
   let lowestReps = Infinity;
   let weightAtLowest = 0;
   let d = weekStartISO;
   for (let i = 0; i < 7; i++) {
-    const s = getSession(template, logs, d);
+    const s = sessionOn(d);
     for (const ex of s.exercises) {
       // Match the lift the same way the dashboard does: the set's mainLift, or —
       // when the coach left it unset — the exercise name (comp squat / squat).
@@ -68,14 +68,14 @@ export function liftProgress(
   today: string,
   baseline1rm = 0,
   numWeeks = 4,
-  // Resolve the template that was active on a given date, so all-time logs map to
-  // the right exercises (a single template only fits the current week).
-  templateAt?: (date: string) => WeekTemplate,
+  // The session as it really was on a given date (that week's program, the frozen
+  // day, the chosen option) — a single template only fits the current week.
+  sessionOn: (date: string) => Session = (d) => getSession(template, logs, d),
 ): LiftProgress {
   const weeks: WeekPoint[] = [];
   for (let w = numWeeks - 1; w >= 0; w--) {
     const start = weekStartOf(weekStartsOn, addDays(today, -7 * w));
-    weeks.push({ label: `W${numWeeks - w}`, e1rm: weekE1rm(template, logs, lift, start) });
+    weeks.push({ label: `W${numWeeks - w}`, e1rm: weekE1rm(sessionOn, lift, start) });
   }
   const nonZero = weeks.filter((x) => x.e1rm > 0);
   const currentE1rm = weeks[weeks.length - 1].e1rm || nonZero.at(-1)?.e1rm || 0;
@@ -93,7 +93,7 @@ export function liftProgress(
   if (baseline1rm > 0) points.push({ reps: 1, weight: baseline1rm });
   const variantBest: Record<string, VariantPr> = {};
   for (const date of Object.keys(logs)) {
-    const s = getSession(templateAt ? templateAt(date) : template, logs, date);
+    const s = sessionOn(date);
     for (const ex of s.exercises) {
       // Same lift-match as the dashboard: mainLift, or the name when it's unset —
       // but only when the exercise genuinely belongs to the lift, so a mis-tagged
@@ -149,6 +149,7 @@ export function weekTonnage(
   scope: "week" | "block",
   blockStart: string | null,
   lift: MainLift,
+  sessionOn: (date: string) => Session = (d) => getSession(template, logs, d),
 ): { total: string; caption: string; sessions: SessionTonnage[] } {
   const startISO = scope === "week" ? weekStartOf(weekStartsOn, today) : weekStartOf(weekStartsOn, blockStart ?? today);
   const endISO = addDays(today, 1);
@@ -156,13 +157,13 @@ export function weekTonnage(
   let total = 0;
   let d = startISO;
   for (let guard = 0; d < endISO && guard < 400; guard++) {
-    const s = getSession(template, logs, d);
+    const s = sessionOn(d);
     if (!s.rest) {
       // Only this lift and its variations (comp + tempo/paused/etc.).
       let t = 0;
       for (const ex of s.exercises) {
         if (ex.mainLift !== lift) continue;
-        for (const st of ex.sets) if (st.weightKg != null) t += st.weightKg * (setReps(st) || 1);
+        for (const st of ex.sets) if (st.weightKg != null && !st.prefill) t += st.weightKg * (setReps(st) || 1);
       }
       if (t > 0) {
         const wd = new Date(`${d}T00:00:00`).getDay();
@@ -188,8 +189,9 @@ export function estimatedTotal(
   today: string,
   sex: Sex,
   bodyweightKg: number,
+  sessionOn?: (date: string) => Session,
 ): { total: string; gl: string; glSub: string } {
-  const e = (l: MainLift) => liftProgress(template, logs, l, weekStartsOn, today).currentE1rm;
+  const e = (l: MainLift) => liftProgress(template, logs, l, weekStartsOn, today, 0, 4, sessionOn).currentE1rm;
   const total = Math.round(e("squat") + e("bench") + e("deadlift"));
   const gl = total > 0 && bodyweightKg > 0 ? ipfGlPoints(sex, bodyweightKg, total) : 0;
   return {

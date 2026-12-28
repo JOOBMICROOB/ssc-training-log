@@ -1,13 +1,11 @@
 /**
  * Pull-to-refresh for the athlete app — shared by every screen.
  *
- * Pull down at the top and the whole content card slides down, uncovering the
- * navy frame behind it with a spinning emblem in the gap — so it reads clearly
- * as a refresh, not a page that scrolled up. Releasing past the threshold kicks
- * a real cloud re-sync; the card snaps back once it's done.
+ * Pull down at the top and the content slides down, uncovering a spinning emblem in
+ * the gap — so it reads clearly as a refresh, not a page that scrolled up. Releasing
+ * past the threshold kicks a real cloud re-sync; the content snaps back once it's done.
  *
- * `scroll` is the frost content card (the `overflow-y:auto` element). Its parent
- * is the navy `.blueprint`, which is what shows through as you pull.
+ * `scroll` is the scrolling content (`.n-view`). Its parent shows through as you pull.
  */
 export function wirePullToRefresh(scroll: HTMLElement, onRefresh: () => void | Promise<void>): () => void {
   const frame = scroll.parentElement;
@@ -19,19 +17,16 @@ export function wirePullToRefresh(scroll: HTMLElement, onRefresh: () => void | P
   // the duration of an actual pull (onStart) and cleared on reset.
   scroll.style.overscrollBehaviorY = "contain";
 
-  // Spinning emblem, parked above the card in the navy gap. Inverted for the navy
-  // backdrop: a light-blue disc with a navy emblem (masked from the white PNG so
-  // the colour is exact).
+  // Spinning emblem, parked above the content.
   const chip = document.createElement("div");
   chip.style.cssText =
-    "position:absolute;top:52px;left:50%;width:42px;height:42px;border-radius:50%;background:#dbe9f7;" +
-    "display:grid;place-items:center;box-shadow:rgba(0,0,0,.34) 0 7px 18px;opacity:0;z-index:2;pointer-events:none;" +
+    "position:absolute;top:52px;left:50%;width:42px;height:42px;border-radius:50%;background:var(--n-soft);" +
+    "display:grid;place-items:center;opacity:0;z-index:2;pointer-events:none;" +
     "transform:translate(-50%,-46px);";
-  // Plain <img> recoloured to navy by filter — rotates reliably on iOS (a masked
-  // element needs compositing hints and can still refuse to spin in WebKit).
+  // Plain <img> recoloured by filter — rotates reliably on iOS (a masked element
+  // needs compositing hints and can still refuse to spin in WebKit).
   chip.innerHTML =
-    '<img class="ptr-logo" src="/assets/logo-emblem-white.png" style="height:24px;width:auto;display:block;' +
-    'filter:brightness(0) saturate(100%) invert(13%) sepia(24%) saturate(1400%) hue-rotate(174deg) brightness(93%) contrast(90%);">';
+    '<img class="ptr-logo n-logo" src="/assets/logo-emblem-white.png" alt="" style="height:24px;">';
   const img = chip.firstElementChild as HTMLElement;
   frame.appendChild(chip);
 

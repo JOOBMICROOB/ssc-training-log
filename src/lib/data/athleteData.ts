@@ -727,6 +727,11 @@ export function templateForDate(d: DashboardData, date: string): WeekTemplate {
   return d.programWeek ?? DEFAULT_WEEK;
 }
 
+/** A date's session as it really was: that week's program, the frozen day, the chosen option. */
+export function sessionOnDate(d: DashboardData, date: string): Session {
+  return getSession(templateForDate(d, date), d.programLogs ?? {}, date, d.sessionChoice?.[date] ?? "A", undefined, undefined, d.loggedDays, todayISO());
+}
+
 /** Convenience for the athlete UI: is there a program covering `date`? */
 export function athleteHasProgramOn(athleteId: string, date: string): boolean {
   return hasProgramForDate(getDashboard(athleteId), date);
@@ -1724,6 +1729,8 @@ function isUntouchedBlank(data: DashboardData): boolean {
   const hasPrs = (data?.prs ?? []).length > 0;
   return !hasLogs && !hasWeeks && !hasBw && !hasPrs;
 }
+/** Nothing on this device yet for this athlete (first sync still has to land). */
+export const isBlankDashboard = (athleteId: string): boolean => isUntouchedBlank(getDashboard(athleteId));
 
 // Serialize pushes per athlete so read-merge-write steps never race each other.
 const pushChain: Record<string, Promise<void>> = {};

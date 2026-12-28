@@ -1,95 +1,54 @@
-/* Shell that hosts the real design frames. Frost background fills the space
-   around the phone (the "white space"); the frame is the captured design. */
+/* Shell around the athlete screens: a phone-sized card on a computer, full-bleed on a phone. */
+:root { --app-h: 100dvh; }
+/* Installed on the home screen there is no browser toolbar: 100vh is the whole screen
+   there, while iOS can resolve 100dvh too short and leave a strip uncovered. */
+@media (display-mode: standalone) { :root { --app-h: 100vh; } }
+
 .athlete-shell {
   min-height: 100%;
   display: flex;
   justify-content: center;
   align-items: flex-start;
   padding: 20px 0;
-  background: #eaf0f6 url(/assets/bg-frost-light2.png) center / cover fixed;
-  /* Never let mobile browsers auto-inflate the app's text ("font boosting") —
-     it silently enlarged buttons/labels. Keep every size exactly as authored. */
+  background: var(--n-soft);
+  /* Never let mobile browsers auto-inflate the app's text ("font boosting"). */
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
-.athlete-frame {
-  /* the captured frames are 380px-wide phone mockups */
-  width: 380px;
-  max-width: 100%;
-}
-.athlete-frame > .blueprint > .corner { display: none; } /* hide canvas registration marks */
-
-.athlete-back {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 auto;
-  min-width: 40px;
-  height: 40px;
-  padding: 0 12px;
-  font: 600 22px/1 "Barlow Condensed", sans-serif;
-  color: #eef2f6;
-  background: rgba(255, 255, 255, .12);
-  border: 1px solid rgba(255, 255, 255, .25);
-  border-radius: 10px;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-.athlete-back:hover,
-.athlete-back:active { background: rgba(255, 255, 255, .22); }
+.n-phone { display: flex; flex-direction: column; width: 390px; height: min(820px, calc(100vh - 40px)); overflow: hidden; border-radius: 30px; background: var(--n-bg); box-shadow: 0 18px 44px rgba(22, 32, 43, .16); }
+.n-stage { position: relative; flex: 1 1 0; min-height: 0; }
+.n-host, .n-host > .n { width: 100%; height: 100%; }
+.n-host > .n { border-radius: 0; box-shadow: none; }
 
 @media (max-width: 520px) {
-  .athlete-shell { padding: 0; background: #1a2c3e; min-height: 100dvh; }
-  .athlete-frame { width: 100%; max-width: none; height: 100%; }
-  /* Full-bleed on a real phone: drop the 380px mockup card chrome and fill the
-     screen. The frame fills the bounded shell (below) and its inner
-     `overflow-y:auto` panel scrolls. Safe areas clear the status bar. */
-  .athlete-frame > .blueprint {
-    width: 100% !important;
-    height: 100% !important;
-    /* Fill the viewport with 100vh too, so the LOGIN screen (which isn't a locked
-       full-bleed frame — no .has-frame / height chain) also covers the screen. On
-       login the height:100% can't resolve (no definite parent), so this floor is
-       what stops the login-bg card ending short and letting the navy body show
-       below it. 100vh is always >= the visible area, so no navy gap on any device. */
-    min-height: 100vh !important;
-    border-radius: 0 !important;
-    box-shadow: none !important;
-    padding-top: env(safe-area-inset-top);
-  }
-  /* Once signed in, bound the shell to exactly one viewport and clip it, and lock
-     the html/body so the DOCUMENT can't scroll at all (the `.app-locked` classes
-     are toggled from AthleteApp). Android's dynamic toolbar changes 100dvh as it
-     shows/hides; if the page body can scroll even a little, the navy shell peeks
-     below the app ("blue bar underneath"). Only the inner content card scrolls.
-     Kept in normal flow (not position:fixed) so mobile font-boosting stays off. */
-  /* The body is painted navy (for the status-bar blend), so ANY area the app
-     doesn't cover shows navy. Fill with 100vh — NOT 100dvh (which iOS resolves
-     shorter than the screen as the toolbar moves → navy gap) and NOT position:fixed
-     (which collapses to a fraction of the screen in installed iOS PWAs → "half a
-     screen"). 100vh is the FULL screen in a standalone PWA and the large viewport
-     in a Safari tab, so it's always ≥ the visible area — it can never fall short and
-     leave a navy strip. Only the inner content card scrolls; body scroll is locked. */
-  .athlete-shell.has-frame {
-    height: 100vh;
-    min-height: 0;
-    overflow: hidden;
-    overscroll-behavior: none;
-  }
-  /* Match the whole chain to 100vh. The global `html, body, #root { height:100% }`
-     resolves to the SMALL viewport on iOS Safari, and because the body is locked
-     (overflow:hidden) it then CLIPS the 100vh app down to that small height —
-     leaving the app shorter than the real visible area, so the navy body shows in
-     the gap behind Safari's toolbar. Sizing html/body/#root to 100vh too means
-     nothing clips the app short; it always covers (or over-covers) the screen. */
-  html.app-locked,
-  html.app-locked body,
-  html.app-locked #root {
-    height: 100vh;
-    overflow: hidden;
-    overscroll-behavior: none;
-  }
+  .athlete-shell { padding: 0; min-height: var(--app-h); }
+  /* The page itself never scrolls, only the content does (`app-locked` is set by
+     AthleteApp). The whole chain gets the same height so nothing clips the app short. */
+  .athlete-shell.has-frame { height: var(--app-h); min-height: 0; overflow: hidden; overscroll-behavior: none; }
+  html.app-locked, html.app-locked body, html.app-locked #root { height: var(--app-h); overflow: hidden; overscroll-behavior: none; }
+  html.app-locked, html.app-locked body.athlete-route { background: var(--n-bg); }
+  /* The installed iPhone app draws white status-bar text over the page, so that strip
+     stays dark; elsewhere the inset is 0 and there is no strip. */
+  .n-phone { width: 100%; height: 100%; border-radius: 0; box-shadow: none; padding-top: env(safe-area-inset-top); background: var(--n-top); }
+  .n-stage { background: var(--n-bg); border-radius: min(22px, env(safe-area-inset-top)) min(22px, env(safe-area-inset-top)) 0 0; overflow: hidden; }
 }
+
+/* ---- login ---- */
+.n-login { position: relative; display: flex; flex-direction: column; justify-content: flex-end; width: 390px; min-height: min(820px, calc(100vh - 40px)); padding: 80px 26px calc(40px + env(safe-area-inset-bottom)); border-radius: 30px; background: linear-gradient(rgba(12, 24, 36, .5), rgba(12, 24, 36, .34) 42%, rgba(12, 24, 36, .9)), url(/assets/login-bg.png) center / cover no-repeat #0c1824; color: #fff; font: 400 15px/1.45 var(--n-f); }
+.n-login > img { width: 252px; height: auto; margin: 0 auto auto; }
+.n-login h1 { font: 700 28px/1.15 var(--n-f); letter-spacing: -.02em; margin: 0 0 4px; }
+.n-login label { display: block; margin-top: 14px; font-size: 14px; font-weight: 500; color: rgba(255, 255, 255, .85); }
+.n-login input { display: block; width: 100%; height: 54px; margin-top: 7px; padding: 0 16px; border: 0; border-radius: 16px; background: rgba(255, 255, 255, .16); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); color: #fff; font: 600 17px var(--n-f); }
+.n-login input::placeholder { color: rgba(255, 255, 255, .6); font-weight: 500; }
+.n-login input:focus-visible, .n-login button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.n-login button { width: 100%; min-height: 54px; margin-top: 20px; border: 0; border-radius: 18px; background: #fff; color: #16202B; font: 600 16px var(--n-f); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .28s var(--n-ease), opacity .18s; }
+.n-login button:not(:disabled):active { transform: scale(.96); transition-duration: .09s; }
+.n-login button.q { margin-top: 8px; background: none; color: #fff; }
+.n-login button:disabled { opacity: .7; }
+.n-login p { margin: 14px 0 0; text-align: center; color: rgba(255, 255, 255, .82); }
+.n-login p.err { color: #FFC9C9; font-weight: 500; }
+.n-login a { color: #fff; }
+@media (max-width: 520px) { .n-login { width: 100%; min-height: 100vh; border-radius: 0; } }
 
 /* ---- portrait lock (phone held sideways) ---- */
 .rotate-guard { display: none; }
@@ -113,82 +72,9 @@
     animation: rotate-guard-spin 2.4s ease-in-out infinite;
   }
   .rotate-guard-text {
-    font: 600 15px/1.3 "Barlow Condensed", sans-serif;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
+    font: 600 17px/1.35 var(--n-f);
     color: #eef2f6;
     max-width: 220px;
   }
 }
 @keyframes rotate-guard-spin { 0%, 60% { transform: rotate(0); } 80%, 100% { transform: rotate(-90deg); } }
-
-/* ---- dashboard calendar widget ---- */
-.a-cal-widget {
-  margin-top: 14px;
-  padding: 14px 16px;
-  background: #fff;
-  border: 1px solid rgba(29, 31, 32, 0.1);
-  border-radius: 16px;
-  box-shadow: 0 1px 2px rgba(29, 31, 32, 0.05);
-}
-
-/* ---- theme widget (dashboard card) + preview popup ---- */
-.a-theme-widget {
-  margin-top: 14px;
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: 14px 16px;
-  background: #fff;
-  border: 1px solid rgba(29, 31, 32, 0.1);
-  border-radius: 16px;
-  box-shadow: 0 1px 2px rgba(29, 31, 32, 0.05);
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-.a-theme-w-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.a-theme-w-dot { width: 22px; height: 22px; border-radius: 50%; flex: 0 0 auto; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1); }
-.a-theme-w-k { display: block; font: 400 9.5px/1 "Barlow", sans-serif; letter-spacing: 0.14em; color: rgb(107, 116, 128); }
-.a-theme-w-name { display: block; margin-top: 3px; font: 600 15px/1 "Barlow Condensed", sans-serif; letter-spacing: 0.02em; color: rgb(var(--a-navy-rgb)); }
-.a-theme-w-cta { flex: 0 0 auto; font: 600 12px/1 "Barlow", sans-serif; color: rgb(var(--a-accent2-rgb)); }
-
-.a-theme-modal {
-  position: fixed; inset: 0; z-index: 200;
-  background: rgba(20, 36, 52, 0.5);
-  display: flex; align-items: flex-end; justify-content: center;
-  padding: 0;
-}
-.a-theme-sheet {
-  width: 100%; max-width: 440px;
-  background: #fff;
-  border-radius: 22px 22px 0 0;
-  padding: 18px 18px calc(20px + env(safe-area-inset-bottom));
-  box-shadow: 0 -12px 40px rgba(20, 36, 52, 0.28);
-  animation: a-sheet-up 0.18s ease;
-}
-@keyframes a-sheet-up { from { transform: translateY(30px); opacity: 0.6; } to { transform: none; opacity: 1; } }
-.a-theme-sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
-.a-theme-sheet-title { font: 600 20px/1 "Barlow Condensed", sans-serif; letter-spacing: 0.01em; color: rgb(var(--a-navy-rgb)); }
-.a-theme-close { border: none; background: rgba(29, 31, 32, 0.06); width: 32px; height: 32px; border-radius: 50%; font-size: 14px; color: #5f6873; cursor: pointer; }
-.a-theme-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.a-theme-tile {
-  border: 2px solid rgba(29, 31, 32, 0.1);
-  border-radius: 14px; padding: 8px; background: #fff; cursor: pointer; text-align: left;
-  -webkit-tap-highlight-color: transparent;
-}
-.a-theme-tile.on { border-color: rgb(var(--a-accent-rgb)); box-shadow: 0 0 0 3px rgba(var(--a-accent-rgb), 0.18); }
-/* the mini preview renders with the tile's own data-theme vars */
-.a-theme-preview {
-  height: 74px; border-radius: 9px; overflow: hidden; position: relative;
-  background: var(--a-panel-bg); border: 1px solid rgba(29, 31, 32, 0.08);
-  padding: 8px;
-}
-.a-theme-pv-bar { position: absolute; top: 0; left: 0; right: 0; height: 16px; background: rgb(var(--a-navy-rgb)); }
-.a-theme-pv-graph { position: absolute; left: 8px; right: 8px; bottom: 8px; height: 30px; width: calc(100% - 16px); opacity: 0.95; }
-.a-theme-pv-btn {
-  position: absolute; right: 8px; bottom: 8px;
-  font: 700 8px/1 "Barlow Condensed", sans-serif; letter-spacing: 0.06em;
-  color: rgb(var(--a-accent2-rgb)); background: rgba(var(--a-accent-rgb), 0.14);
-  border: 1px solid rgb(var(--a-accent-rgb)); border-radius: 6px; padding: 4px 6px;
-}
-.a-theme-tile-name { display: flex; align-items: center; gap: 7px; margin-top: 8px; font: 600 13px/1 "Barlow", sans-serif; color: rgb(var(--a-navy-rgb)); }
-.a-theme-tile-name .a-theme-w-dot { width: 14px; height: 14px; }
-.a-theme-tile-sub { margin-top: 3px; font: 400 10.5px/1 "Barlow", sans-serif; color: rgb(107, 116, 128); padding-left: 21px; }

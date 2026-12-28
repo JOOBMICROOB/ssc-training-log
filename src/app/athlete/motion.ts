@@ -1,0 +1,176 @@
+/**
+ * Small, tactile motion for the athlete app.
+ *
+ * Everything here animates `transform` and `opacity` only, so it runs on the
+ * compositor (no layout or paint per frame) and stays smooth on older phones. Screens
+ * are plain HTML that gets replaced on every update, so instead of CSS transitions
+ * between states we compare the DOM before and after a repaint and play the
+ * difference (`repaint`): items slide to their new place, the progress bar moves on
+ * from where it was, a set that just got logged pops its tick.
+ *
+ * Data is never held back for an animation: the new state is in the DOM first.
+ */
+
+export const EASE_OUT = "cubic-bezier(.22,1,.36,1)";
+const EASE_SPRING = "cubic-bezier(.34,1.56,.64,1)"; // small overshoot
+const SHEET_OUT_MS = 180;
+
+export const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function play(el: Element, frames: Keyframe[], opts: KeyframeAnimationOptions) {
+  if (reducedMotion() || typeof el.animate !== "function") return;
+  el.animate(frames, opts);
+}
+
+// iOS Safari only applies :active (the press effect) when a touch listener exists.
+let pressReady = false;
+export function enablePressFeedback() {
+  if (pressReady) return;
+  pressReady = true;
+  document.addEventListener("touchstart", () => {}, { passive: true });
+}
+
+// --- sheets ---------------------------------------------------------------------
+
+/** Show a `.n-shade` popup; its sheet slides up (CSS animation). */
+export function openSheet(root: HTMLElement) {
+  root.classList.remove("closing", "still");
+  root.style.display = "flex";
+}
+
+/** Slide a popup out, then hide it (or remove it from the page). */
+export function closeSheet(root: HTMLElement, remove = false) {
+  if (root.classList.contains("closing")) return;
+  // A closing popup no longer counts as "a popup is open".
+  if (remove) delete root.dataset.sscPopup;
+  const done = () => {
+    if (remove) { root.remove(); return; }
+    if (!root.classList.contains("closing")) return; // opened again meanwhile
+    root.classList.remove("closing");
+    root.style.display = "none";
+  };
+  root.classList.add("closing");
+  if (reducedMotion()) done();
+  else setTimeout(done, SHEET_OUT_MS);
+}
+
+/** Replace a popup's contents; one that is already open keeps its place and doesn't slide in again. */
+export function fillSheet(root: HTMLElement, html: string) {
+  if (root.isConnected && root.style.display !== "none") root.classList.add("still");
+  const at = root.querySelector(".n-sheet")?.scrollTop ?? 0;
+  root.innerHTML = html;
+  const sheet = root.querySelector(".n-sheet");
+  if (sheet && at) sheet.scrollTop = at;
+}
+
+// --- screens --------------------------------------------------------------------
+
+/** A new screen eases in. */
+export function screenIn(el: Element) {
+  play(el, [{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { duration: 240, easing: EASE_OUT });
+}
+
+/** Pop an element that just changed for the better. */
+export function pop(el: Element, from = 0.5) {
+  play(el, [{ transform: `scale(${from})` }, { transform: "scale(1)" }], { duration: 300, easing: EASE_SPRING });
+}
+
+// --- repaint with memory ----------------------------------------------------------
+
+type Snap = { rects: Map<string, number>; bars: Map<string, number>; done: Set<string>; open: Set<string>; seen: Set<string> };
+
+function snapshot(root: HTMLElement): Snap {
+  const s: Snap = { rects: new Map(), bars: new Map(), done: new Set(), open: new Set(), seen: new Set() };
+  root.querySelectorAll<HTMLElement>("[data-flip]").forEach((el) => s.rects.set(el.dataset.flip!, el.getBoundingClientRect().top));
+  root.querySelectorAll<HTMLElement>("[data-bar]").forEach((el) => s.bars.set(el.dataset.bar!, Number(el.dataset.pct)));
+  root.querySelectorAll<HTMLElement>("[data-tick]").forEach((el) => { s.seen.add(el.dataset.tick!); if (el.dataset.on === "1") s.done.add(el.dataset.tick!); });
+  root.querySelectorAll<HTMLElement>("[data-reveal]").forEach((el) => s.open.add(el.dataset.reveal!));
+  return s;
+}
+
+/**
+ * Update `root` to `html` and animate what changed. Markup opts in with:
+ *  - data-flip="key"    slides from its old to its new position (lists that reorder / grow)
+ *  - data-reveal="key"  eases in when it wasn't there before (an opened exercise)
+ *  - data-tick="key" data-on="0|1"  pops when it goes from off to on (a logged set)
+ *  - data-bar="key" data-pct="0-100" moves on from its previous percentage
+ *  - data-enter         eases in when a different day is shown
+ *
+ * Elements are patched in place, not thrown away: the field being typed in keeps its
+ * text, cursor and keyboard when a sync lands, and a tap that also closes the previous
+ * field still reaches its button. `scope` names what is shown (the day); another scope
+ * is simply new content. `committed` is a field whose own change caused this repaint,
+ * so it takes the stored value (e.g. a load that was capped).
+ */
+export function repaint(root: HTMLElement, html: string, scope = "", committed: Element | null = null) {
+  const last = painted.get(root);
+  painted.set(root, scope);
+  if (last !== scope) {
+    root.innerHTML = html;
+    if (last === undefined) return; // first paint: the screen itself eases in
+    root.querySelectorAll<HTMLElement>("[data-enter]").forEach((el, i) =>
+      play(el, [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 220, delay: Math.min(i, 6) * 25, easing: EASE_OUT, fill: "backwards" }));
+    return;
+  }
+
+  const before = reducedMotion() ? null : snapshot(root);
+  const next = document.createElement("div");
+  next.innerHTML = html;
+  morph(root, next, committed);
+  if (!before) return;
+
+  root.querySelectorAll<HTMLElement>("[data-flip]").forEach((el) => {
+    const was = before.rects.get(el.dataset.flip!);
+    if (was == null) return;
+    const dy = was - el.getBoundingClientRect().top;
+    if (Math.abs(dy) > 1) play(el, [{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: 280, easing: EASE_OUT });
+  });
+  root.querySelectorAll<HTMLElement>("[data-reveal]").forEach((el) => {
+    if (!before.open.has(el.dataset.reveal!)) play(el, [{ opacity: 0, transform: "translateY(-10px)" }, { opacity: 1, transform: "none" }], { duration: 260, easing: EASE_OUT });
+  });
+  root.querySelectorAll<HTMLElement>("[data-bar]").forEach((el) => {
+    const was = before.bars.get(el.dataset.bar!);
+    const now = Number(el.dataset.pct);
+    if (was != null && was !== now) play(el, [{ transform: `translateX(${was - 100}%)` }, { transform: `translateX(${now - 100}%)` }], { duration: 300, easing: EASE_OUT });
+  });
+  root.querySelectorAll<HTMLElement>("[data-tick]").forEach((el) => {
+    const k = el.dataset.tick!;
+    if (el.dataset.on !== "1" || !before.seen.has(k) || before.done.has(k)) return;
+    pop(el);
+    const ring = document.createElement("span");
+    ring.className = "n-burst";
+    el.appendChild(ring);
+    play(ring, [{ opacity: 0.55, transform: "scale(.8)" }, { opacity: 0, transform: "scale(2.1)" }], { duration: 420, easing: "ease-out" });
+    setTimeout(() => ring.remove(), 420);
+    try { navigator.vibrate?.(12); } catch { /* not supported */ }
+  });
+}
+const painted = new WeakMap<HTMLElement, string>();
+
+/** Make `from`'s children equal to `to`'s, reusing the elements that are already there. */
+function morph(from: Element, to: Element, committed: Element | null) {
+  const want = Array.from(to.childNodes);
+  want.forEach((w, i) => {
+    const have = from.childNodes[i];
+    if (!have) { from.appendChild(w); return; }
+    if (have.nodeType !== w.nodeType || have.nodeName !== w.nodeName || (have as HTMLElement).dataset?.flip !== (w as HTMLElement).dataset?.flip) {
+      from.replaceChild(w, have);
+      return;
+    }
+    if (!(have instanceof Element) || !(w instanceof Element)) {
+      if (have.nodeValue !== w.nodeValue) have.nodeValue = w.nodeValue;
+      return;
+    }
+    for (const a of Array.from(have.attributes)) if (!w.hasAttribute(a.name)) have.removeAttribute(a.name);
+    for (const a of Array.from(w.attributes)) if (have.getAttribute(a.name) !== a.value) have.setAttribute(a.name, a.value);
+    if (have instanceof HTMLInputElement) {
+      const typing = document.activeElement === have && have !== committed;
+      const v = w.getAttribute("value") ?? "";
+      if (!typing && have.value !== v) have.value = v;
+      return;
+    }
+    morph(have, w, committed);
+    if (have instanceof HTMLSelectElement && document.activeElement !== have) have.value = (w as HTMLSelectElement).value;
+  });
+  while (from.childNodes.length > want.length) from.lastChild!.remove();
+}
