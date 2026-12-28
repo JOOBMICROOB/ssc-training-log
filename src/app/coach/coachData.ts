@@ -11,6 +11,7 @@
  * persists in localStorage — that's the coach's own planning metadata, not the
  * athlete's training log.
  */
+import { meetIsOver } from "../../lib/data/meets";
 import {
   getDashboardModel,
   subscribeDashboard,
@@ -353,7 +354,7 @@ function liveRow(model: DashboardModel, overlay: Overlay, opt: { athleteId?: str
     name: opt.name ?? `${nameFromModel} Strauwen`,
     avatar: model.athlete.avatar,
     city: opt.city ?? "—",
-    competing: model.optedInComps.length > 0,
+    competing: opts.some((o) => o.opted && !meetIsOver(o.date)), // a meet that is over no longer counts
     coachId: opt.coachId ?? "noa",
     live: true,
     block: abbrevBlock(model.blockLabel),

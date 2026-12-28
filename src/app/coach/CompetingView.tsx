@@ -10,6 +10,7 @@ import {
   type ClientRow,
 } from "./coachData";
 import { resetCompetitionsToDefault } from "../../lib/data/athleteData";
+import { meetIsOver } from "../../lib/data/meets";
 
 /**
  * Competing → Calendar. The coach-managed meet list (shared to every athlete's
@@ -47,13 +48,13 @@ export function CompetingView({ coachId }: { coachId: string }) {
   const rosterFor = (compId: string): ClientRow[] =>
     clients.filter((c) => c.opts.find((o) => o.id === compId)?.opted);
 
-  // Past meets drop out of the calendar into the archive.
+  // Two days after the meet it drops out of every calendar, into the archive.
   const today = isoToday();
-  const isPast = (c: Competition) => c.date < today;
+  const isPast = (c: Competition) => meetIsOver(c.date, today);
   const active = comps.filter((c) => !isPast(c));
 
   const shown = useMemo(() => {
-    if (filter === "archive") return comps.filter(isPast);
+    if (filter === "archive") return comps.filter(isPast).reverse(); // newest first
     return active.filter((c) => {
       if (filter === "national") return c.level === "national";
       if (filter === "international") return c.level === "international";
@@ -93,7 +94,7 @@ export function CompetingView({ coachId }: { coachId: string }) {
           <button key={f} className="cc-chip" aria-current={filter === f} onClick={() => setFilter(f as Filter)}>{label}</button>
         ))}
       </div>
-      {filter === "archive" && <div className="cc-cell-s" style={{ marginTop: 10 }}>Past meets — kept for reference. They no longer show in athletes' calendars.</div>}
+      {filter === "archive" && <div className="cc-cell-s" style={{ marginTop: 10 }}>Meets move here one day after they took place. Athletes no longer see them; you keep who took part. Their attempts are under Attempts → Past meets.</div>}
 
       <div className="cc-compete-grid">
         {/* meets */}
@@ -115,7 +116,7 @@ export function CompetingView({ coachId }: { coachId: string }) {
                         <div className="cc-meet-name">{c.name}
                           <span className={`cc-level ${c.level === "international" ? "cc-level-int" : "cc-level-nat"}`}>{c.level === "international" ? "International" : "National"}</span>
                         </div>
-                        <div className="cc-meet-loc">{c.location} · {weeksLabel(weeksOut(c.date))}</div>
+                        <div className="cc-meet-loc">{c.location} · {isPast(c) ? c.date.slice(0, 4) : c.date < today ? "just finished" : weeksLabel(weeksOut(c.date))}</div>
                         {c.note && <div className="cc-cell-s" style={{ marginTop: 4, fontStyle: "italic" }}>{c.note}</div>}
                       </div>
                       <div style={{ display: "flex", gap: 6 }}>
@@ -125,7 +126,7 @@ export function CompetingView({ coachId }: { coachId: string }) {
                     </div>
 
                     <div className="cc-meet-roster">
-                      <div className="cc-side-k" style={{ margin: "2px 0 8px" }}>{roster.length ? `${roster.length} athlete${roster.length === 1 ? "" : "s"} opted in` : "Nobody opted in yet"}</div>
+                      <div className="cc-side-k" style={{ margin: "2px 0 8px" }}>{roster.length ? `${roster.length} athlete${roster.length === 1 ? "" : "s"} ${isPast(c) ? "took part" : "opted in"}` : isPast(c) ? "Nobody took part" : "Nobody opted in yet"}</div>
                       <div className="cc-chip-row">
                         {roster.map((a) => (
                           <span key={a.athleteId} className="cc-athlete-tag">

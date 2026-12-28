@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
-import { loadProgram, saveProgram, weekOrder, dayDate, startWeekday, weekForToday, WEEKDAY_NAME, diffDay, rowPresc, isAmrapReps, toTemplate, toPainTemplate, movementGroup, type Program, type Week, type ExRow, type DayDiff, type ExGroup } from "./coachProgram";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { loadProgram, saveProgram, weekOrder, dayDate, startWeekday, weekForToday, landingWeek, blockIsOver, WEEKDAY_NAME, diffDay, rowPresc, isAmrapReps, toTemplate, toPainTemplate, movementGroup, type Program, type Week, type ExRow, type DayDiff, type ExGroup } from "./coachProgram";
+import { openOnToday } from "./openOnToday";
 import { DiffLine } from "./DiffLine";
 import { ExDetail } from "./ExDetail";
 import { weekState, WEEK_STATE_LABEL } from "./coachStats";
@@ -237,11 +238,10 @@ export function ProgramViewer({ athleteId, athleteName, avatar, live, onOpenBuil
   const bests = useMemo<Map<string, ExBest> | null>(() => (live ? exerciseBests(athleteId) : null), [live, athleteId, program]);
   // "Current" is the week that contains today, not a stored pointer.
   const currentId = useMemo(() => weekForToday(program, localIso(new Date())), [program]);
-  const [mesoId, setMesoId] = useState(() => {
-    const cur = program.mesocycles.find((m) => m.weeks.some((w) => w.id === currentId));
-    return (cur ?? program.mesocycles[program.mesocycles.length - 1]).id;
-  });
-  const meso = program.mesocycles.find((m) => m.id === mesoId) ?? program.mesocycles[0];
+  // Follows the running block until the coach picks another one.
+  const [pickedId, setPickedId] = useState<string | null>(null);
+  const meso = program.mesocycles.find((m) => m.id === pickedId) ?? landingWeek(program, localIso(new Date())).meso;
+  const pastBlocks = program.mesocycles.filter((m) => blockIsOver(program, m, localIso(new Date())));
 
   // "Suggest loads" mode. Off by default → the viewer is purely for review and the
   // per-exercise suggest field stays hidden. Flip it on to edit suggested loads.
@@ -284,6 +284,9 @@ export function ProgramViewer({ athleteId, athleteName, avatar, live, onOpenBuil
       else next.add(id);
       return next;
     });
+  // Open on today's session, also when the program only arrives from the cloud later on.
+  useEffect(() => { if (currentId) setOpenWeeks((prev) => (prev.has(currentId) ? prev : new Set(prev).add(currentId))); }, [currentId]);
+  useLayoutEffect(() => openOnToday(".cc-wk-current", ".cc-view-today"), [currentId]);
 
   // Layout preference is saved per coach profile and applies to every program.
   const [layout, setLayout] = useState<Layout>(() => (localStorage.getItem(LAYOUT_KEY) as Layout) || "rows");
@@ -303,10 +306,15 @@ export function ProgramViewer({ athleteId, athleteName, avatar, live, onOpenBuil
           <div style={{ display: "flex", gap: 14, alignItems: "center", marginTop: 12, flexWrap: "wrap" }}>
             <label className="cc-week-date">
               Block
-              <select className="cc-day-select" value={mesoId} onChange={(e) => setMesoId(e.target.value)}>
-                {program.mesocycles.map((m) => (
+              <select className="cc-day-select" value={meso.id} onChange={(e) => setPickedId(e.target.value)}>
+                {program.mesocycles.filter((m) => !pastBlocks.includes(m)).map((m) => (
                   <option key={m.id} value={m.id}>{soft(m.name)}, {m.weeks.length} wk</option>
                 ))}
+                {pastBlocks.length > 0 && (
+                  <optgroup label="Past blocks">
+                    {[...pastBlocks].reverse().map((m) => <option key={m.id} value={m.id}>{soft(m.name)}, {m.weeks.length} wk</option>)}
+                  </optgroup>
+                )}
               </select>
             </label>
             {!readOnly && (

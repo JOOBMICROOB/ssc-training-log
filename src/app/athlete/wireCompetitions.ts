@@ -1,4 +1,5 @@
 import { getDashboard, subscribeDashboard, getMonthFor, optInComp, getAttemptPlans, type DashboardData } from "../../lib/data/athleteData";
+import { meetIsOver } from "../../lib/data/meets";
 import { icon } from "./icons";
 import { autoWarmups, type AttemptPlan, type LiftKey, type Which } from "../coach/coachAttempts";
 
@@ -57,7 +58,7 @@ export function wireCompetitions(host: HTMLElement, athleteId: string): () => vo
     // Map each visible day to a meet marker (respecting the active filter).
     const meetOn = new Map<string, { level: Comp["level"]; opted: boolean }>();
     for (const c of d.competitions) {
-      if (!matches(c)) continue;
+      if (!matches(c) || meetIsOver(c.date, today)) continue;
       const dd = new Date(c.date + "T00:00:00");
       if (dd.getFullYear() !== year || dd.getMonth() !== month) continue;
       const opted = d.optedInComps.includes(c.id);
@@ -88,7 +89,7 @@ export function wireCompetitions(host: HTMLElement, athleteId: string): () => vo
   function card(c: Comp, d: DashboardData): string {
     const opted = d.optedInComps.includes(c.id);
     const dd = new Date(c.date + "T00:00:00");
-    const going = c.going + (opted ? 1 : 0);
+    const going = (c.going || 0) + (opted ? 1 : 0);
     const plan = opted && (getAttemptPlans(athleteId)[c.id] as AttemptPlan | undefined)?.published;
     const past = c.date < today;
     const action = past
@@ -108,16 +109,14 @@ export function wireCompetitions(host: HTMLElement, athleteId: string): () => vo
     renderCalendar(d);
 
     const shown = d.competitions.filter(matches).slice().sort((a, b) => a.date.localeCompare(b.date));
-    const upcoming = shown.filter((c) => c.date >= today);
-    // Past meets only stay for athletes who lifted there (their attempts), newest first.
-    const past = shown.filter((c) => c.date < today && d.optedInComps.includes(c.id)).reverse();
-    const optedCount = upcoming.filter((c) => d.optedInComps.includes(c.id)).length;
+    const upcoming = shown.filter((c) => !meetIsOver(c.date, today)); // over = only in the coach's archive
+    const ahead = upcoming.filter((c) => c.date >= today); // yesterday's meet still shows, but isn't coming up
+    const optedCount = ahead.filter((c) => d.optedInComps.includes(c.id)).length;
     if (countEl)
-      countEl.textContent = `${upcoming.length} coming up, ${optedCount} opted in`;
+      countEl.textContent = `${ahead.length} coming up, ${optedCount} opted in`;
     if (listEl)
       listEl.innerHTML =
-        (upcoming.length ? upcoming.map((c) => card(c, d)).join("") : `<p class="n-empty">No ${filter === "all" ? "" : filter + " "}meets coming up yet.</p>`) +
-        (past.length ? `<div class="n-sec"><h2>Your past meets</h2>${past.map((c) => card(c, d)).join("")}</div>` : "");
+        upcoming.length ? upcoming.map((c) => card(c, d)).join("") : `<p class="n-empty">No ${filter === "all" ? "" : filter + " "}meets coming up yet.</p>`;
   }
 
   calEl?.addEventListener("click", (e) => {

@@ -214,7 +214,7 @@ function dash(){
  const bw=[69.2,69,68.9,68.7,68.8,68.5,68.4],x=i=>6+i*52,y=v=>16+(69.3-v)*82;
  const pts=bw.map((v,i)=>[x(i),y(v)]);let d=`M${pts[0]}`;for(let i=1;i<pts.length;i++){const m=(pts[i-1][0]+pts[i][0])/2;d+=` C${m},${pts[i-1][1]} ${m},${pts[i][1]} ${pts[i]}`}
  const cal=["","1","2","3","4","5","6","7","8","9","10","11","12","13","14","15","16","17","18","19","20","21","22","23","24","25","26","27","28","29","30","31"];
- return bar()+`<div class="view"><div class="hi"><div><h1>Hi Emma</h1><p>🔥 9 day streak</p></div><div class="ava">E</div></div>
+ return bar()+`<div class="view"><div class="hi"><div><h1>Hi Renée</h1><p>🔥 9 day streak</p></div><div class="ava">R</div></div>
  <div class="facts num"><div><b>26</b><span class="s">Age</span></div><div><b>−69 kg</b><span class="s">Class</span></div><div><b>68,4 kg</b><span class="s">Weight</span></div><div><b>4 years</b><span class="s">Training</span></div></div>
  <button class="hero" data-go="train"><span class="glass"><span><strong>Squat and bench</strong><span>Today, ${done?"done":`4 exercises`}</span></span><i>${ic(done?"check":"go")}</i></span></button>
  <div class="sec"><div class="head"><h2>This week</h2></div><div class="week"><div class="ring"><svg width="124" height="124">${ring(sd/12,rd/6)}</svg><b class="num">${pc}%</b></div>
@@ -258,7 +258,7 @@ const TEAM=[
  ["Jonas Peeters","noa","No program","Block 2 ended","Deadlift","Thu 24 Dec",92,"hot","Overdue","since Sunday","","",14,0],
  ["Lotte Maes","noa","Squat and bench","Block 2, week 5","Bench","Wed 23 Dec",74,"soon","This week","ends 3 January","Knie opvolgen","Knie wat gevoelig bij het zakken, vooral de laatste set.",4,1],
  ["Sara Jacobs","noa","Squat and bench","Block 2, week 5","Squat and bench","Mon 14 Dec",38,"soon","This week","ends 3 January","","",0,1],
- ["Emma Claes","noa","Squat and bench","Block 3, week 4","Squat and bench","Today",100,"ok","Written","until 10 January","Meet in maart","",12,0],
+ ["Renée Claes","noa","Squat and bench","Block 3, week 4","Squat and bench","Today",100,"ok","Written","until 10 January","Meet in maart","",12,0],
  ["Nina Smets","noa","Rest day","Block 1, week 2","Deadlift","Sun 27 Dec",96,"ok","Written","until 24 January","","",21,0],
  ["Thijs Goossens","mika","Bench","Block 4, week 1","Squat","Sun 27 Dec",88,"ok","Written","until 17 January","","",9,0],
  ["Ruben Wouters","maxim","Deadlift","Block 2, week 3","Bench","Sat 26 Dec",81,"soon","This week","ends 3 January","","",6,0]]
@@ -291,7 +291,7 @@ function team(){
 }
 function coach(){
  const nav=[["team","Team"],["clients","Clients"],["","Weeks"],["","Exercises"],["","Shop"]];
- return `<div class="ctop"><img src="${IMG.logo}" alt="Specific Strength Coaching"><nav><button class="on">Dashboard</button><button>Program & planner</button><button>Competing</button></nav><button class="sw">${av("Emma Claes","sm")}<span class="nm">Emma Claes</span>${ic("down")}</button><button class="round" aria-label="Refresh">${ic("redo")}</button><button aria-label="Noa Depaepe, account">${av("Noa Depaepe")}</button></div>
+ return `<div class="ctop"><img src="${IMG.logo}" alt="Specific Strength Coaching"><nav><button class="on">Dashboard</button><button>Program & planner</button><button>Competing</button></nav><button class="sw">${av("Renée Claes","sm")}<span class="nm">Renée Claes</span>${ic("down")}</button><button class="round" aria-label="Refresh">${ic("redo")}</button><button aria-label="Noa Depaepe, account">${av("Noa Depaepe")}</button></div>
  <div class="cbody"><div class="pills">${nav.map(n=>`<button ${n[0]?`data-tab="${n[0]}"`:""} class="${co.tab===n[0]?"on":""}">${n[1]}</button>`).join("")}</div>${co.tab==="team"?team():clients()}</div>`;
 }
 function drawCoach(){const w=document.getElementById("wide");w.innerHTML=opt.ver==="old"?`<div class="win"><img src="${IMG[co.tab]}" alt="Huidig coach-scherm"></div>`:`<div class="win"><div class="app co ${opt.font==="barlow"?"barlow":""}">${coach()}</div></div>`}

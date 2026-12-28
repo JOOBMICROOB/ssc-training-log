@@ -2181,3 +2181,6 @@ input.cc-in[type="number"]::-webkit-inner-spin-button { display: none; }
 .cc-meet-date { border: 0; border-radius: 14px; background: var(--n-soft); }
 .cc-prog-field { min-width: 0; }
 .cc-prog-field input { width: 100%; min-width: 0; background: var(--n-soft); border-radius: 13px; }
+.cc-day, .cc-view-day, .cc-wk-block { scroll-margin-top: 92px; }
+.cc-past { width: 100%; margin: 2px 0 10px; }
+.cc-page > .cc-past { width: auto; margin: 14px 0 0; }

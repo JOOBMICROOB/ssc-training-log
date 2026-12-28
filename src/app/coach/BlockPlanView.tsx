@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { loadProgram, weekOrder, dayDate, type Mesocycle, type Week } from "./coachProgram";
 import { getCompetitions, getClients } from "./coachData";
 import { getDashboard, getSessionFor, getAthleteEvents, addAthleteEvent, removeAthleteEvent, eventsByDate, type AthleteEvent } from "../../lib/data/athleteData";
+import { meetIsOver } from "../../lib/data/meets";
 import { Avatar } from "./Avatar";
 import type { MainLift } from "../../lib/program/program";
 import { soft } from "../athlete/softText";
@@ -35,7 +36,7 @@ export function BlockPlanView({ athleteId, athleteName, avatar, onOpenBuilder }:
   const [hideUnopted, setHideUnopted] = useState(false);
   const [eventTick, setEventTick] = useState(0);
   const program = useMemo(() => loadProgram(athleteId), [athleteId]);
-  const comps = getCompetitions();
+  const comps = getCompetitions().filter((c) => !meetIsOver(c.date)); // the rest is in Competing → Archive
   const clients = getClients();
   const optedIds = useMemo(() => new Set(getDashboard(athleteId).optedInComps ?? []), [athleteId]);
   const events = useMemo(() => getAthleteEvents(athleteId), [athleteId, eventTick]);

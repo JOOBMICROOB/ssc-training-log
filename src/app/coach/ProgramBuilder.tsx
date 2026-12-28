@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useState } from "react";
 import {
   loadProgram,
   saveProgram,
@@ -15,6 +15,8 @@ import {
   weekOrder,
   startWeekday,
   weekForToday,
+  landingWeek,
+  blockIsOver,
   peekProgram,
   mondayOf,
   shareProgram,
@@ -58,6 +60,7 @@ import { rpeLoadRange } from "../../lib/calc/rpeChart";
 import { inferLift, nameInLiftFamily } from "../../lib/program/deriveRecords";
 import { noteHasContent } from "../../lib/program/blockNotes";
 import { soft } from "../athlete/softText";
+import { openOnToday } from "./openOnToday";
 
 const LIFT_LABEL: Record<"squat" | "bench" | "deadlift", string> = { squat: "Squat", bench: "Bench", deadlift: "Deadlift" };
 const tons = (kg: number) => (kg >= 1000 ? `${(kg / 1000).toFixed(1)} t` : `${Math.round(kg)} kg`);
@@ -90,8 +93,10 @@ function groupFromName(name: string, mainLift: ExRow["mainLift"]): ExGroup {
 export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName = "Coach", onBack }: { athleteId: string; athleteName: string; avatar?: string; live: boolean; coachName?: string; onBack?: () => void }) {
   const [program, setProgram] = useState<Program>(() => loadProgram(athleteId));
   const [exercises, setExercises] = useState<DbExercise[]>(() => loadExercises());
-  const [mesoId, setMesoId] = useState<string>(() => program.mesocycles[0].id);
-  const [weekId, setWeekId] = useState<string>(() => program.currentWeekId ?? program.mesocycles[0].weeks[0].id);
+  const [mesoId, setMesoId] = useState<string>(() => landingWeek(program, localIso(new Date())).meso.id);
+  const [weekId, setWeekId] = useState<string>(() => landingWeek(program, localIso(new Date())).week.id);
+  // Always open on today's session.
+  useLayoutEffect(() => openOnToday("", ".cc-day-today"), []);
   const [rpeDelta, setRpeDelta] = useState(1);
   const [loadPct, setLoadPct] = useState(2);
   const [fixedDelta, setFixedDelta] = useState(0);
@@ -136,6 +141,11 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
     }
     return null;
   }, [program, currentId]);
+
+  // Finished blocks sit in a dropdown; the one that is open shows as a normal card.
+  const pastBlocks = program.mesocycles.filter((m) => blockIsOver(program, m, localIso(new Date())));
+  const openBlock = (m: typeof meso) => { setMesoId(m.id); setWeekId(m.weeks[m.weeks.length - 1].id); };
+  const openLanding = (p: Program) => { const l = landingWeek(p, localIso(new Date())); setMesoId(l.meso.id); setWeekId(l.week.id); };
 
   // ---- persistence-aware mutations ----
   const commit = (p: Program) => {
@@ -793,8 +803,7 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
     if (lastWeek) {
       const rest = program.mesocycles.filter((x) => x.id !== m.id);
       commit({ ...program, currentWeekId: w.id === program.currentWeekId ? undefined : program.currentWeekId, mesocycles: rest });
-      setMesoId(rest[0].id);
-      setWeekId(rest[0].weeks[rest[0].weeks.length - 1].id);
+      openLanding({ ...program, mesocycles: rest });
       return;
     }
     const remaining = m.weeks.filter((x) => x.id !== w.id);
@@ -832,8 +841,7 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
     if (!confirm(`Second check — this permanently deletes ${m.name}. This can’t be undone. Delete it?`)) return;
     const rest = program.mesocycles.filter((x) => x.id !== m.id);
     commit({ ...program, currentWeekId: m.weeks.some((w) => w.id === program.currentWeekId) ? undefined : program.currentWeekId, mesocycles: rest });
-    setMesoId(rest[0].id);
-    setWeekId(rest[0].weeks[rest[0].weeks.length - 1].id);
+    openLanding({ ...program, mesocycles: rest });
   };
 
   // The actual write. `onlyUpcoming` keeps the athlete's already-logged days exactly
@@ -940,6 +948,7 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
     if (!current) return;
     setMesoId(current.meso.id);
     setWeekId(current.week.id);
+    requestAnimationFrame(() => openOnToday("", ".cc-day-today"));
   };
 
   // ---- exercise DB panel ----
@@ -970,7 +979,7 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
                 <button onClick={jumpToCurrent}>Jump</button>
               </div>
             )}
-            {program.mesocycles.map((m) => {
+            {program.mesocycles.filter((m) => m.id === meso.id || !pastBlocks.includes(m)).map((m) => {
               const hasCurrent = m.weeks.some((w) => w.id === currentId);
               return (
                 <div key={m.id} className="cc-meso" style={{ marginBottom: 10, marginTop: 10, opacity: m.hidden ? 0.5 : undefined, borderColor: hasCurrent ? "color-mix(in srgb, var(--good) 40%, transparent)" : undefined }}>
@@ -988,7 +997,7 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
                       <button
                         title="Click to open · double-click to rename"
                         style={{ border: "none", background: "transparent", padding: 0, flex: 1, textAlign: "left", font: "inherit", color: "inherit", cursor: "pointer" }}
-                        onClick={() => { setMesoId(m.id); setWeekId(m.weeks[m.weeks.length - 1].id); }}
+                        onClick={() => openBlock(m)}
                         onDoubleClick={(e) => { e.stopPropagation(); setRenaming({ kind: "meso", id: m.id }); }}
                       >
                         {soft(m.name)}
@@ -1038,6 +1047,17 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
                 </div>
               );
             })}
+            {pastBlocks.length > 0 && (
+              <select
+                className="cc-day-select cc-past"
+                aria-label="Past blocks"
+                value={pastBlocks.includes(meso) ? meso.id : ""}
+                onChange={(e) => { const m = pastBlocks.find((x) => x.id === e.target.value); if (m) openBlock(m); else openLanding(program); }}
+              >
+                <option value="">{pastBlocks.includes(meso) ? "Back to the current block" : `Past blocks (${pastBlocks.length})`}</option>
+                {[...pastBlocks].reverse().map((m) => <option key={m.id} value={m.id}>{soft(m.name)}, {m.weeks.length} wk{m.hidden ? " (hidden)" : ""}</option>)}
+              </select>
+            )}
             <button className="cc-dash-add" onClick={addMeso}>+ New mesocycle · same layout</button>
 
             {/* share this block with other coaches / import a shared one */}

@@ -168,6 +168,18 @@ export function dayDate(week: Week, weekday: number): string | null {
 }
 export const nextWeekStart = (startDate?: string) => (startDate ? addDays(startDate, 7) : undefined);
 
+/** A block whose last week is behind us. Never the running one, also not when nothing follows it. */
+export function blockIsOver(p: Program, m: Mesocycle, todayIso: string): boolean {
+  const current = weekForToday(p, todayIso);
+  return m.weeks.every((w) => w.id !== current && !!w.startDate && addDays(w.startDate, 6) < todayIso);
+}
+/** Where to land in a program: the block and week of today, else the last block. */
+export function landingWeek(p: Program, todayIso: string): { meso: Mesocycle; week: Week } {
+  const current = weekForToday(p, todayIso);
+  const meso = p.mesocycles.find((m) => m.weeks.some((w) => w.id === current)) ?? p.mesocycles[p.mesocycles.length - 1];
+  return { meso, week: meso.weeks.find((w) => w.id === current) ?? meso.weeks[meso.weeks.length - 1] };
+}
+
 /** The week that contains `todayIso` (latest dated week starting on/before it). */
 export function weekForToday(p: Program, todayIso: string): string | undefined {
   let chosen: { id: string; start: string } | undefined;

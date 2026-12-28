@@ -24,6 +24,7 @@ import { logWithConfirm } from "./bwLog";
 import { THEMES, getTheme, themeName, applyTheme, type Theme } from "./theme";
 import { icon } from "./icons";
 import { sessionPhoto } from "./sessionPhoto";
+import { meetIsOver } from "../../lib/data/meets";
 import { soft, softDate } from "./softText";
 import { openSheet, closeSheet, fillSheet, pop } from "./motion";
 
@@ -171,7 +172,7 @@ function applyModel(host: HTMLElement, model: DashboardModel) {
     if (ic) ic.innerHTML = icon(done ? "check" : rest ? "moon" : "go");
   }
   {
-    const mine = (model.competitions ?? []).filter((c) => (model.optedInComps ?? []).includes(c.id));
+    const mine = (model.competitions ?? []).filter((c) => (model.optedInComps ?? []).includes(c.id) && !meetIsOver(c.date));
     const nextMeet = mine.map((c) => c.date).filter((d) => d >= new Date().toISOString().slice(0, 10)).sort()[0];
     setText(host, "compTileSub", nextMeet ? `Next on ${new Date(`${nextMeet}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}` : mine.length ? `${mine.length} opted in` : "Find a meet");
   }
@@ -736,7 +737,7 @@ function mountCalendarWidget(host: HTMLElement, athleteId: string): () => void {
   const render = () => {
     const cells = getMonthFor(athleteId, view.y, view.m, today);
     const d = getDashboard(athleteId);
-    const comps = (d.competitions ?? []).filter((c) => (d.optedInComps ?? []).includes(c.id));
+    const comps = (d.competitions ?? []).filter((c) => (d.optedInComps ?? []).includes(c.id) && !meetIsOver(c.date, today));
     const compByDate: Record<string, { name: string; date: string }> = {};
     comps.forEach((c) => { compByDate[c.date] = c; });
     const hasTraining = cells.some((c) => c.date && (c.status === "training" || c.status === "logged"));

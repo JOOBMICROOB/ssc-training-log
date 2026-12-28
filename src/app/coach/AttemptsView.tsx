@@ -6,6 +6,7 @@ import { getClients } from "./coachData";
 import { removeAttemptPlan } from "../../lib/data/athleteData";
 import { notifyAthlete } from "../../lib/auth/coachAuth";
 import { getPlan, savePlan, autoWarmups, type AttemptPlan, type LiftKey, type Which, type AttemptStatus } from "./coachAttempts";
+import { meetIsOver } from "../../lib/data/meets";
 import { Avatar } from "./Avatar";
 
 /**
@@ -30,6 +31,10 @@ export function AttemptsView({ athleteId, athleteName, avatar }: { athleteId: st
   const rmOf = (p: string) => num(model.prs.find((x) => x.lift.startsWith(p))?.value ?? "");
   const rm = { squat: rmOf("SQUAT"), bench: rmOf("BENCH"), deadlift: rmOf("DEAD") };
   const meets = model.competitions.filter((c) => model.optedInComps.includes(c.id)).sort((a, b) => a.date.localeCompare(b.date));
+  const active = meets.filter((c) => !meetIsOver(c.date));
+  const past = meets.filter((c) => meetIsOver(c.date)).reverse(); // newest first
+  const [pastId, setPastId] = useState("");
+  const shown = [...past.filter((c) => c.id === pastId), ...active];
 
   return (
     <div className="cc-page">
@@ -45,11 +50,16 @@ export function AttemptsView({ athleteId, athleteName, avatar }: { athleteId: st
         </div>
       </div>
 
-      {meets.length === 0 ? (
-        <div className="cc-placeholder">Opt {athleteName} into a meet (Competing → Calendar) to plan attempts.</div>
-      ) : (
-        meets.map((c) => <AttemptCard key={c.id} athleteId={athleteId} athleteName={athleteName} compId={c.id} title={c.name} date={c.date} level={c.level} rm={rm} bw={bw} sex={sex} />)
+      {past.length > 0 && (
+        <select className="cc-day-select cc-past" aria-label="Past meets" value={pastId} onChange={(e) => setPastId(e.target.value)}>
+          <option value="">{pastId ? "Close past meet" : `Past meets (${past.length})`}</option>
+          {past.map((c) => <option key={c.id} value={c.id}>{c.name}, {new Date(`${c.date}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</option>)}
+        </select>
       )}
+      {active.length === 0 && (
+        <div className="cc-placeholder">Opt {athleteName} into a meet (Competing → Calendar) to plan attempts.</div>
+      )}
+      {shown.map((c) => <AttemptCard key={c.id} athleteId={athleteId} athleteName={athleteName} compId={c.id} title={c.name} date={c.date} level={c.level} rm={rm} bw={bw} sex={sex} />)}
     </div>
   );
 }
