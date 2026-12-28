@@ -1,3 +1,4 @@
+import { CHECKIN } from "./checkin";
 import { useState } from "react";
 import { removeWeighIn, saveWeighIn } from "../../../lib/data/athleteData";
 import { kgText } from "../../../lib/nutrition/calc";
@@ -26,11 +27,6 @@ export function WeighSheet({ date: start, onClose }: { date: string; onClose: ()
   );
 }
 
-export const CHECKIN: Record<CheckinField, { name: string; low?: string; high?: string; unit?: string; max?: number }> = {
-  sleep_hours: { name: "Hours of sleep", unit: "h", max: 16 }, sleep: { name: "Sleep quality", low: "Poor", high: "Great" }, energy: { name: "Energy", low: "Empty", high: "Full" }, hunger: { name: "Hunger", low: "None", high: "Very hungry" },
-  stress: { name: "Stress", low: "Calm", high: "A lot" }, recovery: { name: "Recovery", low: "Sore, tired", high: "Fresh" }, wellbeing: { name: "How you feel", low: "Low", high: "Great" },
-  steps: { name: "Steps", unit: "", max: 100000 }, cardio_min: { name: "Cardio", unit: "min", max: 600 }, resting_hr: { name: "Resting heart rate", unit: "bpm", max: 200 }, bp_sys: { name: "Blood pressure, upper", unit: "mmHg", max: 260 }, bp_dia: { name: "Blood pressure, lower", unit: "mmHg", max: 180 },
-};
 export function CheckinSheet({ date, onClose }: { date: string; onClose: () => void }) {
   const n = useNutri(), had = n.data.days.get(date)?.checkin ?? {}, [v, setV] = useState<Partial<Record<CheckinField, number | null>>>({ ...had }), fields = checkinFields(n.settings);
   return (

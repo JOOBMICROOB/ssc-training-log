@@ -8,7 +8,7 @@ import { currentWeekWindow, type Weekday } from "./adherence";
  * as the "now" marker, with a dotted linear run-out projecting the trend.
  */
 
-export type BwEntry = { date: string; kg: number; at?: number }; // date = ISO yyyy-mm-dd, at = ms epoch when logged
+export type BwEntry = { date: string; kg: number; at?: number; saved?: number }; // date = ISO yyyy-mm-dd, at = ms epoch on the scale, saved = when it was typed (if that differs)
 export type BwRange = "all" | "meso" | "week";
 
 const VB_H = 130;

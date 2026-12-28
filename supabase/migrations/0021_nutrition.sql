@@ -395,20 +395,29 @@ create policy nutri_foods_upd on nutri_foods for update
 
 -- 8) Functions the app calls -------------------------------------------------
 -- Totals per athlete per day, so a coach's overview reads one small row per day
--- instead of every diary line. Runs with the caller's own rights (RLS applies).
+-- instead of every diary line. Security definer with the same access rule as the
+-- table itself, checked once per ATHLETE instead of once per diary line: with a few
+-- weeks of diaries that is the difference between a handful and tens of thousands
+-- of checks on a small database.
 create or replace function nutri_day_totals(p_from date, p_to date, p_user uuid default null)
 returns table (user_id uuid, date date, items integer, kcal numeric, protein numeric, carbs numeric, fat numeric, fiber numeric)
-language sql stable security invoker set search_path = public as $$
+language sql stable security definer set search_path = public as $$
+  with mine as materialized (
+    select a.user_id from app_profiles a
+    where a.role = 'athlete' and (p_user is null or a.user_id = p_user)
+      and (a.user_id = auth.uid() or (a.nutrition and nutri_can_coach(a.user_id)))
+  )
   select e.user_id, e.date, count(*)::int,
          round(sum((e.nutrients ->> 'kcal')::numeric    * e.amount / e.basis), 2),
          round(sum((e.nutrients ->> 'protein')::numeric * e.amount / e.basis), 2),
          round(sum((e.nutrients ->> 'carbs')::numeric   * e.amount / e.basis), 2),
          round(sum((e.nutrients ->> 'fat')::numeric     * e.amount / e.basis), 2),
          round(sum(coalesce((e.nutrients ->> 'fiber')::numeric, 0) * e.amount / e.basis), 2)
-  from nutri_entries e
-  where not e.deleted and e.date between p_from and p_to and (p_user is null or e.user_id = p_user)
+  from nutri_entries e join mine m on m.user_id = e.user_id
+  where not e.deleted and e.date between p_from and p_to
   group by e.user_id, e.date;
 $$;
+revoke execute on function nutri_day_totals(date, date, uuid) from public;
 grant execute on function nutri_day_totals(date, date, uuid) to authenticated;
 
 -- The right to be forgotten: an athlete wipes their own nutrition data for good.

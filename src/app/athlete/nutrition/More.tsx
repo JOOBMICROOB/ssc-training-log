@@ -3,7 +3,7 @@ import { kcalText, kgText, nextPlan, planOn, uid } from "../../../lib/nutrition/
 import { DAY_TYPE_LABEL, phaseLabel, type CheckinField, type DayType, type Plan, type Targets } from "../../../lib/nutrition/types";
 import { getSession, signOut } from "../../../lib/auth/authClient";
 import { applyTheme, getTheme, THEMES } from "../theme";
-import { CHECKIN } from "./DaySheets";
+import { CHECKIN } from "./checkin";
 import { checkinFields, longDate, useNutri } from "./state";
 import { I, Sheet, SheetHead } from "./ui";
 

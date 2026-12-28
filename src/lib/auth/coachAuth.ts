@@ -123,6 +123,21 @@ export async function startCoachSync(coachUserId: string): Promise<CoachAthlete[
 }
 
 /**
+ * Roster of a coach who only does Nutrition: their own and shared athletes that have
+ * the module, read-only (their account can't change training; the database checks it).
+ */
+export async function startNutritionCoachSync(coachUserId: string): Promise<CoachAthlete[]> {
+  enableCoachSync();
+  const [profs, shares] = await Promise.all([fetchAthleteProfiles(), cs.from("app_shared_athletes").select("athlete_user_id").eq("coach_user_id", coachUserId)]);
+  const sharedIds = new Set((shares.data ?? []).map((s) => s.athlete_user_id));
+  const list = profs
+    .filter((r) => (r as Record<string, unknown>).nutrition && (r.coach_user_id === coachUserId || sharedIds.has(r.user_id)))
+    .map((r): CoachAthlete => ({ athleteId: r.code, userId: r.user_id, name: r.name, ownerId: r.coach_user_id ?? null, owned: r.coach_user_id === coachUserId, shared: sharedIds.has(r.user_id), nutrition: true }));
+  await hydrateAthletesReadonly(list);
+  return list;
+}
+
+/**
  * Nutritionist-side roster: every athlete flagged `nutrition` (RLS returns only
  * those to a nutritionist). Connected READ-ONLY — the nutritionist follows the
  * published programs + logs but can't write anything (no write policy either).

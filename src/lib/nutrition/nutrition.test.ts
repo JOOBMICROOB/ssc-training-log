@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addDays, amountText, carbsFor, dayTypeOn, foodItem, itemNutrients, kcalText, litres, macroKcal, parseNum, planOn, recipeItem, signed, sum, targetKcal, targetsOf, totalsByDay, uid, weekStart } from "./calc";
+import { lastMeal, recentItems } from "./suggest";
 import { eanCheckDigit, eanProblem, normalizeEan } from "./ean";
 import { emptyFood, findDouble, foodErrors, foodWarnings, parseCsv, readFoods, searchFoods, writeFoods } from "./foods";
 import { flags, logState, maintenance, report, weekText, type AthleteData } from "./insights";
@@ -152,5 +153,16 @@ describe("insights", () => {
   it("writes the week in plain sentences", () => {
     const t = weekText(report(data({ totals: days(() => 2050), weights: line(14, (i) => 80 - i * 0.05) }), addDays(TODAY, -7), addDays(TODAY, -1), TODAY)).join(" ");
     expect(t).toContain("7 of 7 days fully logged."); expect(t).toContain("target 2000. On target 7 of 7"); expect(t).toContain("kg on the week before");
+  });
+});
+
+describe("what is offered first", () => {
+  const line = (name: string, date: string, meal: string, amount = 100, over: Partial<Entry> = {}): Entry => ({ id: `${name}${date}${meal}${amount}`, user_id: "u", date, meal, sort: 1, food_id: name, recipe_id: null, name, brand: "", amount, unit: "g", basis: 100, nutrients: { kcal: 100, protein: 1, carbs: 1, fat: 1 }, serving_size: null, serving_label: "", deleted: false, client_at: 1, ...over });
+  it("the habits of this meal come first, once each, with the last amount", () => {
+    const list = [line("Oats", "2026-06-01", "breakfast", 60), line("Oats", "2026-06-03", "breakfast", 80), line("Rice", "2026-06-03", "dinner", 90), line("Gone", "2026-06-03", "breakfast", 10, { deleted: true })];
+    const r = recentItems(list, "breakfast", "2026-06-04"); expect(r[0].name).toBe("Oats"); expect(r[0].amount).toBe(80); expect(r.filter((x) => x.name === "Oats")).toHaveLength(1); expect(r.some((x) => x.name === "Gone")).toBe(false);
+  });
+  it("offers the last time this meal was logged, never the day itself", () => {
+    const list = [line("A", "2026-06-01", "lunch"), line("B", "2026-06-03", "lunch"), line("C", "2026-06-04", "lunch")]; expect(lastMeal(list, "lunch", "2026-06-04")!.date).toBe("2026-06-03"); expect(lastMeal(list, "dinner", "2026-06-04")).toBeNull();
   });
 });

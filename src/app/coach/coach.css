@@ -92,6 +92,11 @@
 .cc-refreshing svg { animation: cc-spin .8s linear infinite; }
 @keyframes cc-spin { to { transform: rotate(360deg); } }
 
+/* Training | Nutrition: two environments, one account */
+.cc-module { flex: none; display: flex; gap: 4px; padding: 4px; border-radius: 16px; background: var(--n-soft); }
+.cc-module button { min-height: 36px; padding: 6px 14px; border: 0; border-radius: 12px; background: none; color: var(--n-ink2); font: 500 14.5px/1.2 var(--n-f); }
+.cc-module button[aria-pressed="true"] { background: var(--n-btn); color: var(--n-on-btn); font-weight: 600; }
+
 /* athlete switcher + account menu */
 .cc-athlete-switch { position: relative; }
 .cc-athlete-chip {

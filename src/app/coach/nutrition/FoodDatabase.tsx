@@ -1,0 +1,140 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { fineText, kcalText } from "../../../lib/nutrition/calc";
+import { eanProblem, normalizeEan } from "../../../lib/nutrition/ean";
+import { CATEGORIES, emptyFood, findDouble, foodErrors, foodKey, foodWarnings, readFoods, searchFoods, writeFoods, type FoodDraft, type ImportRow } from "../../../lib/nutrition/foods";
+import type { Food } from "../../../lib/nutrition/types";
+import { localIso, uid } from "../../../lib/nutrition/calc";
+import { photoToDataUrl } from "../../athlete/nutrition/photo";
+import { Scanner } from "../../athlete/nutrition/Scanner";
+import { showToast } from "../../athlete/toast";
+import { getAthleteUserId, type ClientRow } from "../coachData";
+import { Icon } from "../Icon";
+import { Menu, MenuItem } from "../Menu";
+import { Modal } from "../ProgramModals";
+import { NumIn, useCoach } from "./shared";
+
+type Show = "active" | "archived" | "test" | "double" | "athletes";
+const num = (f: Food): Food => ({ ...f, kcal: +f.kcal, protein: +f.protein, carbs: +f.carbs, fat: +f.fat, sat_fat: f.sat_fat == null ? null : +f.sat_fat, sugars: f.sugars == null ? null : +f.sugars, fiber: f.fiber == null ? null : +f.fiber, salt: f.salt == null ? null : +f.salt, package_size: f.package_size == null ? null : +f.package_size, serving_size: f.serving_size == null ? null : +f.serving_size });
+
+export function FoodDatabase({ clients }: { clients: ClientRow[] }) {
+  const c = useCoach(), v = c.foods.snapshot(), [q, setQ] = useState(""), [cat, setCat] = useState(""), [show, setShow] = useState<Show>("active"), [edit, setEdit] = useState<{ food: Food | null; draft?: FoodDraft } | null>(null), [incoming, setIncoming] = useState(false), [scan, setScan] = useState(false), [limit, setLimit] = useState(60), [mine, setMine] = useState<Food[]>([]), field = useRef<HTMLInputElement>(null);
+  useEffect(() => { void c.foods.sync(true); }, [c]);
+  const ids = clients.map((x) => getAthleteUserId(x.athleteId)).filter((x): x is string => !!x).join();
+  useEffect(() => { let on = true; void c.athleteFoods(ids ? ids.split(",") : []).then((l) => on && setMine(l.map(num))); return () => { on = false; }; }, [ids, v]);
+  const every = useMemo(() => c.foods.every().map(num), [v]), active = every.filter((f) => !f.archived);
+  const doubles = useMemo(() => { const by = new Map<string, Food[]>(); for (const f of active) { const k = foodKey(f); by.set(k, [...(by.get(k) ?? []), f]); } return [...by.values()].filter((l) => l.length > 1).flat(); }, [v]);
+  const pool = show === "archived" ? every.filter((f) => f.archived) : show === "test" ? active.filter((f) => f.is_test) : show === "double" ? doubles : show === "athletes" ? mine : active;
+  const code = normalizeEan(q), list = useMemo(() => {
+    const p = cat ? pool.filter((f) => (f.category || "Other") === cat) : pool;
+    if (code) return p.filter((f) => f.barcode === code);
+    if (!q.trim()) return [...p].sort((a, b) => (show === "double" ? foodKey(a).localeCompare(foodKey(b)) : a.name.localeCompare(b.name)));
+    return searchFoods(p.map((f) => ({ ...f, archived: false })), q, new Map(), 500).map((f) => pool.find((x) => x.id === f.id)!);
+  }, [pool, q, cat, code, show]);
+  const cats = [...new Set(pool.map((f) => f.category || "Other"))].sort(), tests = active.filter((f) => f.is_test).length;
+  const fresh = (draft: Partial<FoodDraft> = {}) => setEdit({ food: null, draft: { ...emptyFood(), ...draft } });
+  // A barcode scanner on the desk types the numbers and presses Enter: straight to the product, or to a new one.
+  const enter = () => { if (!code) return; const f = c.foods.byBarcode(code); if (f) setEdit({ food: num(f) }); else fresh({ barcode: code }); setQ(""); };
+  const download = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([writeFoods(list)], { type: "text/csv;charset=utf-8" })); a.download = `foods-${localIso()}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+  const archive = async (f: Food, archived: boolean) => { const { client_at: _c, updated_at: _u, owner: _o, image: _i, ...rest } = f; const bad = await c.saveFood({ ...rest, archived }); showToast(bad ?? (archived ? `${f.name} archived` : `${f.name} is back`)); };
+  return (
+    <div className="cc-page">
+      <div className="cc-head-row">
+        <div><h1>Food database</h1><p className="cc-sub">Our own products, used by every athlete with Nutrition. Changing a product never changes what is already in a diary.</p></div>
+        <div className="cc-stats"><div className="cc-stat"><span className="cc-stat-k">Products</span><span className="cc-stat-v">{active.length}</span></div><div className="cc-stat"><span className="cc-stat-k">With a barcode</span><span className="cc-stat-v">{active.filter((f) => f.barcode).length}</span></div>{tests > 0 && <div className="cc-stat"><span className="cc-stat-k">Test products</span><span className="cc-stat-v">{tests}</span></div>}</div>
+      </div>
+      <form className="cn-find" onSubmit={(e) => { e.preventDefault(); enter(); }}>
+        <input ref={field} className="cc-db-search" autoFocus placeholder="Search a product or brand, or scan a barcode" aria-label="Search products" value={q} onChange={(e) => { setQ(e.target.value); setLimit(60); }} />
+        <button type="button" className="cc-xbtn" onClick={() => setScan(true)}><Icon name="scan" className="sm" />Scan</button>
+        <select className="cc-sel" aria-label="Category" value={cat} onChange={(e) => setCat(e.target.value)}><option value="">All categories</option>{cats.map((x) => <option key={x}>{x}</option>)}</select>
+        <button type="button" className="cc-xbtn" onClick={() => setIncoming(true)}>Import</button><button type="button" className="cc-xbtn" onClick={download} disabled={!list.length}>Export {list.length}</button>
+        <button type="button" className="cc-mini cc-mini-solid" onClick={() => fresh(code ? { barcode: code } : { name: q.trim() })}>New product</button>
+      </form>
+      <div className="cc-chips">{([["active", "In use"], ["athletes", `Made by athletes (${mine.length})`], ["double", `Possible doubles (${doubles.length})`], ["test", `Test products (${tests})`], ["archived", "Archived"]] as [Show, string][]).map(([k, t]) => <button key={k} className="cc-chip" aria-current={show === k} onClick={() => { setShow(k); setLimit(60); }}>{t}</button>)}</div>
+      {show === "athletes" && <p className="cc-sub">Products athletes typed in themselves. Check the label and add the good ones to the database for everyone.</p>}
+      {code && !list.length ? <div className="cc-panel" style={{ marginTop: 18, maxWidth: 520 }}><b>Barcode {code} isn't in the database yet.</b><div className="cn-acts"><button className="cc-mini" onClick={() => { fresh({ barcode: code }); setQ(""); }}>Add this product</button></div></div>
+        : /^\d{6,}$/.test(q.replace(/\s/g, "")) && eanProblem(q) ? <p className="cn-info">{eanProblem(q)}</p>
+        : !list.length ? <p className="cc-sub" style={{ marginTop: 22 }}>{c.foods.loaded ? "Nothing here." : "Loading…"}</p>
+        : <div className="cn-scroll"><table className="cn-table cn-foods n-num"><thead><tr><th>Product</th><th>Category</th><th>Barcode</th><th>Serving</th><th>kcal</th><th>Protein</th><th>Carbs</th><th>Fat</th><th /></tr></thead><tbody>
+          {list.slice(0, limit).map((f) => <tr key={f.id}><td><button className="cn-name" onClick={() => (show === "athletes" ? setEdit({ food: null, draft: { ...f, id: uid(), source: "athlete" } }) : setEdit({ food: f }))}><b>{f.name}</b>{f.is_test && <span className="cn-tag warn">Test</span>}<span className="cc-cell-s">{f.brand || "No brand"}</span></button></td><td>{f.category || "—"}</td><td>{f.barcode ?? "—"}</td><td>{f.serving_size ? `${f.serving_label || "Serving"}, ${fineText(f.serving_size)} ${f.unit}` : "—"}</td><td>{kcalText(f.kcal)}</td><td>{fineText(f.protein)}</td><td>{fineText(f.carbs)}</td><td>{fineText(f.fat)}</td><td>
+            {show === "athletes" ? <button className="cc-xbtn" onClick={() => setEdit({ food: null, draft: { ...f, id: uid(), source: "athlete" } })}>Check</button> : <Menu button={<Icon name="more" className="sm" />} title={`More for ${f.name}`}>{(close) => <><MenuItem icon="edit" onClick={() => { close(); setEdit({ food: f }); }}>Edit</MenuItem><MenuItem icon="copy" hint="For another size or flavour" onClick={() => { close(); setEdit({ food: null, draft: { ...f, id: uid(), barcode: null, image: null, is_test: false } }); }}>Duplicate</MenuItem><MenuItem icon={f.archived ? "redo" : "hide"} hint={f.archived ? undefined : "Diaries keep their numbers"} onClick={() => { close(); void archive(f, !f.archived); }}>{f.archived ? "Put back in use" : "Archive"}</MenuItem></>}</Menu>}
+          </td></tr>)}
+        </tbody></table><p className="cc-cell-s">Values per 100 g or 100 ml.</p>{list.length > limit && <button className="cc-xbtn" onClick={() => setLimit(limit + 100)}>Show more ({list.length - limit})</button>}</div>}
+      {edit && <FoodEditor key={edit.food?.id ?? edit.draft?.id} food={edit.food} draft={edit.draft} onClose={(msg) => { setEdit(null); if (msg) showToast(msg); field.current?.focus(); }} onOpen={(f) => setEdit({ food: num(f) })} />}
+      {incoming && <Importer onClose={() => setIncoming(false)} />}
+      {scan && <Scanner onClose={() => setScan(false)} onCode={(ean) => { setScan(false); const f = c.foods.byBarcode(ean); if (f) setEdit({ food: num(f) }); else fresh({ barcode: ean }); }} />}
+    </div>
+  );
+}
+
+function FoodEditor({ food, draft, onClose, onOpen }: { food: Food | null; draft?: FoodDraft; onClose: (msg?: string) => void; onOpen: (f: Food) => void }) {
+  const c = useCoach(), [f, setF] = useState<FoodDraft>(() => ({ ...(food ?? draft ?? emptyFood()) })), [tried, setTried] = useState(false), [busy, setBusy] = useState(false), [bad, setBad] = useState(""), [image, setImage] = useState<string | null | undefined>(food ? undefined : draft?.image ?? undefined), [shown, setShown] = useState<string | null>(draft?.image ?? null);
+  useEffect(() => { if (food) void c.foods.image(food.id).then((x) => setShown((s) => s ?? x)); }, [food?.id]);
+  const set = <K extends keyof FoodDraft>(k: K, v: FoodDraft[K]) => setF((o) => ({ ...o, [k]: v }));
+  const errors = foodErrors(f), warnings = foodWarnings(f), double = findDouble(f, c.foods.list());
+  const save = async (again: boolean) => {
+    setTried(true); if (errors.length || double?.by === "barcode") return;
+    setBusy(true); setBad("");
+    const { image: _i, client_at: _c, updated_at: _u, owner: _o, ...rest } = f as Food;
+    const err = await c.saveFood({ ...rest, name: f.name.trim(), brand: f.brand.trim(), serving_label: f.serving_label.trim(), package_label: f.package_label.trim(), barcode: f.barcode ? normalizeEan(f.barcode) : null, source: f.source || "coach", ...(image !== undefined ? { image } : {}) });
+    setBusy(false);
+    if (err) { setBad(err); return; }
+    if (again) { showToast(`${f.name} saved`); setF({ ...emptyFood(), brand: f.brand, category: f.category, unit: f.unit }); setImage(undefined); setShown(null); setTried(false); } else onClose(`${f.name} saved`);
+  };
+  const photo = async (file?: File) => { if (!file) return; const u = await photoToDataUrl(file); if (u) { setImage(u); setShown(u); } else setBad("This picture couldn't be read."); };
+  const text = (k: "name" | "brand" | "package_label" | "serving_label", label: string, o: { ph?: string; opt?: boolean; max?: number } = {}) => <div className="cn-num"><label htmlFor={`cf-${k}`}>{label}{o.opt && <span> optional</span>}</label><input id={`cf-${k}`} className="cc-db-search" maxLength={o.max ?? 120} placeholder={o.ph} value={f[k]} autoFocus={k === "name" && !f.name} onChange={(e) => set(k, e.target.value)} /></div>;
+  return (
+    <div className="cn-wide-modal"><Modal title={food ? "Edit product" : "New product"} sub={food ? "Diaries keep the values they were logged with." : "Take the numbers from the label, per 100 g or 100 ml."} onClose={() => onClose()}>
+      <form className="cn-form" onSubmit={(e) => { e.preventDefault(); void save(false); }}>
+        <div className="cn-cols">{text("name", "Name")}{text("brand", "Brand", { opt: true })}<div className="cn-num"><label htmlFor="cf-cat">Category</label><select id="cf-cat" className="cc-db-search" value={f.category} onChange={(e) => set("category", e.target.value)}><option value="">Choose</option>{[...new Set([...CATEGORIES, f.category].filter(Boolean))].map((x) => <option key={x}>{x}</option>)}</select></div></div>
+        <div className="cn-cols"><div className="cn-num"><label htmlFor="cf-code">Barcode <span>optional</span></label><input id="cf-code" className="cc-db-search" inputMode="numeric" value={f.barcode ?? ""} onChange={(e) => set("barcode", e.target.value.replace(/[^\d ]/g, "") || null)} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} />{f.barcode && <small>{normalizeEan(f.barcode) ? "Valid EAN" : eanProblem(f.barcode)}</small>}</div>
+          <div className="cn-num"><label htmlFor="cf-unit">Measured in</label><select id="cf-unit" className="cc-db-search" value={f.unit} onChange={(e) => set("unit", e.target.value as "g" | "ml")}><option value="g">Grams</option><option value="ml">Millilitres</option></select></div>
+          <div className="cn-photo">{shown ? <img src={shown} alt="" /> : <span className="cc-cell-s">No photo</span>}<label className="cc-xbtn">{shown ? "Change" : "Add photo"}<input type="file" accept="image/*" hidden onChange={(e) => void photo(e.target.files?.[0])} /></label>{shown && <button type="button" className="cn-link" onClick={() => { setImage(null); setShown(null); }}>Remove</button>}</div></div>
+        <b className="cn-k">Per 100 {f.unit}</b>
+        <div className="cn-line eight"><NumIn label="Calories" unit="kcal" value={f.kcal} onValue={(n) => set("kcal", n ?? NaN)} bad={tried && !Number.isFinite(f.kcal)} /><NumIn label="Fat" unit="g" value={f.fat} onValue={(n) => set("fat", n ?? NaN)} bad={tried && !Number.isFinite(f.fat)} /><NumIn label="Saturated" unit="g" value={f.sat_fat} onValue={(n) => set("sat_fat", n)} /><NumIn label="Carbs" unit="g" value={f.carbs} onValue={(n) => set("carbs", n ?? NaN)} bad={tried && !Number.isFinite(f.carbs)} /><NumIn label="Sugars" unit="g" value={f.sugars} onValue={(n) => set("sugars", n)} /><NumIn label="Fibre" unit="g" value={f.fiber} onValue={(n) => set("fiber", n)} /><NumIn label="Protein" unit="g" value={f.protein} onValue={(n) => set("protein", n ?? NaN)} bad={tried && !Number.isFinite(f.protein)} /><NumIn label="Salt" unit="g" value={f.salt} onValue={(n) => set("salt", n)} /></div>
+        <div className="cn-cols four">{text("serving_label", "One serving is", { ph: "slice, pot, scoop", opt: true, max: 60 })}<NumIn label="Serving size" optional unit={f.unit} value={f.serving_size} onValue={(n) => set("serving_size", n)} />{text("package_label", "Pack", { ph: "box, bottle, 6 x 125 g", opt: true, max: 60 })}<NumIn label="Pack size" optional unit={f.unit} value={f.package_size} onValue={(n) => set("package_size", n)} /></div>
+        {f.is_test && <label className="cn-check"><input type="checkbox" checked onChange={() => set("is_test", false)} />Test product. Untick when the values are checked and real.</label>}
+        {double && <p className={`cn-warn${double.by === "barcode" ? " bad" : ""}`}>{double.by === "barcode" ? "This barcode is already on" : "Looks like the same product as"} {double.food.name}{double.food.brand ? `, ${double.food.brand}` : ""}. <button type="button" className="cn-link" onClick={() => onOpen(double.food)}>Open it</button></p>}
+        {!errors.length && warnings.map((x) => <p key={x} className="cn-warn">{x}</p>)}
+        {tried && errors.map((x) => <p key={x} className="cn-warn bad">{x}</p>)}{bad && <p className="cn-warn bad" role="alert">{bad}</p>}
+        <div className="cc-modal-foot"><button type="button" className="cc-xbtn" onClick={() => onClose()}>Cancel</button>{!food && <button type="button" className="cc-mini" disabled={busy} onClick={() => void save(true)}>Save and add another</button>}<button className="cc-mini cc-mini-solid" disabled={busy}>{busy ? "Saving…" : "Save"}</button></div>
+      </form>
+    </Modal></div>
+  );
+}
+
+const TEMPLATE = "name;brand;barcode;category;unit;package_size;package_label;serving_size;serving_label;kcal;fat;sat_fat;carbs;sugars;fiber;protein;salt\r\n";
+function Importer({ onClose }: { onClose: () => void }) {
+  const c = useCoach(), [rows, setRows] = useState<ImportRow[] | null>(null), [problem, setProblem] = useState(""), [update, setUpdate] = useState(false), [busy, setBusy] = useState(0), [test, setTest] = useState(false);
+  const read = async (f?: File) => {
+    if (!f) return; setProblem("");
+    if (/\.xlsx?$/i.test(f.name)) { setProblem("Save the sheet as CSV first: in Excel, File, Save as, CSV."); return; }
+    const buf = await f.arrayBuffer(); let text: string;
+    try { text = new TextDecoder("utf-8", { fatal: true }).decode(buf); } catch { text = new TextDecoder("windows-1252").decode(buf); } // Excel on Windows
+    const r = readFoods(text, c.foods.every().map(num)); setProblem(r.problem ?? ""); setRows(r.problem ? null : r.rows);
+  };
+  const wrong = rows?.filter((r) => r.errors.length) ?? [], ok = rows?.filter((r) => !r.errors.length) ?? [], known = ok.filter((r) => r.double), fresh = ok.filter((r) => !r.double), odd = ok.filter((r) => r.warnings.length), n = fresh.length + (update ? known.length : 0);
+  const go = async () => {
+    setBusy(1);
+    const list = [...fresh.map((r) => r.food), ...(update ? known.map((r) => ({ ...r.food, id: r.double!.food.id })) : [])].map((f) => ({ ...f, is_test: test, source: f.source || "import" }));
+    // Two lines for the same product: the last one counts.
+    const once = [...new Map(list.map((f) => [f.id, f])).values()], r = await c.importFoods(once, setBusy);
+    setBusy(0);
+    if (r.problem) { setProblem(`${r.saved} saved. Then: ${r.problem}`); setRows(null); } else { showToast(`${r.saved} products saved`); onClose(); }
+  };
+  const template = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\uFEFF", TEMPLATE], { type: "text/csv" })); a.download = "foods-template.csv"; a.click(); };
+  return (
+    <div className="cn-wide-modal"><Modal title="Import products" sub="A CSV file with one product per line, values per 100 g or 100 ml. Dutch and English column names both work. Nothing is saved until you press Import." onClose={onClose}>
+      <div className="cn-form">
+        <div className="cn-acts"><label className="cc-mini cc-mini-solid">Choose a file<input type="file" accept=".csv,.txt,text/csv" hidden onChange={(e) => { void read(e.target.files?.[0]); e.target.value = ""; }} /></label><button className="cc-xbtn" onClick={template}>Download an empty example</button></div>
+        {problem && <p className="cn-warn bad" role="alert">{problem}</p>}
+        {rows && <>
+          <div className="cn-facts n-num"><div><b>{fresh.length}</b><span>new</span></div><div><b>{known.length}</b><span>already in the database</span></div><div><b>{odd.length}</b><span>to check</span></div><div><b>{wrong.length}</b><span>with a mistake, left out</span></div></div>
+          {known.length > 0 && <label className="cn-check"><input type="checkbox" checked={update} onChange={(e) => setUpdate(e.target.checked)} />Also overwrite the {known.length} that already exist (photos stay)</label>}
+          <label className="cn-check"><input type="checkbox" checked={test} onChange={(e) => setTest(e.target.checked)} />These are test products</label>
+          {(wrong.length > 0 || odd.length > 0) && <div className="cn-scroll" style={{ maxHeight: 260 }}><table className="cn-table"><thead><tr><th>Line</th><th style={{ textAlign: "left" }}>Product</th><th style={{ textAlign: "left" }}>What to look at</th></tr></thead><tbody>{[...wrong, ...odd].slice(0, 200).map((r) => <tr key={r.line}><td>{r.line}</td><td style={{ textAlign: "left" }}>{r.food.name || "—"}</td><td style={{ textAlign: "left" }}>{[...r.errors, ...r.warnings].join(" ")}</td></tr>)}</tbody></table></div>}
+        </>}
+      </div>
+      <div className="cc-modal-foot"><button className="cc-xbtn" onClick={onClose}>Cancel</button><button className="cc-mini cc-mini-solid" disabled={!n || !!busy} onClick={() => void go()}>{busy ? `Saving ${busy > 1 ? busy : ""}…` : `Import ${n || ""}`}</button></div>
+    </Modal></div>
+  );
+}

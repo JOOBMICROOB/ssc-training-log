@@ -645,7 +645,7 @@ export function logBodyweight(athleteId: string, value: string, opts?: { overwri
 export function saveWeighIn(athleteId: string, date: string, kg: number, at = Date.now()): boolean {
   if (!isFinite(kg) || kg < 30 || kg > 300 || !/^\d{4}-\d\d-\d\d$/.test(date) || date > iso(new Date())) return false;
   const data = getDashboard(athleteId);
-  const bwEntries = [...data.bwEntries.filter((e) => e.date !== date), { date, kg, at }].sort((a, b) => a.date.localeCompare(b.date));
+  const bwEntries = [...data.bwEntries.filter((e) => e.date !== date), { date, kg, at, saved: Date.now() }].sort((a, b) => a.date.localeCompare(b.date));
   const last = bwEntries[bwEntries.length - 1];
   save(athleteId, { ...data, bwEntries, bodyweight: { ...data.bodyweight, value: `${fmtKg(last.kg)} kg`, tooltip: `${fmtKg(last.kg)} kg`, inputValue: fmtKg(last.kg) } });
   return true;
@@ -1671,12 +1671,14 @@ function mergeStamped<T extends { at: number }>(a: Record<string, T> | undefined
  *  a removed one stays away unless it was typed again later. */
 function mergeWeighIns(server: Partial<DashboardData>, incoming: DashboardData): BwEntry[] {
   const out = byKey(server.bwEntries, "date");
-  for (const e of incoming.bwEntries ?? []) { const was = out[e.date]; if (!was || !was.at || !e.at || e.at >= was.at) out[e.date] = e; }
+  // `at` = the moment on the scale (can be typed in later), `saved` = when it was typed.
+  const typed = (e: BwEntry) => e.saved ?? e.at ?? 0;
+  for (const e of incoming.bwEntries ?? []) { const was = out[e.date]; if (!was || !typed(was) || !typed(e) || typed(e) >= typed(was)) out[e.date] = e; }
   const removed = mergeClears(server.bwRemoved, incoming.bwRemoved) ?? {};
-  return Object.values(out).filter((e) => !removed[e.date] || (e.at ?? 0) > removed[e.date]).sort((a, b) => a.date.localeCompare(b.date));
+  return Object.values(out).filter((e) => !removed[e.date] || typed(e) > removed[e.date]).sort((a, b) => a.date.localeCompare(b.date));
 }
 
-function mergeDashboard(server: Partial<DashboardData>, incoming: DashboardData): DashboardData {
+export function mergeDashboard(server: Partial<DashboardData>, incoming: DashboardData): DashboardData {
   const obj = <K extends keyof DashboardData>(k: K) => ({ ...(server[k] as object), ...(incoming[k] as object) });
   // A blank/un-hydrated incoming (firstName still the "ATHLETE" placeholder) must
   // NEVER overwrite a real profile that's in the cloud — that's what reset everyone

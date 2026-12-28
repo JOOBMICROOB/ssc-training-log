@@ -1,0 +1,61 @@
+/* Nutrition in the coach console: coach.css does the look, this only adds what it lacks. */
+.cn h2 { font: 600 18px/1.3 var(--n-f); margin: 0; }
+.cn-row { display: grid; grid-template-columns: minmax(210px, 1.5fr) 110px minmax(120px, .9fr) minmax(130px, .9fr) minmax(80px, .6fr) minmax(90px, .7fr) minmax(170px, 1.3fr); gap: 18px; align-items: center; }
+.cn-head { margin-top: 22px; padding-bottom: 8px; font-size: 13px; color: var(--n-ink3); }
+.cn-item { min-height: 78px; padding: 12px 0; border-top: 1px solid var(--n-line); cursor: pointer; }
+.cn-item:hover b { color: var(--n-accent); }
+.cn-item .cc-person .cc-cell-s { display: block; }
+.cn-dots { display: flex; gap: 4px; margin-bottom: 4px; } .cn-dots i { width: 10px; height: 10px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--n-faint); } .cn-dots .full { background: var(--n-accent); box-shadow: none; } .cn-dots .part { background: linear-gradient(90deg, var(--n-accent) 50%, transparent 50%); box-shadow: inset 0 0 0 1.5px var(--n-accent); }
+.cn-flag { display: block; width: fit-content; padding: 4px 10px; border-radius: 10px; background: var(--n-soft); color: var(--n-ink2); font: 500 13.5px/1.35 var(--n-f); } .cn-flag + .cn-flag { margin-top: 5px; }
+.cn-flag.mid { background: var(--n-warnbg); color: var(--n-warn); } .cn-flag.hot { background: var(--n-badbg); color: var(--n-bad); }
+.cn-flags { display: flex; flex-wrap: wrap; gap: 6px; } .cn-flags .cn-flag + .cn-flag { margin: 0; }
+
+.cn-page { display: grid; grid-template-columns: minmax(0, 1fr) 350px; gap: 34px; margin-top: 26px; align-items: start; }
+.cn-main { min-width: 0; } .cn-side { display: grid; gap: 18px; }
+.cn-card { padding: 22px 0 30px; border-top: 1px solid var(--n-line); } .cn-main .cn-card:first-child { border-top: 0; padding-top: 0; }
+.cn-between { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; } .cn-h { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.cn-from { padding: 3px 9px; border-radius: 9px; font: 500 12.5px/1.3 var(--n-f); background: var(--n-soft); color: var(--n-ink3); } .cn-from.coach { background: var(--n-tint); color: var(--n-on-tint); } .cn-from.private { background: var(--n-warnbg); color: var(--n-warn); }
+.cn-tabs { flex-wrap: wrap; } .cn-tabs button { white-space: nowrap; } .cn-nav { margin: 12px 0 6px; } .cn-step { display: flex; align-items: center; gap: 4px; min-width: 210px; } .cn-step b { flex: 1; text-align: center; font-weight: 600; }
+.cn-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 34px; margin-top: 20px; align-items: start; }
+.cn-table { width: 100%; border-collapse: collapse; font-size: 15px; } .cn-table th { padding: 6px 0 8px 12px; font: 400 13px/1.3 var(--n-f); color: var(--n-ink3); text-align: right; } .cn-table td { padding: 9px 0 9px 12px; border-top: 1px solid var(--n-line); text-align: right; vertical-align: top; }
+.cn-table :is(th, td):first-child { padding-left: 0; text-align: left; } .cn-table b { font-weight: 600; } .cn-table .cc-cell-s { display: block; } .cn-table td.none { color: var(--n-faint); }
+.cn-diary .meal td { font-weight: 600; padding-top: 16px; } .cn-diary tbody:first-of-type .meal td { border-top: 0; } .cn-diary tfoot td { font-weight: 600; } .cn-diary .tgt td { font-weight: 400; color: var(--n-ink2); border-top: 0; padding-top: 0; }
+.cn-scroll { overflow-x: auto; margin-top: 10px; }
+.cn-k { font-weight: 600; } .cn-say { margin: 8px 0 0; color: var(--n-ink2); white-space: pre-wrap; overflow-wrap: anywhere; } .cn-big { font: 700 26px/1.3 var(--n-f); letter-spacing: -.02em; } .cn-big small { font: 500 15px/1 var(--n-f); letter-spacing: 0; }
+.cn-checks { margin-top: 26px; }
+.cn-facts { display: flex; flex-wrap: wrap; gap: 12px 34px; margin: 14px 0 6px; } .cn-facts b { display: block; font: 700 24px/1.25 var(--n-f); letter-spacing: -.02em; } .cn-facts span { font-size: 13px; color: var(--n-ink3); }
+.cn-plan { margin-top: 14px; padding: 16px; border-radius: 18px; background: var(--n-bg); } .cn-plan .cn-table { margin-top: 6px; font-size: 14.5px; } .cn-plan .cn-table td { padding: 7px 0 7px 8px; } .cn-plan .cn-table td:first-child { padding-left: 0; }
+.cn-tag { padding: 3px 9px; border-radius: 9px; background: var(--n-tint); color: var(--n-on-tint); font: 600 13px/1.3 var(--n-f); } .cn-tag.warn { margin-left: 8px; background: var(--n-warnbg); color: var(--n-warn); }
+.cn-acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; } .cn-acts label { display: inline-flex; align-items: center; cursor: pointer; }
+.cn-full { width: 100%; min-height: 44px !important; margin-top: 14px; }
+.cn button.cn-link { padding: 6px 0; border: 0; background: none; color: var(--n-accent); font: 500 14px/1.3 var(--n-f); text-align: left; } .cn .cn-bub .cn-link { margin-left: 10px; font-size: 13px; padding: 0; color: var(--n-ink3); } .cn small .cn-link { padding: 0; font-size: 13px; }
+.cn-notes { display: grid; gap: 10px; max-height: 340px; overflow-y: auto; margin: 14px 0; } .cn-bub { justify-self: start; max-width: 88%; padding: 10px 14px; border-radius: 16px; background: var(--n-bg); } .cn-bub.me { justify-self: end; background: var(--n-tint); } .cn-bub p { margin: 0 0 3px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cn textarea.cc-db-search { resize: vertical; }
+
+/* forms */
+.cn .cc-modal { width: min(94vw, 760px); } .cn-wide-modal .cc-modal { width: min(94vw, 860px); }
+.cn .cc-modal .cc-db-search { background-color: var(--n-soft); }
+.cn-form { display: grid; gap: 18px; margin-top: 18px; } .cn-form p { margin: 0; }
+.cn-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; } .cn-cols.two { grid-template-columns: 1fr 1fr; } .cn-cols.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.cn-num { min-width: 0; } .cn-num label { display: block; margin-bottom: 6px; font: 500 13.5px/1.3 var(--n-f); color: var(--n-ink2); } .cn-num label span { color: var(--n-ink3); font-weight: 400; } .cn-num small { display: block; margin-top: 5px; font-size: 13px; color: var(--n-ink3); }
+.cn-numbox { position: relative; display: block; } .cn-numbox input { padding-right: 42px; } .cn-numbox i { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-style: normal; font-size: 13px; color: var(--n-ink3); pointer-events: none; } .cn-numbox [aria-invalid="true"] { box-shadow: 0 0 0 2px var(--n-bad); }
+.cn-grid { display: grid; gap: 18px; } .cn-line { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 10px 12px; } .cn-line.eight { grid-template-columns: repeat(4, minmax(0, 1fr)); } .cn-line > b { grid-column: 1 / -1; font-weight: 600; margin-bottom: -4px; }
+.cn-sched { display: grid; gap: 10px; } .cn-week { display: flex; gap: 6px; } .cn-week button { width: 44px; height: 40px; border: 0; border-radius: 12px; background: var(--n-soft); color: var(--n-ink2); font: 500 14px/1 var(--n-f); } .cn-week button[aria-pressed="true"] { background: var(--n-btn); color: var(--n-on-btn); }
+.cn-check { display: inline-flex; align-items: center; gap: 9px; min-height: 32px; font-size: 15px; } .cn-check input { width: 19px; height: 19px; accent-color: var(--n-accent); }
+.cn .cn-warn, .cn .cn-info { margin-top: 12px; padding: 11px 15px; border-radius: 14px; background: var(--n-warnbg); color: var(--n-warn); font-size: 14.5px; } .cn .cn-info { background: var(--n-tint); color: var(--n-on-tint); } .cn .cn-warn.bad { background: var(--n-badbg); color: var(--n-bad); } .cn-form .cn-warn, .cn-form .cn-info { margin: 0; }
+.cn-photo { display: flex; align-items: center; gap: 10px; min-height: 68px; } .cn-photo img { width: 64px; height: 64px; object-fit: cover; border-radius: 14px; }
+
+/* food database */
+.cn-find { display: flex; gap: 8px; align-items: center; margin-top: 22px; flex-wrap: wrap; } .cn-find .cc-db-search { flex: 1 1 300px; width: auto; background: var(--n-soft); } .cn-find button { min-height: 42px; }
+.cn-foods td { vertical-align: middle; } .cn-foods :is(th, td):nth-child(-n+4) { text-align: left; } .cn-foods td:last-child { width: 44px; } .cn button.cn-name { padding: 0; border: 0; background: none; color: inherit; text-align: left; font: inherit; } .cn-name:hover b { color: var(--n-accent); }
+.cn-access { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 22px; align-items: start; } .cn-access .cn-card { border: 0; padding: 0; } .cn-access .cn-table :is(th, td):nth-child(n+2) { text-align: center; width: 90px; }
+
+@media (max-width: 1180px) {
+  .cn-page { grid-template-columns: 1fr; } .cn-wide { display: none; }
+  .cn-row { grid-template-columns: minmax(190px, 1.4fr) 100px 1fr 1fr .8fr 1.2fr; gap: 14px; }
+}
+@media (max-width: 860px) {
+  .cn-row { grid-template-columns: 1fr 1fr; gap: 10px 16px; } .cn-head { display: none; } .cn-item .cc-person { grid-column: 1 / -1; }
+  .cn-split, .cn-access { grid-template-columns: 1fr; } .cn-cols, .cn-cols.two, .cn-cols.four { grid-template-columns: 1fr 1fr; }
+  .cn .cc-bar { flex-wrap: wrap; }
+}

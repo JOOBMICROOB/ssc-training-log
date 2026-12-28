@@ -1,0 +1,42 @@
+import { createContext, useContext, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { getAthleteUserId } from "../coachData";
+import { kgText, localIso, parseNum } from "../../../lib/nutrition/calc";
+import type { CoachNutri, Person } from "../../../lib/nutrition/coach";
+import type { AthleteData } from "../../../lib/nutrition/insights";
+import { trainingSide, type TrainingSide } from "../../../lib/nutrition/training";
+import type { ClientRow } from "../coachData";
+
+export const CoachCtx = createContext<CoachNutri | null>(null);
+/** The coach's nutrition data; the screen redraws when it changes. */
+export function useCoach(): CoachNutri {
+  const c = useContext(CoachCtx)!;
+  useSyncExternalStore(c.subscribe, c.snapshot);
+  useSyncExternalStore(c.foods.subscribe, c.foods.snapshot);
+  return c;
+}
+export type View = { client: ClientRow; userId: string; person: Person; side: TrainingSide; data: AthleteData };
+/** One athlete: what they logged and what the coach set, next to their training side. */
+export function viewOf(c: CoachNutri, client: ClientRow): View | null {
+  const userId = getAthleteUserId(client.athleteId);
+  if (!userId) return null;
+  const person = c.person(userId), side = trainingSide(client.athleteId);
+  return { client, userId, person, side, data: { plans: person.plans, totals: person.totals, days: person.days, notes: person.notes, weights: side.weights, info: side.info, classLimit: side.classLimit, className: side.className, meet: side.meet } };
+}
+export const today = () => localIso();
+export const day = (iso: string, o: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" }) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", o);
+export const longDay = (iso: string) => day(iso, { day: "numeric", month: "long", ...(iso.slice(0, 4) === localIso().slice(0, 4) ? {} : { year: "numeric" }) });
+
+/** Where a number comes from: the athlete wrote it, the coach set it, or only coaches see it. */
+export const From = ({ who }: { who: "athlete" | "coach" | "private" }) => <span className={`cn-from ${who}`}>{who === "athlete" ? "Logged by athlete" : who === "coach" ? "Set by coach" : "Coaches only"}</span>;
+
+export function Tabs<T extends string>({ value, options, onPick, label }: { value: T; options: [T, string][]; onPick: (v: T) => void; label: string }) {
+  return <div className="cc-copy-seg cn-tabs" role="group" aria-label={label}>{options.map(([v, t]) => <button key={v} type="button" aria-current={v === value} aria-pressed={v === value} onClick={() => onPick(v)}>{t}</button>)}</div>;
+}
+/** Number field that takes comma or point. */
+export function NumIn({ label, value, onValue, unit, hint, optional, bad, width }: { label: string; value: number | null; onValue: (n: number | null) => void; unit?: string; hint?: ReactNode; optional?: boolean; bad?: boolean; width?: number }) {
+  const show = (n: number | null) => (n == null || Number.isNaN(n) ? "" : String(Math.round(n * 100) / 100).replace(".", ","));
+  const [text, setText] = useState(show(value)), typing = useRef(false), id = useId();
+  useEffect(() => { if (!typing.current) setText(show(value)); }, [value]);
+  return <div className="cn-num" style={width ? { width } : undefined}><label htmlFor={id}>{label}{optional && <span> optional</span>}</label><span className="cn-numbox"><input id={id} className="cc-db-search" inputMode="decimal" autoComplete="off" aria-invalid={bad} value={text} onFocus={(e) => { typing.current = true; e.currentTarget.select(); }} onBlur={() => { typing.current = false; setText(show(value)); }} onChange={(e) => { const t = e.target.value.replace(/[^\d.,-]/g, ""); setText(t); onValue(t.startsWith("-") ? (parseNum(t.slice(1)) == null ? null : -parseNum(t.slice(1))!) : parseNum(t)); }} />{unit && <i>{unit}</i>}</span>{hint && <small>{hint}</small>}</div>;
+}
+export const kg = (n: number) => `${kgText(n)} kg`;

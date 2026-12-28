@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { addDays, kcalText, kgText, litres, range, signed, weekStart } from "../../../lib/nutrition/calc";
+import { addDays, daysBetween, kcalText, kgText, litres, range, signed, weekStart } from "../../../lib/nutrition/calc";
 import { logState, maintenance, report, targetOn } from "../../../lib/nutrition/insights";
 import { changeOver } from "../../../lib/nutrition/weight";
 import type { CheckinField } from "../../../lib/nutrition/types";
-import { CHECKIN } from "./DaySheets";
+import { CHECKIN } from "./checkin";
 import { longDate, shortDate, useNutri } from "./state";
 import { DayBars, Empty, I, Seg, type Bar } from "./ui";
 
@@ -11,7 +11,7 @@ type Span = "week" | "month" | "block";
 type What = "kcal" | "protein" | "water";
 /** Averages over a period, next to what was planned. Only days that were really logged count. */
 export function Trends({ onDay }: { onDay: (d: string) => void }) {
-  const n = useNutri(), { today, side } = n, [span, setSpan] = useState<Span>("week"), [back, setBack] = useState(0), [what, setWhat] = useState<What>("kcal"), [table, setTable] = useState(false);
+  const n = useNutri(), { today, side } = n, [span, setSpan] = useState<Span>("week"), [back, setBack] = useState(() => (daysBetween(weekStart(today, side.startsOn), today) < 2 ? 1 : 0)) /* early in the week: last week says more */, [what, setWhat] = useState<What>("kcal"), [table, setTable] = useState(false);
   const blocks = side.blocks.filter((b) => b.from <= today).reverse();
   const [from, to, name] = useMemo((): [string, string, string] => {
     if (span === "week") { const s = addDays(weekStart(today, side.startsOn), -7 * back); return [s, addDays(s, 6), back === 0 ? "This week" : back === 1 ? "Last week" : `${longDate(s)} – ${longDate(addDays(s, 6))}`]; }
