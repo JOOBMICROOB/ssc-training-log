@@ -57,8 +57,9 @@ import { BlockNotesEditor } from "./BlockNotesEditor";
 import { rpeLoadRange } from "../../lib/calc/rpeChart";
 import { inferLift, nameInLiftFamily } from "../../lib/program/deriveRecords";
 import { noteHasContent } from "../../lib/program/blockNotes";
+import { soft } from "../athlete/softText";
 
-const LIFT_LABEL: Record<"squat" | "bench" | "deadlift", string> = { squat: "SQUAT", bench: "BENCH", deadlift: "DEADLIFT" };
+const LIFT_LABEL: Record<"squat" | "bench" | "deadlift", string> = { squat: "Squat", bench: "Bench", deadlift: "Deadlift" };
 const tons = (kg: number) => (kg >= 1000 ? `${(kg / 1000).toFixed(1)} t` : `${Math.round(kg)} kg`);
 const REP_RANGES = ["2-4", "4-6", "6-8", "8-10", "8-12", "10-12", "12-15", "15-20"];
 const RPE_OPTS = ["5", "5.5", "6", "6.5", "7", "7.5", "8", "8.5", "9", "9.5", "10"];
@@ -571,7 +572,7 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
               <input className="cc-in" list="reps-opts" value={ex.reps} onChange={(e) => ops.mut(ex.id, { reps: e.target.value })} />
             )}
             {isAmrap ? (
-              <div className="cc-in" style={{ display: "grid", placeItems: "center", color: "var(--muted)", font: "500 10px/1 var(--font-body)", letterSpacing: ".05em" }} title="AMRAP is RPE-based — enter the goal RPE in the Suggest column.">RPE</div>
+              <div className="cc-in" style={{ display: "grid", placeItems: "center", color: "var(--muted)", font: "500 13px/1 var(--font-body)" }} title="AMRAP is RPE-based — enter the goal RPE in the Suggest column.">RPE</div>
             ) : (
               <select
                 className="cc-in"
@@ -588,7 +589,7 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
             {isAmrap ? (
               <input className="cc-in" value={ex.value} placeholder="load kg" title="Fixed working load (kg) for the AMRAP set — the athlete logs the reps they hit." onChange={(e) => ops.mut(ex.id, { value: e.target.value })} />
             ) : ex.intensity === "failure" ? (
-              <div className="cc-in" style={{ display: "grid", placeItems: "center", color: "var(--muted)", font: "500 10px/1 var(--font-body)", letterSpacing: ".05em" }}>TO FAILURE</div>
+              <div className="cc-in" style={{ display: "grid", placeItems: "center", color: "var(--muted)", font: "500 13px/1 var(--font-body)" }}>To failure</div>
             ) : ex.intensity === "seconds" ? (
               <input className="cc-in" value={ex.value} placeholder="secs" onChange={(e) => ops.mut(ex.id, { value: e.target.value })} />
             ) : ex.intensity === "rpe" ? (
@@ -965,8 +966,7 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
             <div className="cc-side-k">Mesocycles</div>
             {current && (
               <div className="cc-current-chip">
-                <span className="cc-now-dot" />
-                <span>On now · <strong>{current.meso.name}</strong> · {current.week.name}</span>
+                <span>On now: <strong>{soft(current.meso.name)}</strong>, {soft(current.week.name).toLowerCase()}</span>
                 <button onClick={jumpToCurrent}>Jump</button>
               </div>
             )}
@@ -991,11 +991,11 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
                         onClick={() => { setMesoId(m.id); setWeekId(m.weeks[m.weeks.length - 1].id); }}
                         onDoubleClick={(e) => { e.stopPropagation(); setRenaming({ kind: "meso", id: m.id }); }}
                       >
-                        {m.name}
+                        {soft(m.name)}
                       </button>
                     )}
-                    <span style={{ font: "400 10px/1 var(--font-body)", color: "var(--muted)" }}>{m.weeks.filter((w) => !w.hidden).length} wk</span>
-                    <button className="cc-wk-del" title={m.hidden ? "Un-hide this block" : "Hide this block (keeps it, just declutters)"} style={{ fontSize: 12 }} onClick={() => toggleMesoHidden(m)}>{m.hidden ? "◉" : "⊘"}</button>
+                    <span style={{ font: "400 13px/1 var(--font-body)", color: "var(--muted)" }}>{m.weeks.filter((w) => !w.hidden).length} wk</span>
+                    <button className="cc-wk-del" title={m.hidden ? "Un-hide this block" : "Hide this block (keeps it, just declutters)"} style={{ fontSize: 13.5 }} onClick={() => toggleMesoHidden(m)}>{m.hidden ? "◉" : "⊘"}</button>
                     <button className="cc-wk-del" title="Remove this block" onClick={() => removeMeso(m)}>×</button>
                   </div>
                   {m.id === meso.id &&
@@ -1012,16 +1012,16 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
                               onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") setRenaming(null); }}
                             />
                           ) : (
-                            <span className="cc-wk-name" title="Double-click to rename" style={{ cursor: "text" }} onDoubleClick={(e) => { e.stopPropagation(); setRenaming({ kind: "week", id: w.id }); }}>{w.name}</span>
+                            <span className="cc-wk-name" title="Double-click to rename" style={{ cursor: "text" }} onDoubleClick={(e) => { e.stopPropagation(); setRenaming({ kind: "week", id: w.id }); }}>{soft(w.name)}</span>
                           )}
-                          {w.startDate && <span style={{ font: "400 9px/1 var(--font-body)", color: "var(--muted)" }}>{fmtShort(w.startDate)}</span>}
+                          {w.startDate && <span style={{ font: "400 12.5px/1 var(--font-body)", color: "var(--muted)" }}>{fmtShort(w.startDate)}</span>}
                         </div>
                         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                           {w.id === currentId && (
-                            <span className="cc-now-badge"><span className="cc-now-dot" style={{ boxShadow: "none" }} />ON NOW</span>
+                            <span className="cc-now-badge"><span className="cc-now-dot" style={{ boxShadow: "none" }} />On now</span>
                           )}
                           {(() => { const s = weekState(athleteId, w, live); return <span className={`cc-wk-status cc-st-${s}`}>{WEEK_STATE_LABEL[s]}</span>; })()}
-                          <button className="cc-wk-del" title={w.hidden ? "Un-hide this week" : "Hide this week"} style={{ fontSize: 11 }} onClick={(e) => { e.stopPropagation(); toggleWeekHidden(m, w); }}>{w.hidden ? "◉" : "⊘"}</button>
+                          <button className="cc-wk-del" title={w.hidden ? "Un-hide this week" : "Hide this week"} style={{ fontSize: 13 }} onClick={(e) => { e.stopPropagation(); toggleWeekHidden(m, w); }}>{w.hidden ? "◉" : "⊘"}</button>
                           <button className="cc-wk-del" title="Remove this week" onClick={(e) => { e.stopPropagation(); removeWeek(m, w); }}>×</button>
                         </div>
                       </div>
@@ -1047,7 +1047,7 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
                 className="cc-dash-add"
                 onClick={() => { shareProgram(meso, coachName); alert(`Shared "${meso.name}" to the coach library.`); }}
               >
-                ↗ Share “{meso.name}”
+                ↗ Share “{soft(meso.name)}”
               </button>
               {getSharedPrograms().length > 0 && (
                 <div style={{ marginTop: 10 }}>
@@ -1055,8 +1055,8 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
                   {getSharedPrograms().map((sp) => (
                     <div key={sp.id} className="cc-week-item" style={{ cursor: "default" }}>
                       <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
-                        <span className="cc-wk-name" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{sp.name}</span>
-                        <span style={{ font: "400 9px/1 var(--font-body)", color: "var(--muted)" }}>{sp.weeks} wk · {sp.author}</span>
+                        <span className="cc-wk-name" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{soft(sp.name)}</span>
+                        <span style={{ font: "400 12.5px/1 var(--font-body)", color: "var(--muted)" }}>{sp.weeks} wk · {sp.author}</span>
                       </div>
                       <button
                         className="cc-mini"
@@ -1079,7 +1079,7 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
 
           <div className="cc-meso">
             <div className="cc-side-k">Copy week forward</div>
-            <p style={{ font: "400 10.5px/1.4 var(--font-body)", color: "var(--muted)", margin: "0 0 8px" }}>
+            <p style={{ font: "400 13px/1.4 var(--font-body)", color: "var(--muted)", margin: "0 0 8px" }}>
               Write one week, then roll it out several — each week progressed from the one before.
             </p>
 
@@ -1121,21 +1121,21 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
               Copy → {copyN} {copyN === 1 ? "week" : "weeks"}
             </button>
             <button className="cc-dash-add" style={{ marginTop: 8 }} onClick={addDeload}>+ Back-off deload week</button>
-            <p style={{ font: "400 9.5px/1.4 var(--font-body)", color: "var(--muted)", margin: "8px 0 0" }}>
+            <p style={{ font: "400 12.5px/1.4 var(--font-body)", color: "var(--muted)", margin: "8px 0 0" }}>
               Deload drops one set off every back-down (keeps the top lift) and takes 1 RPE off.
             </p>
           </div>
 
           <div className="cc-meso">
             <div className="cc-side-k">Linear block · ramp W1 → last</div>
-            <p style={{ font: "400 10.5px/1.4 var(--font-body)", color: "var(--muted)", margin: "0 0 10px" }}>
+            <p style={{ font: "400 13px/1.4 var(--font-body)", color: "var(--muted)", margin: "0 0 10px" }}>
               Build identical weeks, then edit an exercise’s RPE or load in the <strong>last</strong> week — the weeks between fill in as an even ramp.
             </p>
             <button className="cc-chip" aria-current={linearFill} style={{ width: "100%", justifyContent: "center" }} onClick={() => setLinearFill((v) => !v)}>
               Auto-ramp on edit · {linearFill ? "on" : "off"}
             </button>
             <button className="cc-dash-add" style={{ marginTop: 8 }} onClick={() => buildIdenticalMany(copyN)}>+ Build {copyN} identical week{copyN === 1 ? "" : "s"} from this one</button>
-            <p style={{ font: "400 9.5px/1.4 var(--font-body)", color: "var(--muted)", margin: "8px 0 0" }}>
+            <p style={{ font: "400 12.5px/1.4 var(--font-body)", color: "var(--muted)", margin: "8px 0 0" }}>
               With auto-ramp on: e.g. Week 1 at RPE 6, type RPE 9 in the last week → 6 · 7 · 8 · 9. Or hit ⋯ on any exercise for a start→end ramp. Uses the “how many weeks” count above.
             </p>
           </div>
@@ -1150,15 +1150,15 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
           <div className="cc-build-head">
             <div>
               {onBack && (
-                <button className="cc-mini" style={{ marginBottom: 10, padding: "9px 14px", fontSize: 11 }} onClick={onBack}>‹ Back to program viewer</button>
+                <button className="cc-mini" style={{ marginBottom: 10, padding: "9px 14px", fontSize: 13 }} onClick={onBack}>‹ Back to program viewer</button>
               )}
               <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8 }}>
                 <Avatar src={avatar} name={athleteName} size={30} />
-                <span style={{ font: "600 13px/1 var(--font-heading)", letterSpacing: ".04em", color: "var(--navy)" }}>{athleteName}</span>
+                <span style={{ font: "600 14px/1 var(--font-heading)", color: "var(--navy)" }}>{athleteName}</span>
               </div>
               <div className="cc-build-title">
-                {meso.name} · {week.name}
-                {week.id === currentId && <span className="cc-now-badge" style={{ marginLeft: 10, verticalAlign: "middle" }}><span className="cc-now-dot" style={{ boxShadow: "none" }} />ON NOW</span>}
+                {soft(meso.name)}, {soft(week.name).toLowerCase()}
+                {week.id === currentId && <span className="cc-now-badge" style={{ marginLeft: 10, verticalAlign: "middle" }}><span className="cc-now-dot" style={{ boxShadow: "none" }} />On now</span>}
               </div>
               <div className="cc-build-meta" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                 {(() => { const s = weekState(athleteId, week, live); return <span className={`cc-wk-status cc-st-${s}`}>{WEEK_STATE_LABEL[s]}</span>; })()}
@@ -1180,20 +1180,20 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
                     </div>
                   ))}
                   <div className="cc-wk-metric cc-wk-metric-total">
-                    <div className="cc-wk-metric-lift">TOTAL</div>
+                    <div className="cc-wk-metric-lift">Total</div>
                     <div className="cc-wk-metric-row"><span>{tons(stats.totalVol)}</span><span>tonnage</span></div>
                   </div>
                 </div>
               )}
               <div style={{ marginTop: 8, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                <button className="cc-chip" aria-current={repRange} onClick={() => setRepRange((v) => !v)}>Rep ranges · {repRange ? "on" : "off"}</button>
-                {live && <button className="cc-chip" aria-current={showMaxes} onClick={() => setShowMaxes((v) => !v)}>RMs / maxes · {showMaxes ? "on" : "off"}</button>}
+                <button className="cc-chip" aria-current={repRange} onClick={() => setRepRange((v) => !v)}>Rep ranges</button>
+                {live && <button className="cc-chip" aria-current={showMaxes} onClick={() => setShowMaxes((v) => !v)}>RMs and maxes</button>}
                 {prevWeek && (
-                  <button className="cc-chip" aria-current={showDiff} onClick={() => setShowDiff((v) => !v)}>Changes vs {prevWeek.name} · {showDiff ? "on" : "off"}</button>
+                  <button className="cc-chip" aria-current={showDiff} onClick={() => setShowDiff((v) => !v)}>Changes vs {soft(prevWeek.name).toLowerCase()}</button>
                 )}
                 {prevWeek && showDiff && (
                   <span className={`cc-diff-count${totalChanges ? "" : " cc-diff-count-zero"}`}>
-                    {totalChanges ? `${totalChanges} change${totalChanges === 1 ? "" : "s"} vs ${prevWeek.name}` : `no changes vs ${prevWeek.name}`}
+                    {totalChanges ? `${totalChanges} change${totalChanges === 1 ? "" : "s"} vs ${soft(prevWeek.name).toLowerCase()}` : `no changes vs ${soft(prevWeek.name).toLowerCase()}`}
                   </span>
                 )}
               </div>
@@ -1204,41 +1204,41 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
                     padding: "9px 13px", borderRadius: 10,
                     background: "rgba(var(--a-accent-rgb, 89 128 166), 0.1)",
                     border: "1px solid rgb(var(--a-accent-rgb, 89 128 166))",
-                    font: "500 11.5px/1.4 var(--font-body)", color: "var(--navy)",
+                    font: "500 13px/1.4 var(--font-body)", color: "var(--navy)",
                   }}
                 >
                   <span style={{ fontWeight: 700 }}>⚡ Linear ramp is ON.</span>
                   <span>Edit an exercise’s RPE or load here and the earlier weeks fill in as an even ramp (W1 held as the start).</span>
-                  <button className="cc-mini" style={{ padding: "6px 12px", fontSize: 10 }} onClick={() => setLinearFill(false)}>Turn off</button>
+                  <button className="cc-mini" style={{ padding: "6px 12px", fontSize: 13 }} onClick={() => setLinearFill(false)}>Turn off</button>
                 </div>
               )}
               <label className="cc-week-date">
                 Week of
                 <input type="date" value={week.startDate ?? ""} onChange={(e) => setWeekDate(meso, week, e.target.value)} />
-                <span className="muted" style={{ font: "400 10px/1 var(--font-body)" }}>
-                  {week.startDate ? `starts ${WEEKDAY_NAME[startWeekday(week)!].toLowerCase()} · the week runs from here` : "pick any day — the week starts there"}
+                <span className="muted" style={{ font: "400 13px/1 var(--font-body)" }}>
+                  {week.startDate ? `starts ${WEEKDAY_NAME[startWeekday(week)!]} · the week runs from here` : "pick any day — the week starts there"}
                 </span>
               </label>
             </div>
             <div style={{ display: "flex", gap: 16, alignItems: "flex-start" }}>
               <MiniCalendar startDate={week.startDate} trainingWeekdays={trainingDays.map((d) => d.weekday)} onPick={(iso) => setWeekDate(meso, week, iso)} />
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                <button className="cc-mini cc-mini-solid" style={{ padding: "11px 16px", fontSize: 11 }} onClick={publish}>Publish week to athlete</button>
-                <button className="cc-mini" style={{ padding: "9px 16px", fontSize: 11 }} onClick={publishBlock}>Publish full block →</button>
+                <button className="cc-mini cc-mini-solid" style={{ padding: "11px 16px", fontSize: 13 }} onClick={publish}>Publish week to athlete</button>
+                <button className="cc-mini" style={{ padding: "9px 16px", fontSize: 13 }} onClick={publishBlock}>Publish full block →</button>
                 <button
                   className="cc-mini"
-                  style={{ padding: "10px 16px", fontSize: 11, background: "rgba(var(--a-accent-rgb, 89 128 166), 0.12)", borderColor: "rgb(var(--a-accent-rgb, 89 128 166))", color: "var(--navy)", fontWeight: 700 }}
+                  style={{ padding: "10px 16px", fontSize: 13, background: "rgba(var(--a-accent-rgb, 89 128 166), 0.12)", borderColor: "rgb(var(--a-accent-rgb, 89 128 166))", color: "var(--navy)", fontWeight: 700 }}
                   title="Copies this week out to several identical weeks, then you just edit the last week's RPE/loads and the weeks in between ramp automatically."
                   onClick={startLinearBlock}
                 >
                   ⚡ Build linear block (×{copyN})
                 </button>
-                <button className="cc-mini" style={{ padding: "9px 16px", fontSize: 11 }} onClick={() => copyForwardMany(copyN)}>Copy week forward (×{copyN})</button>
-                <button className="cc-mini" style={{ padding: "9px 16px", fontSize: 11 }} onClick={() => setCopyFrom(true)}>Copy from another athlete →</button>
+                <button className="cc-mini" style={{ padding: "9px 16px", fontSize: 13 }} onClick={() => copyForwardMany(copyN)}>Copy week forward (×{copyN})</button>
+                <button className="cc-mini" style={{ padding: "9px 16px", fontSize: 13 }} onClick={() => setCopyFrom(true)}>Copy from another athlete →</button>
                 {live && (
                   <button
                     className="cc-mini"
-                    style={{ padding: "9px 16px", fontSize: 11, color: "var(--bad, #b5534f)", borderColor: "color-mix(in srgb, var(--bad, #b5534f) 45%, transparent)" }}
+                    style={{ padding: "9px 16px", fontSize: 13, color: "var(--bad, #b5534f)", borderColor: "color-mix(in srgb, var(--bad, #b5534f) 45%, transparent)" }}
                     onClick={() => {
                       if (!confirm(`Unassign ${athleteName}'s program entirely?\n\nEvery published week is wiped — their app shows rest days (no sessions) until you publish a new block. Logged history, PRs and bodyweight are kept. This can't be undone.`)) return;
                       clearAthleteProgram(athleteId);
@@ -1256,7 +1256,7 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
             d.rest || (!d.exercises.length && !(d.cardio?.length)) ? (
               <div key={d.id} className={`cc-day${week.status === "published" ? " cc-day-published" : ""}${dayMeta(d.weekday).isToday ? " cc-day-today" : ""}`}>
                 <div className="cc-rest-day">
-                  <span className="cc-day-name">{WEEKDAY_NAME[d.weekday]}{dayMeta(d.weekday).isToday ? <span className="cc-today-tag">TODAY</span> : null}</span>
+                  <span className="cc-day-name">{WEEKDAY_NAME[d.weekday]}{dayMeta(d.weekday).isToday ? <span className="cc-today-tag">Today</span> : null}</span>
                   <span className="cc-day-sub">rest day{dayDate(week, d.weekday) ? ` · ${fmtDay(dayDate(week, d.weekday)!)}` : ""}</span>
                   <div className="cc-day-actions">
                     <button className="cc-xbtn" onClick={() => makeTraining(d.id)}>+ Make training day</button>
@@ -1273,7 +1273,7 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
                 onDrop={(e) => handleDrop(e, d.id)}
               >
                 <div className="cc-day-head">
-                  <span className="cc-day-name">{WEEKDAY_NAME[d.weekday]}{dayDate(week, d.weekday) ? ` · ${fmtDay(dayDate(week, d.weekday)!)}` : ""}{dayMeta(d.weekday).isToday ? <span className="cc-today-tag">TODAY</span> : null}{dayMeta(d.weekday).done ? <span className="cc-done-tag">✓ LOGGED</span> : null}</span>
+                  <span className="cc-day-name">{WEEKDAY_NAME[d.weekday]}{dayDate(week, d.weekday) ? ` · ${fmtDay(dayDate(week, d.weekday)!)}` : ""}{dayMeta(d.weekday).isToday ? <span className="cc-today-tag">Today</span> : null}{dayMeta(d.weekday).done ? <span className="cc-done-tag">Logged</span> : null}</span>
                   <span className="cc-day-sub">training day · {d.exercises.length} exercises · {d.exercises.reduce((a, e) => a + e.sets, 0)} sets</span>
                   <div className="cc-day-actions">
                     <select className="cc-day-select" value={d.weekday} onChange={(e) => moveDay(d.id, Number(e.target.value))} title="Move to weekday">
@@ -1354,7 +1354,7 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
                         <input className="cc-in" list="reps-opts" value={ex.reps} onChange={(e) => mutRow(d.id, ex.id, { reps: e.target.value })} />
                       )}
                       {isAmrap ? (
-                        <div className="cc-in" style={{ display: "grid", placeItems: "center", color: "var(--muted)", font: "500 10px/1 var(--font-body)", letterSpacing: ".05em" }} title="AMRAP is RPE-based — enter the goal RPE in the Suggest column.">RPE</div>
+                        <div className="cc-in" style={{ display: "grid", placeItems: "center", color: "var(--muted)", font: "500 13px/1 var(--font-body)" }} title="AMRAP is RPE-based — enter the goal RPE in the Suggest column.">RPE</div>
                       ) : (
                         <select
                           className="cc-in"
@@ -1373,7 +1373,7 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
                       {isAmrap ? (
                         <input className="cc-in" value={ex.value} placeholder="load kg" title="Fixed working load (kg) for the AMRAP set — the athlete logs the reps they hit at this weight." onChange={(e) => mutRow(d.id, ex.id, { value: e.target.value })} onBlur={() => linearAutoFill(d.id, ex.id, "value")} />
                       ) : ex.intensity === "failure" ? (
-                        <div className="cc-in" style={{ display: "grid", placeItems: "center", color: "var(--muted)", font: "500 10px/1 var(--font-body)", letterSpacing: ".05em" }} title="No target — the athlete pushes to failure.">TO FAILURE</div>
+                        <div className="cc-in" style={{ display: "grid", placeItems: "center", color: "var(--muted)", font: "500 13px/1 var(--font-body)" }} title="No target — the athlete pushes to failure.">To failure</div>
                       ) : ex.intensity === "seconds" ? (
                         <input className="cc-in" value={ex.value} placeholder="secs" title="Hold time in seconds (e.g. 40-60) — the athlete just marks it done" onChange={(e) => mutRow(d.id, ex.id, { value: e.target.value })} onBlur={() => linearAutoFill(d.id, ex.id, "value")} />
                       ) : ex.intensity === "backoff" ? (
@@ -1427,7 +1427,7 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
                 {showDiff && prevWeek && diffByDay[d.id]?.removed.map((r) => (
                   <div key={`rm_${r.id}`} className="cc-ex-removed">
                     <span className="cc-removed-chip">removed</span>
-                    <span className="cc-removed-name">{r.name}</span>
+                    <span className="cc-removed-name">{soft(r.name)}</span>
                     <span className="cc-removed-meta">was {r.sets}×{r.reps} · {rowPresc(r)}</span>
                   </div>
                 ))}
@@ -1480,7 +1480,7 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
                   ) : (
                     <div className="cc-alt">
                       <div className="cc-alt-head">
-                        <span className="cc-alt-badge">OPTION B</span>
+                        <span className="cc-alt-badge">Option B</span>
                         <span className="cc-day-sub">the athlete can pick this instead of A · {d.alt.length} exercises</span>
                         <button className="cc-xbtn" onClick={() => removeAlt(d.id)}>Remove Option B</button>
                       </div>
@@ -1504,7 +1504,7 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
             ) : (
               <div className="cc-alt">
                 <div className="cc-alt-head">
-                  <span className="cc-alt-badge">🩹 PAIN ALT</span>
+                  <span className="cc-alt-badge">🩹 Pain alternative</span>
                   <span className="cc-day-sub">shown on every training day of this week · usable once</span>
                   <button className="cc-xbtn" onClick={() => mutWeek((w) => ({ ...w, pain: undefined, painNote: undefined }))}>Remove</button>
                 </div>
@@ -1524,7 +1524,7 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
         <aside className="cc-side-panel">
           <div className="cc-meso">
             <div className="cc-side-k">Exercise database</div>
-            <p style={{ font: "400 10px/1.4 var(--font-body)", color: "var(--muted)", margin: "0 0 10px" }}>
+            <p style={{ font: "400 13px/1.4 var(--font-body)", color: "var(--muted)", margin: "0 0 10px" }}>
               Shared by every coach. Drag a name into a day, or click to add it to the last training day.
             </p>
             <input className="cc-db-search" placeholder="Search the database" value={dbSearch} onChange={(e) => setDbSearch(e.target.value)} />
@@ -1542,7 +1542,7 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
                   onDragStart={(e) => e.dataTransfer.setData(DRAG, JSON.stringify({ kind: "db", dbId: ex.id }))}
                   onClick={() => { const last = trainingDays[trainingDays.length - 1]; if (last) addRow(last.id, dbToRow(ex)); }}
                 >
-                  <div className="cc-db-name">{ex.name}</div>
+                  <div className="cc-db-name">{soft(ex.name)}</div>
                   <div className="cc-db-grp">{ex.group}</div>
                 </div>
               ))}
@@ -1563,7 +1563,7 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
         return (
           <BlockModal
             ex={ex}
-            weekNames={meso.weeks.map((w) => w.name)}
+            weekNames={meso.weeks.map((w) => soft(w.name))}
             curWeekIndex={meso.weeks.findIndex((w) => w.id === week.id)}
             onRamp={(from, to) => applyRamp(progress.dayId, progress.exId, from, to)}
             onPushLater={() => applyRowToLaterWeeks(progress.dayId, progress.exId)}
@@ -1594,15 +1594,15 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
                 <button
                   key={scope}
                   onClick={() => applyRpe(scope)}
-                  style={{ display: "block", width: "100%", textAlign: "left", padding: "13px 15px", borderRadius: 12, cursor: "pointer", whiteSpace: "normal", textTransform: "none", letterSpacing: "normal", border: i === 0 ? "1px solid var(--navy, #1d2b3a)" : "1px solid var(--divider, rgba(29,31,32,.16))", background: i === 0 ? "var(--navy, #1d2b3a)" : "transparent", color: i === 0 ? "#fff" : "var(--navy, #1d2b3a)" }}
+                  style={{ display: "block", width: "100%", textAlign: "left", padding: "13px 15px", borderRadius: 12, cursor: "pointer", whiteSpace: "normal", textTransform: "none", border: i === 0 ? "1px solid var(--navy, #1d2b3a)" : "1px solid var(--divider, rgba(29,31,32,.16))", background: i === 0 ? "var(--navy, #1d2b3a)" : "transparent", color: i === 0 ? "#fff" : "var(--navy, #1d2b3a)" }}
                 >
-                  <div style={{ font: "700 13.5px/1.3 var(--font-body, inherit)" }}>{title}{i === 0 ? <span style={{ fontWeight: 600, opacity: .8 }}> · Recommended</span> : ""}</div>
-                  <div style={{ font: "400 12px/1.5 var(--font-body, inherit)", opacity: i === 0 ? .85 : 1, color: i === 0 ? undefined : "var(--muted)", marginTop: 4 }}>{desc}</div>
+                  <div style={{ font: "600 14px/1.3 var(--font-body, inherit)" }}>{title}{i === 0 ? <span style={{ fontWeight: 600, opacity: .8 }}> · Recommended</span> : ""}</div>
+                  <div style={{ font: "400 13.5px/1.5 var(--font-body, inherit)", opacity: i === 0 ? .85 : 1, color: i === 0 ? undefined : "var(--muted)", marginTop: 4 }}>{desc}</div>
                 </button>
               ))}
             </div>
             <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 14 }}>
-              <button onClick={() => setRpePrompt(null)} style={{ border: "none", background: "transparent", color: "var(--muted)", cursor: "pointer", font: "600 12px/1 var(--font-body, inherit)", padding: "6px 8px" }}>Cancel</button>
+              <button onClick={() => setRpePrompt(null)} style={{ border: "none", background: "transparent", color: "var(--muted)", cursor: "pointer", font: "600 13.5px/1 var(--font-body, inherit)", padding: "6px 8px" }}>Cancel</button>
             </div>
           </div>
         </div>
@@ -1620,21 +1620,21 @@ export function ProgramBuilder({ athleteId, athleteName, avatar, live, coachName
             <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 18 }}>
               <button
                 onClick={() => doPublish(true)}
-                style={{ display: "block", width: "100%", textAlign: "left", padding: "13px 15px", borderRadius: 12, cursor: "pointer", border: "1px solid var(--navy, #1d2b3a)", background: "var(--navy, #1d2b3a)", color: "#fff", whiteSpace: "normal", textTransform: "none", letterSpacing: "normal" }}
+                style={{ display: "block", width: "100%", textAlign: "left", padding: "13px 15px", borderRadius: 12, cursor: "pointer", border: "1px solid var(--navy, #1d2b3a)", background: "var(--navy, #1d2b3a)", color: "#fff", whiteSpace: "normal", textTransform: "none" }}
               >
-                <div style={{ font: "700 13.5px/1.3 var(--font-body, inherit)" }}>Update upcoming days only <span style={{ fontWeight: 600, opacity: .8 }}>· Recommended</span></div>
-                <div style={{ font: "400 12px/1.5 var(--font-body, inherit)", opacity: .85, marginTop: 4 }}>Days they've already logged stay exactly as they did them; only the days still to come get the new plan.</div>
+                <div style={{ font: "600 14px/1.3 var(--font-body, inherit)" }}>Update upcoming days only <span style={{ fontWeight: 600, opacity: .8 }}>· Recommended</span></div>
+                <div style={{ font: "400 13.5px/1.5 var(--font-body, inherit)", opacity: .85, marginTop: 4 }}>Days they've already logged stay exactly as they did them; only the days still to come get the new plan.</div>
               </button>
               <button
                 onClick={() => doPublish(false)}
-                style={{ display: "block", width: "100%", textAlign: "left", padding: "13px 15px", borderRadius: 12, cursor: "pointer", border: "1px solid var(--divider, rgba(29,31,32,.16))", background: "transparent", color: "var(--navy, #1d2b3a)", whiteSpace: "normal", textTransform: "none", letterSpacing: "normal" }}
+                style={{ display: "block", width: "100%", textAlign: "left", padding: "13px 15px", borderRadius: 12, cursor: "pointer", border: "1px solid var(--divider, rgba(29,31,32,.16))", background: "transparent", color: "var(--navy, #1d2b3a)", whiteSpace: "normal", textTransform: "none" }}
               >
-                <div style={{ font: "700 13.5px/1.3 var(--font-body, inherit)" }}>Overwrite the whole week</div>
-                <div style={{ font: "400 12px/1.5 var(--font-body, inherit)", color: "var(--muted)", marginTop: 4 }}>Applies the new plan to every day. Their logged numbers are kept, but sessions they've already done get re-arranged to fit the new plan.</div>
+                <div style={{ font: "600 14px/1.3 var(--font-body, inherit)" }}>Overwrite the whole week</div>
+                <div style={{ font: "400 13.5px/1.5 var(--font-body, inherit)", color: "var(--muted)", marginTop: 4 }}>Applies the new plan to every day. Their logged numbers are kept, but sessions they've already done get re-arranged to fit the new plan.</div>
               </button>
             </div>
             <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 14 }}>
-              <button onClick={() => setPubPrompt(null)} style={{ border: "none", background: "transparent", color: "var(--muted)", cursor: "pointer", font: "600 12px/1 var(--font-body, inherit)", padding: "6px 8px" }}>Cancel</button>
+              <button onClick={() => setPubPrompt(null)} style={{ border: "none", background: "transparent", color: "var(--muted)", cursor: "pointer", font: "600 13.5px/1 var(--font-body, inherit)", padding: "6px 8px" }}>Cancel</button>
             </div>
           </div>
         </div>
@@ -1678,7 +1678,7 @@ function CopyWeekModal({ currentAthleteId, onCopy, onClose }: { currentAthleteId
         <div className="cc-modal-title">Copy a week from another athlete</div>
         <div className="cc-modal-sub">Fills the week you have open with the chosen structure. Names, dates and RPEs come along — the open week keeps its own date and published status.</div>
         {sources.length === 0 ? (
-          <p style={{ font: "400 12px/1.5 var(--font-body)", color: "var(--muted)", margin: "16px 0" }}>No other athletes have a written block to copy from yet.</p>
+          <p style={{ font: "400 13.5px/1.5 var(--font-body)", color: "var(--muted)", margin: "16px 0" }}>No other athletes have a written block to copy from yet.</p>
         ) : (
           <>
             <div style={{ display: "flex", flexDirection: "column", gap: 10, margin: "16px 0 6px" }}>
@@ -1693,7 +1693,7 @@ function CopyWeekModal({ currentAthleteId, onCopy, onClose }: { currentAthleteId
                 </select>
               </label>
             </div>
-            <p style={{ font: "400 11px/1.4 var(--font-body)", color: "var(--warn)", margin: "8px 0 0" }}>
+            <p style={{ font: "400 13px/1.4 var(--font-body)", color: "var(--warn)", margin: "8px 0 0" }}>
               This replaces every day currently in the open week.
             </p>
             <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 16 }}>
@@ -1755,7 +1755,7 @@ function BlockModal({ ex, weekNames, curWeekIndex, onRamp, onPushLater, onClose 
                 <div key={i} className="cc-prog-chip"><span>{wn}</span><strong>{label(valAt(i))}</strong></div>
               ))}
             </div>
-            <p style={{ font: "400 11px/1.4 var(--font-body)", color: "var(--muted)", margin: "10px 0 0" }}>
+            <p style={{ font: "400 13px/1.4 var(--font-body)", color: "var(--muted)", margin: "10px 0 0" }}>
               Even jumps across the block, rounded to {step}{unit ? ` ${unit}` : ""}.
             </p>
             <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 12 }}>
@@ -1763,14 +1763,14 @@ function BlockModal({ ex, weekNames, curWeekIndex, onRamp, onPushLater, onClose 
             </div>
           </>
         ) : (
-          <p style={{ font: "400 11px/1.5 var(--font-body)", color: "var(--muted)", margin: "14px 0 0" }}>
+          <p style={{ font: "400 13px/1.5 var(--font-body)", color: "var(--muted)", margin: "14px 0 0" }}>
             “{t}” has no single number to ramp — but you can still push this exercise to every later week below.
           </p>
         )}
 
         <div style={{ height: 1, background: "var(--line, rgba(0,0,0,.09))", margin: "18px 0" }} />
         <div className="cc-side-k">Change every week to come</div>
-        <p style={{ font: "400 11px/1.4 var(--font-body)", color: "var(--muted)", margin: "6px 0 10px" }}>
+        <p style={{ font: "400 13px/1.4 var(--font-body)", color: "var(--muted)", margin: "6px 0 10px" }}>
           Copy this exercise — name, sets, reps, intensity, scheme — into the same slot of every week after {weekNames[curWeekIndex] ?? "this one"}. Use it when you tweak an exercise and want the change to carry forward.
         </p>
         <button className="cc-mini" style={{ width: "100%" }} disabled={isLast} onClick={onPushLater}>
@@ -1786,7 +1786,7 @@ function BlockModal({ ex, weekNames, curWeekIndex, onRamp, onPushLater, onClose 
 }
 
 /* ------------------------------------------------------------------ dates --- */
-const MON = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const localIso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 function fmtDay(iso: string): string {
   const d = new Date(`${iso}T00:00:00`);
@@ -1848,7 +1848,7 @@ function MiniCalendar({ startDate, trainingWeekdays, onPick }: { startDate?: str
     <div className="cc-minical">
       <div className="cc-minical-head">
         <button type="button" className="cc-minical-nav" onClick={() => step(-1)} aria-label="Previous month">‹</button>
-        <div className="cc-minical-title">{["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"][month]} {year}</div>
+        <div className="cc-minical-title">{["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][month]} {year}</div>
         <button type="button" className="cc-minical-nav" onClick={() => step(1)} aria-label="Next month">›</button>
       </div>
       <div className="cc-minical-grid">
@@ -1881,7 +1881,7 @@ function MiniCalendar({ startDate, trainingWeekdays, onPick }: { startDate?: str
         <span><i className="cc-mc-swatch cc-mc-rest" /> rest</span>
         <span><i className="cc-mc-swatch cc-mc-on" /> this week</span>
       </div>
-      <p style={{ font: "400 9.5px/1.4 var(--font-body)", color: "var(--muted)", margin: "8px 0 0" }}>Click a day to start the week there.</p>
+      <p style={{ font: "400 12.5px/1.4 var(--font-body)", color: "var(--muted)", margin: "8px 0 0" }}>Click a day to start the week there.</p>
     </div>
   );
 }

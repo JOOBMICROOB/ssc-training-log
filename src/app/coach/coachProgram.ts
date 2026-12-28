@@ -137,7 +137,7 @@ export const SCHEMES = ["Warm-up", "Top set", "Working set", "Back-off", "Auto b
 export type Scheme = (typeof SCHEMES)[number];
 
 export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
-export const WEEKDAY_NAME = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"];
+export const WEEKDAY_NAME = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 let SEQ = 0;
 export const uid = (p = "id") => `${p}_${Date.now().toString(36)}_${(SEQ++).toString(36)}`;

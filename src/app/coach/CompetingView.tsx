@@ -19,7 +19,7 @@ import { resetCompetitionsToDefault } from "../../lib/data/athleteData";
  */
 
 type Filter = "all" | "national" | "international" | "optins" | "archive";
-const MON = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const isoToday = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -75,12 +75,12 @@ export function CompetingView({ coachId }: { coachId: string }) {
     <div className="cc-page">
       <div className="cc-head-row">
         <div>
-          <h1>Competition Calendar</h1>
+          <h1>Competition calendar</h1>
           <p className="cc-sub">Opt-ins land here the moment an athlete flips the toggle in their app. Add meets that reach every athlete; opt athletes in or out yourself.</p>
         </div>
         <div style={{ display: "flex", gap: 8 }}>
-          <button className="cc-mini" style={{ padding: "11px 14px", fontSize: 11 }} onClick={() => { if (confirm("Load the built-in default calendar? This replaces the current meet list for everyone.")) resetCompetitionsToDefault(); }}>Load default calendar</button>
-          <button className="cc-mini cc-mini-solid" style={{ padding: "11px 16px", fontSize: 11 }} onClick={() => setAdding((v) => !v)}>
+          <button className="cc-mini" style={{ padding: "11px 14px", fontSize: 13 }} onClick={() => { if (confirm("Load the built-in default calendar? This replaces the current meet list for everyone.")) resetCompetitionsToDefault(); }}>Load default calendar</button>
+          <button className="cc-mini cc-mini-solid" style={{ padding: "11px 16px", fontSize: 13 }} onClick={() => setAdding((v) => !v)}>
             {adding ? "Close" : "+ New meet"}
           </button>
         </div>
@@ -89,7 +89,7 @@ export function CompetingView({ coachId }: { coachId: string }) {
       {adding && <MeetForm onSave={(c) => { addCompetition(c); setAdding(false); }} onCancel={() => setAdding(false)} />}
 
       <div className="cc-chips">
-        {([["all", `All ${counts.all}`], ["national", `National ${counts.national}`], ["international", `International ${counts.international}`], ["optins", `With opt-ins ${counts.optins}`], ["archive", `📁 Archive ${counts.archive}`]] as const).map(([f, label]) => (
+        {([["all", `All ${counts.all}`], ["national", `National ${counts.national}`], ["international", `International ${counts.international}`], ["optins", `With opt-ins ${counts.optins}`], ["archive", `Archive ${counts.archive}`]] as const).map(([f, label]) => (
           <button key={f} className="cc-chip" aria-current={filter === f} onClick={() => setFilter(f as Filter)}>{label}</button>
         ))}
       </div>
@@ -113,7 +113,7 @@ export function CompetingView({ coachId }: { coachId: string }) {
                       <div className="cc-meet-date"><span className="cc-meet-day">{b.day}</span><span className="cc-meet-mon">{b.mon}</span></div>
                       <div style={{ flex: 1 }}>
                         <div className="cc-meet-name">{c.name}
-                          <span className={`cc-level ${c.level === "international" ? "cc-level-int" : "cc-level-nat"}`}>{c.level === "international" ? "INTERNATIONAL" : "NATIONAL"}</span>
+                          <span className={`cc-level ${c.level === "international" ? "cc-level-int" : "cc-level-nat"}`}>{c.level === "international" ? "International" : "National"}</span>
                         </div>
                         <div className="cc-meet-loc">{c.location} · {weeksLabel(weeksOut(c.date))}</div>
                         {c.note && <div className="cc-cell-s" style={{ marginTop: 4, fontStyle: "italic" }}>{c.note}</div>}
@@ -162,20 +162,20 @@ export function CompetingView({ coachId }: { coachId: string }) {
           <i />
           <div className="cc-side-k">Who is competing</div>
           <div style={{ marginTop: 10 }}>
-            {comps.map((c) => {
+            {active.map((c) => {
               const n = rosterFor(c.id).length;
               return (
                 <div key={c.id} style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 10, padding: "7px 0", borderTop: "1px solid var(--divider)" }}>
                   <div>
-                    <div style={{ font: "600 12px/1.2 var(--font-heading)", color: "var(--navy)" }}>{c.name}</div>
-                    <div style={{ font: "400 9px/1 var(--font-body)", letterSpacing: ".06em", color: "var(--muted)", marginTop: 2 }}>{fmtBadge(c.date).day} {fmtBadge(c.date).mon} · {c.level === "international" ? "INT" : "NAT"}</div>
+                    <div style={{ font: "600 13.5px/1.2 var(--font-heading)", color: "var(--navy)" }}>{c.name}</div>
+                    <div style={{ font: "400 12.5px/1 var(--font-body)", color: "var(--muted)", marginTop: 2 }}>{fmtBadge(c.date).day} {fmtBadge(c.date).mon} · {c.level === "international" ? "international" : "national"}</div>
                   </div>
                   <div style={{ font: "600 18px/1 var(--font-heading)", color: n ? "var(--navy)" : "var(--muted)" }}>{n}</div>
                 </div>
               );
             })}
           </div>
-          <p style={{ font: "400 10px/1.4 var(--font-body)", color: "var(--muted)", marginTop: 12 }}>Athletes opt in from their own calendar; the count updates here. Only you can opt someone out.</p>
+          <p style={{ font: "400 13px/1.4 var(--font-body)", color: "var(--muted)", marginTop: 12 }}>Athletes opt in from their own calendar; the count updates here. Only you can opt someone out.</p>
         </aside>
       </div>
     </div>

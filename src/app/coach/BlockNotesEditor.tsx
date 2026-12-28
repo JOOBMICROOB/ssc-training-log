@@ -4,6 +4,7 @@ import { notifyAthlete } from "../../lib/auth/coachAuth";
 import { addDays } from "../../lib/program/program";
 import { NOTE_SECTIONS, SECTION_LABEL, emptySections, splitBlockNotes, findLoomUrl, noteHasContent, type BlockNote, type NoteSection } from "../../lib/program/blockNotes";
 import type { Mesocycle } from "./coachProgram";
+import { soft } from "../athlete/softText";
 
 /** The block's date span from its dated weeks (first start → last week's 7th day). */
 function blockSpan(meso: Mesocycle): { start?: string; end?: string } {
@@ -51,13 +52,13 @@ export function BlockNotesEditor({ athleteId, athleteName, meso, onClose }: { at
     onClose();
   };
 
-  const label = { font: "600 10px/1 var(--font-heading)", letterSpacing: ".08em", textTransform: "uppercase" as const, color: "var(--accent-700)" };
-  const box = { width: "100%", boxSizing: "border-box" as const, padding: "9px 11px", border: "1px solid var(--divider)", borderRadius: 10, font: "400 13px/1.45 var(--font-body)", color: "var(--navy)", background: "var(--paper, #fff)", resize: "vertical" as const };
+  const label = { font: "600 13px/1 var(--font-heading)" as const, color: "var(--accent-700)" };
+  const box = { width: "100%", boxSizing: "border-box" as const, padding: "9px 11px", border: "1px solid var(--divider)", borderRadius: 10, font: "400 14px/1.45 var(--font-body)", color: "var(--navy)", background: "var(--paper, #fff)", resize: "vertical" as const };
 
   return (
     <div className="cc-modal-scrim" onClick={onClose}>
       <div className="cc-modal" onClick={(e) => e.stopPropagation()} style={{ width: "min(94vw, 640px)", maxHeight: "92vh", overflowY: "auto" }}>
-        <div className="cc-modal-title">Block notes · {meso.name}</div>
+        <div className="cc-modal-title">Block notes, {soft(meso.name)}</div>
         <div className="cc-modal-sub">What {athleteName} reads for this block in their app (Block notes on their dashboard).</div>
 
         <div style={{ marginTop: 16 }}>
@@ -87,7 +88,7 @@ export function BlockNotesEditor({ athleteId, athleteName, meso, onClose }: { at
           ))}
         </div>
 
-        <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 14, font: "400 12.5px/1.3 var(--font-body)", color: "var(--navy)", cursor: "pointer" }}>
+        <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 14, font: "400 13.5px/1.3 var(--font-body)", color: "var(--navy)", cursor: "pointer" }}>
           <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} />
           Send {athleteName} a notification
         </label>

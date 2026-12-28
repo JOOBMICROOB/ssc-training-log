@@ -24,10 +24,10 @@ export function NotesPopup({ athleteId, athleteName, onClose }: { athleteId: str
         title={t.done ? "Mark not done" : "Check off"}
         style={{ flex: "0 0 auto", width: 20, height: 20, marginTop: 1, borderRadius: 6, cursor: "pointer",
           border: `1.5px solid ${t.done ? "var(--good, #4f9d69)" : "rgba(29,31,32,.3)"}`,
-          background: t.done ? "var(--good, #4f9d69)" : "transparent", color: "#fff", font: "700 12px/1 var(--font-heading)", display: "grid", placeItems: "center" }}
+          background: t.done ? "var(--good, #4f9d69)" : "transparent", color: "#fff", font: "600 13.5px/1 var(--font-heading)", display: "grid", placeItems: "center" }}
       >{t.done ? "✓" : ""}</button>
-      <span style={{ flex: "1 1 0", font: "400 13px/1.4 var(--font-body)", color: t.done ? "var(--muted)" : "var(--navy)", textDecoration: t.done ? "line-through" : "none", wordBreak: "break-word" }}>{t.text}</span>
-      <button onClick={() => removeCoachTodo(athleteId, t.id)} title="Remove" style={{ flex: "0 0 auto", border: "none", background: "transparent", color: "var(--muted)", cursor: "pointer", fontSize: 15, lineHeight: 1 }}>×</button>
+      <span style={{ flex: "1 1 0", font: "400 14px/1.4 var(--font-body)", color: t.done ? "var(--muted)" : "var(--navy)", textDecoration: t.done ? "line-through" : "none", wordBreak: "break-word" }}>{t.text}</span>
+      <button onClick={() => removeCoachTodo(athleteId, t.id)} title="Remove" style={{ flex: "0 0 auto", border: "none", background: "transparent", color: "var(--muted)", cursor: "pointer", fontSize: 16, lineHeight: 1 }}>×</button>
     </div>
   );
 

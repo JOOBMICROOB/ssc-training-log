@@ -28,7 +28,7 @@ export function ShopView({ coachId }: { coachId: string }) {
     <div className="cc-page">
       <div className="cc-head-row">
         <div>
-          <h1>Team Shop</h1>
+          <h1>Team shop</h1>
           <p className="cc-sub">Prices, photos and text here are what the athletes see — edit in place and the shop follows. Orders come in from the athlete app.</p>
         </div>
         <div className="cc-stats">
@@ -81,12 +81,12 @@ export function ShopView({ coachId }: { coachId: string }) {
               <div key={client.athleteId} className="cc-panel cc-corner" style={{ position: "relative", marginBottom: 10 }}>
                 <i />
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-                  <div style={{ font: "600 14px/1.1 var(--font-heading)", color: "var(--navy)" }}>{client.name}</div>
+                  <div style={{ font: "600 15px/1.1 var(--font-heading)", color: "var(--navy)" }}>{client.name}</div>
                   <div className="cc-cell-s">size {order!.size}</div>
                 </div>
                 <div style={{ marginTop: 8, display: "flex", flexDirection: "column", gap: 4 }}>
                   {Object.entries(order!.cart).map(([id, q]) => (
-                    <div key={id} style={{ display: "flex", justifyContent: "space-between", fontSize: 12.5 }}>
+                    <div key={id} style={{ display: "flex", justifyContent: "space-between", fontSize: 13.5 }}>
                       <span style={{ color: "var(--navy)" }}>{nameOf(id)} ×{q}</span>
                       <span className="cc-cell-s">€{priceOf(id) * q}</span>
                     </div>
@@ -94,7 +94,7 @@ export function ShopView({ coachId }: { coachId: string }) {
                 </div>
                 {order!.note && <div className="cc-cell-s" style={{ marginTop: 6, fontStyle: "italic" }}>{order!.note}</div>}
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 10 }}>
-                  <span style={{ font: "600 15px/1 var(--font-heading)", color: "var(--navy)" }}>€{total}</span>
+                  <span style={{ font: "600 16px/1 var(--font-heading)", color: "var(--navy)" }}>€{total}</span>
                   <button className="cc-mini" onClick={() => updateFromCoach(client.athleteId, { shopSubmitted: undefined })}>Mark done</button>
                 </div>
               </div>

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { loadExercises, addExercise, removeExercise, uid, type ExGroup } from "./coachProgram";
+import { soft } from "../athlete/softText";
 
 /**
  * Dashboard → Exercises. The shared exercise database — the same store the
@@ -31,7 +32,7 @@ export function ExercisesView() {
     <div className="cc-page">
       <div className="cc-head-row">
         <div>
-          <h1>Exercise Database</h1>
+          <h1>Exercise database</h1>
           <p className="cc-sub">Shared by every coach and linked to the program builder — add an exercise here and it’s available to drag into any program, and vice-versa.</p>
         </div>
         <div className="cc-stats">
@@ -55,7 +56,7 @@ export function ExercisesView() {
             {shown.map((ex) => (
               <div key={ex.id} className="cc-db-item" style={{ cursor: "default", display: "flex", alignItems: "center", gap: 10 }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div className="cc-db-name">{ex.name}</div>
+                  <div className="cc-db-name">{soft(ex.name)}</div>
                   <div className="cc-db-grp">{ex.group}{ex.video ? " · clip" : ""}</div>
                 </div>
                 <button className="cc-wk-del" title="Remove" onClick={() => { if (confirm(`Remove ${ex.name} from the database?`)) removeExercise(ex.id); }}>×</button>

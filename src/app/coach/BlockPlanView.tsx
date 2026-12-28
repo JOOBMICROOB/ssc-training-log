@@ -4,6 +4,7 @@ import { getCompetitions, getClients } from "./coachData";
 import { getDashboard, getSessionFor, getAthleteEvents, addAthleteEvent, removeAthleteEvent, eventsByDate, type AthleteEvent } from "../../lib/data/athleteData";
 import { Avatar } from "./Avatar";
 import type { MainLift } from "../../lib/program/program";
+import { soft } from "../athlete/softText";
 
 const SBD: MainLift[] = ["squat", "bench", "deadlift"];
 
@@ -16,7 +17,7 @@ const SBD: MainLift[] = ["squat", "bench", "deadlift"];
  */
 
 type Mode = "plain" | "meso" | "week";
-const MON = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const MON_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const localIso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const addMonths = (y: number, m: number, n: number) => { const d = new Date(y, m + n, 1); return { y: d.getFullYear(), m: d.getMonth() }; };
@@ -103,7 +104,7 @@ export function BlockPlanView({ athleteId, athleteName, avatar, onOpenBuilder }:
     const totalWeeks = program.mesocycles.reduce((s, m) => s + m.weeks.length, 0);
     const summary = {
       start: minDate,
-      layout: program.mesocycles.map((m) => m.name).join(" · ") || "—",
+      layout: program.mesocycles.map((m) => soft(m.name)).join(", ") || "—",
       weeksWritten: totalWeeks,
     };
     return { dayMap, loggedSet, compMap, months, summary };
@@ -136,7 +137,7 @@ export function BlockPlanView({ athleteId, athleteName, avatar, onOpenBuilder }:
       {/* legend */}
       <div className="cc-legend">
         {mode === "meso"
-          ? mesoList.map((m) => <span key={m.id}><i style={{ background: m.color }} />{m.name}</span>)
+          ? mesoList.map((m) => <span key={m.id}><i style={{ background: m.color }} />{soft(m.name)}</span>)
           : mode === "week"
             ? <><span><i style={{ background: "color-mix(in srgb, var(--accent) 20%, transparent)" }} />early week</span><span><i style={{ background: "var(--accent)" }} />later week</span></>
             : <span><i style={{ background: "color-mix(in srgb, var(--accent) 22%, transparent)" }} />training day</span>}
@@ -165,13 +166,13 @@ export function BlockPlanView({ athleteId, athleteName, avatar, onOpenBuilder }:
                 const info = dayMap[selected];
                 const comp = compMap[selected];
                 const ev = eventMap[selected];
-                if (comp) return <><div style={{ font: "600 15px/1.1 var(--font-heading)", color: "var(--navy)" }}>{comp.name}</div><div className="cc-cell-s" style={{ marginTop: 3 }}>Competition · {comp.level}</div></>;
-                if (ev) return <><div style={{ font: "600 15px/1.1 var(--font-heading)", color: "var(--navy)" }}>{ev.type === "vacation" ? "🌴 " : "★ "}{ev.title}</div><div className="cc-cell-s" style={{ marginTop: 3 }}>{ev.type === "vacation" ? "Time off" : "Event"}{ev.endDate && ev.endDate !== ev.date ? ` · ${fmtLong(ev.date)} → ${fmtLong(ev.endDate)}` : ""} · visible to {athleteName.split(" ")[0]}</div><button className="cc-mini" style={{ marginTop: 10 }} onClick={() => { removeAthleteEvent(athleteId, ev.id); setEventTick((t) => t + 1); }}>Remove</button></>;
+                if (comp) return <><div style={{ font: "600 16px/1.1 var(--font-heading)", color: "var(--navy)" }}>{comp.name}</div><div className="cc-cell-s" style={{ marginTop: 3 }}>Competition · {comp.level}</div></>;
+                if (ev) return <><div style={{ font: "600 16px/1.1 var(--font-heading)", color: "var(--navy)" }}>{ev.type === "vacation" ? "🌴 " : "★ "}{ev.title}</div><div className="cc-cell-s" style={{ marginTop: 3 }}>{ev.type === "vacation" ? "Time off" : "Event"}{ev.endDate && ev.endDate !== ev.date ? ` · ${fmtLong(ev.date)} → ${fmtLong(ev.endDate)}` : ""} · visible to {athleteName.split(" ")[0]}</div><button className="cc-mini" style={{ marginTop: 10 }} onClick={() => { removeAthleteEvent(athleteId, ev.id); setEventTick((t) => t + 1); }}>Remove</button></>;
                 if (!info) return <><div className="cc-cell-s">No session here yet — build it in the program builder and it shows up on this calendar.</div><button className="cc-mini cc-mini-solid" style={{ marginTop: 10 }} onClick={onOpenBuilder}>Open program builder →</button></>;
                 return (
                   <>
-                    <div style={{ font: "600 15px/1.1 var(--font-heading)", color: "var(--navy)" }}>{sessionLabel(info)}</div>
-                    <div className="cc-cell-s" style={{ marginTop: 3 }}>{info.mesoName} · {info.weekName}{info.training ? ` · ${info.exCount} exercises` : ""}{loggedSet.has(selected) ? " · logged ✓" : ""}</div>
+                    <div style={{ font: "600 16px/1.1 var(--font-heading)", color: "var(--navy)" }}>{sessionLabel(info)}</div>
+                    <div className="cc-cell-s" style={{ marginTop: 3 }}>{soft(info.mesoName)}, {soft(info.weekName).toLowerCase()}{info.training ? ` · ${info.exCount} exercises` : ""}{loggedSet.has(selected) ? " · logged ✓" : ""}</div>
                     <button className="cc-mini" style={{ marginTop: 10 }} onClick={onOpenBuilder}>Open in builder →</button>
                   </>
                 );
@@ -278,7 +279,7 @@ function MonthCard({ year, month, dayMap, loggedSet, compMap, eventMap, today, m
             : ev
               ? `${ev.type === "vacation" ? "Time off" : "Event"} · ${ev.title}`
               : info
-                ? `${info.mesoName} · ${info.weekName} · ${restDay ? "rest" : logged ? "logged ✓" : missed ? "missed / not logged" : info.training ? "to log" : ""}${info.published ? "" : " · draft"}`
+                ? `${soft(info.mesoName)} · ${soft(info.weekName)} · ${restDay ? "rest" : logged ? "logged ✓" : missed ? "missed / not logged" : info.training ? "to log" : ""}${info.published ? "" : " · draft"}`
                 : "no block";
           return (
             <button
@@ -289,7 +290,7 @@ function MonthCard({ year, month, dayMap, loggedSet, compMap, eventMap, today, m
               style={{ backgroundColor: bg, color, border, cursor: "pointer", ...(shadows.length ? { boxShadow: shadows.join(", ") } : {}) } as React.CSSProperties}
             >
               {Number(iso.slice(-2))}
-              {ev && !comp && <span style={{ position: "absolute", top: 2, right: 3, fontSize: 8, lineHeight: 1 }}>{ev.type === "vacation" ? "🌴" : "★"}</span>}
+              {ev && !comp && <span style={{ position: "absolute", top: 2, right: 3, fontSize: 12.5, lineHeight: 1 }}>{ev.type === "vacation" ? "🌴" : "★"}</span>}
               {logged && !comp && <i className="cc-day-logged" />}
               {missed && !comp && <i style={{ position: "absolute", bottom: 3, left: "50%", transform: "translateX(-50%)", width: 4, height: 4, borderRadius: 4, background: "var(--bad)" }} />}
               {restDay && !comp && !logged && !missed && <i style={{ position: "absolute", bottom: 4, left: "50%", transform: "translateX(-50%)", width: 8, height: 1.5, borderRadius: 2, background: "var(--muted)", opacity: 0.6 }} />}
@@ -328,7 +329,7 @@ function EventEditor({ athleteId, athleteName, events, presetDate, onChange, onS
   return (
     <>
       <div className="cc-side-k" style={{ marginTop: 22 }}>Time off &amp; events</div>
-      <p style={{ font: "400 10px/1.4 var(--font-body)", color: "var(--muted)", margin: "-2px 0 8px" }}>
+      <p style={{ font: "400 13px/1.4 var(--font-body)", color: "var(--muted)", margin: "-2px 0 8px" }}>
         Shows on this calendar and on {athleteName.split(" ")[0]}'s own app.
       </p>
       <div style={{ display: "flex", gap: 6, marginBottom: 6 }}>
@@ -337,8 +338,8 @@ function EventEditor({ athleteId, athleteName, events, presetDate, onChange, onS
       </div>
       <input className="cc-db-search" placeholder={type === "vacation" ? "e.g. Holiday in Spain" : "e.g. Photoshoot"} value={title} onChange={(e) => setTitle(e.target.value)} style={{ marginBottom: 6 }} />
       <div style={{ display: "flex", gap: 6, marginBottom: 6 }}>
-        <label style={{ flex: 1, font: "400 9px/1.3 var(--font-body)", color: "var(--muted)" }}>From<input type="date" className="cc-db-search" value={start} onChange={(e) => setDate(e.target.value)} /></label>
-        <label style={{ flex: 1, font: "400 9px/1.3 var(--font-body)", color: "var(--muted)" }}>To (optional)<input type="date" className="cc-db-search" value={end} onChange={(e) => setEnd(e.target.value)} /></label>
+        <label style={{ flex: 1, font: "400 12.5px/1.3 var(--font-body)", color: "var(--muted)" }}>From<input type="date" className="cc-db-search" value={start} onChange={(e) => setDate(e.target.value)} /></label>
+        <label style={{ flex: 1, font: "400 12.5px/1.3 var(--font-body)", color: "var(--muted)" }}>To (optional)<input type="date" className="cc-db-search" value={end} onChange={(e) => setEnd(e.target.value)} /></label>
       </div>
       <button className="cc-mini cc-mini-solid" style={{ width: "100%" }} onClick={add}>+ Add to calendar</button>
 
@@ -366,8 +367,8 @@ function EventEditor({ athleteId, athleteName, events, presetDate, onChange, onS
 function RailRow({ k, v }: { k: string; v: string }) {
   return (
     <div style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "8px 0", borderBottom: "1px solid var(--divider)" }}>
-      <span style={{ font: "400 9px/1 var(--font-body)", letterSpacing: ".1em", textTransform: "uppercase", color: "var(--muted)" }}>{k}</span>
-      <span style={{ font: "600 12px/1.2 var(--font-heading)", color: "var(--navy)", textAlign: "right" }}>{v}</span>
+      <span style={{ font: "400 12.5px/1 var(--font-body)", color: "var(--muted)" }}>{k}</span>
+      <span style={{ font: "600 13.5px/1.2 var(--font-heading)", color: "var(--navy)", textAlign: "right" }}>{v}</span>
     </div>
   );
 }

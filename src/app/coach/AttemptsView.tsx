@@ -18,7 +18,7 @@ import { Avatar } from "./Avatar";
 const LIFTS: LiftKey[] = ["squat", "bench", "deadlift"];
 const WHICHES: Which[] = ["opener", "second", "third"];
 const ROWS = ["low", "neutral", "high"] as const;
-const LABEL: Record<LiftKey, string> = { squat: "SQUAT", bench: "BENCH", deadlift: "DEADLIFT" };
+const LABEL: Record<LiftKey, string> = { squat: "Squat", bench: "Bench", deadlift: "Deadlift" };
 const WLABEL: Record<Which, string> = { opener: "Opener", second: "Second", third: "Third" };
 const num = (s: string) => parseFloat((s || "").replace(",", ".")) || 0;
 const cat = (level: "national" | "international") => (level === "international" ? "equipped_full" : "raw_full");
@@ -111,22 +111,22 @@ function AttemptCard({ athleteId, athleteName, compId, title, date, level, rm, b
     <div className="cc-panel cc-corner" style={{ position: "relative", marginTop: 16 }}>
       <i />
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
-        <div style={{ font: "600 18px/1 var(--font-heading)", letterSpacing: ".02em", color: "var(--navy)" }}>{title}
-          <span className={`cc-level ${level === "international" ? "cc-level-int" : "cc-level-nat"}`} style={{ marginLeft: 10 }}>{level === "international" ? "INTERNATIONAL" : "NATIONAL"}</span>
+        <div style={{ font: "600 18px/1 var(--font-heading)", color: "var(--navy)" }}>{title}
+          <span className={`cc-level ${level === "international" ? "cc-level-int" : "cc-level-nat"}`} style={{ marginLeft: 10 }}>{level === "international" ? "International" : "National"}</span>
         </div>
         <div className="cc-cell-s">{d.getDate()}/{d.getMonth() + 1}/{d.getFullYear()}</div>
       </div>
 
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 10, flexWrap: "wrap" }}>
-        {plan.published && <span style={{ font: "600 10px/1 var(--font-heading)", letterSpacing: ".06em", textTransform: "uppercase", color: "var(--good)", padding: "5px 10px", borderRadius: 999, background: "color-mix(in srgb, var(--good) 14%, transparent)" }}>✓ Shared with {athleteName.split(" ")[0]}</span>}
-        <button className="cc-mini cc-mini-solid" style={{ padding: "9px 15px", fontSize: 11 }} onClick={publish}>{plan.published ? "Re-publish · notify" : "Publish to athlete →"}</button>
-        {plan.published && <button className="cc-mini" style={{ padding: "9px 13px", fontSize: 11 }} onClick={unpublish}>Unshare</button>}
-        <button className="cc-mini" style={{ padding: "9px 13px", fontSize: 11, marginLeft: "auto", color: "var(--bad)", borderColor: "color-mix(in srgb, var(--bad) 40%, transparent)" }} onClick={remove}>Remove all</button>
+        {plan.published && <span style={{ font: "600 13px/1 var(--font-heading)", color: "var(--good)", padding: "5px 10px", borderRadius: 999, background: "color-mix(in srgb, var(--good) 14%, transparent)" }}>✓ Shared with {athleteName.split(" ")[0]}</span>}
+        <button className="cc-mini cc-mini-solid" style={{ padding: "9px 15px", fontSize: 13 }} onClick={publish}>{plan.published ? "Re-publish · notify" : "Publish to athlete →"}</button>
+        {plan.published && <button className="cc-mini" style={{ padding: "9px 13px", fontSize: 13 }} onClick={unpublish}>Unshare</button>}
+        <button className="cc-mini" style={{ padding: "9px 13px", fontSize: 13, marginLeft: "auto", color: "var(--bad)", borderColor: "color-mix(in srgb, var(--bad) 40%, transparent)" }} onClick={remove}>Remove all</button>
       </div>
 
       <div style={{ marginTop: 14, overflowX: "auto" }}>
         <div style={{ minWidth: 540 }}>
-          <Grid cols={G} head><span /> {LIFTS.map((l) => <C key={l}>{LABEL[l]}</C>)}<C>TOTAL</C></Grid>
+          <Grid cols={G} head><span /> {LIFTS.map((l) => <C key={l}>{LABEL[l]}</C>)}<C>Total</C></Grid>
           <Grid cols={G}>
             <L>Current 1RM</L>
             {LIFTS.map((l) => <C key={l}><input className="cc-in" style={IN} value={plan.rm[l] || ""} onChange={(e) => setRm(l, num(e.target.value))} /></C>)}
@@ -135,13 +135,13 @@ function AttemptCard({ athleteId, athleteName, compId, title, date, level, rm, b
 
           {WHICHES.map((w) => (
             <div key={w} style={{ marginTop: 8, borderTop: "1px solid var(--divider)", paddingTop: 6 }}>
-              <div style={{ font: "600 10px/1 var(--font-heading)", letterSpacing: ".06em", textTransform: "uppercase", color: "var(--accent-700)", margin: "0 0 4px 2px" }}>{WLABEL[w]}</div>
+              <div style={{ font: "600 13px/1 var(--font-heading)", color: "var(--accent-700)", margin: "0 0 4px 2px" }}>{WLABEL[w]}</div>
               {ROWS.map((r) => (
                 <Grid key={r} cols={G}>
                   <L sub={r !== "neutral"}>{r}</L>
                   {LIFTS.map((l) => (
                     <span key={l} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
-                      <span style={{ font: "600 8.5px/1 var(--font-body)", color: "var(--accent-700)" }}>{pct(l, plan.attempts[l][w][r])}%</span>
+                      <span style={{ font: "600 12.5px/1 var(--font-body)", color: "var(--accent-700)" }}>{pct(l, plan.attempts[l][w][r])}%</span>
                       <input className="cc-in" style={{ ...IN, ...(r === "neutral" ? { borderColor: "var(--accent)", fontWeight: 700 } : { opacity: 0.85 }) }}
                         value={plan.attempts[l][w][r] || ""} onChange={(e) => setVal(l, w, r, num(e.target.value))} />
                       {r === "neutral" && <StatusChip status={plan.status[l][w]} onClick={() => cycle(l, w)} />}
@@ -176,7 +176,7 @@ function AttemptCard({ athleteId, athleteName, compId, title, date, level, rm, b
       </div>
 
       {/* target records */}
-      <div className="cc-side-k" style={{ marginTop: 16 }}>Target records <span style={{ textTransform: "none", letterSpacing: 0, color: "var(--muted)", fontWeight: 400 }}>· gap = what's still needed off the planned third</span></div>
+      <div className="cc-side-k" style={{ marginTop: 16 }}>Target records <span style={{ textTransform: "none", color: "var(--muted)", fontWeight: 400 }}>(gap = what's still needed off the planned third)</span></div>
       <div style={{ marginTop: 6, overflowX: "auto" }}>
         <div style={{ minWidth: 460 }}>
           <Grid cols={G}>
@@ -208,7 +208,7 @@ function AttemptCard({ athleteId, athleteName, compId, title, date, level, rm, b
           <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
             <Metric k={`${rival.name} · total`} v={rival.total ? `${fmtKg(rival.total)} kg` : "—"} />
             <Metric k="Their GL" v={rival.gl ? rival.gl.toFixed(1) : "—"} />
-            <span style={{ font: "700 12px/1.2 var(--font-heading)", padding: "6px 11px", borderRadius: 999, ...aheadStyle(projGl - rival.gl) }}>
+            <span style={{ font: "600 13.5px/1.2 var(--font-heading)", padding: "6px 11px", borderRadius: 999, ...aheadStyle(projGl - rival.gl) }}>
               {projGl === rival.gl ? "Level on GL" : projGl > rival.gl ? `${athleteName.split(" ")[0]} ahead by ${(projGl - rival.gl).toFixed(1)} GL` : `Behind by ${(rival.gl - projGl).toFixed(1)} GL`}
             </span>
           </div>
@@ -216,11 +216,11 @@ function AttemptCard({ athleteId, athleteName, compId, title, date, level, rm, b
       </div>
 
       {/* warm-ups */}
-      <div className="cc-side-k" style={{ marginTop: 16 }}>Warm-ups to the opener <span style={{ textTransform: "none", letterSpacing: 0, color: "var(--muted)", fontWeight: 400 }}>· editable, blank = auto</span></div>
+      <div className="cc-side-k" style={{ marginTop: 16 }}>Warm-ups to the opener <span style={{ textTransform: "none", color: "var(--muted)", fontWeight: 400 }}>(editable, blank = auto)</span></div>
       <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 6 }}>
         {LIFTS.map((l) => (
           <div key={l} style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <strong style={{ color: "var(--navy)", font: "600 11px/1 var(--font-heading)", width: 64, flex: "0 0 auto" }}>{LABEL[l]}</strong>
+            <strong style={{ color: "var(--navy)", font: "600 13px/1 var(--font-heading)", width: 64, flex: "0 0 auto" }}>{LABEL[l]}</strong>
             <input className="cc-db-search" style={{ flex: 1 }} value={plan.warmups[l]} onChange={(e) => setWarmup(l, e.target.value)} placeholder={autoWarmups(plan.attempts[l].opener.neutral) || "set an opener first"} />
           </div>
         ))}
@@ -255,30 +255,30 @@ function aheadStyle(diff: number): CSSProperties {
 // ---- layout atoms ----
 const IN: CSSProperties = { width: 62, textAlign: "center" };
 function Grid({ cols, children, head }: { cols: string; children: ReactNode; head?: boolean }) {
-  return <div style={{ display: "grid", gridTemplateColumns: cols, alignItems: "center", gap: 6, padding: "3px 0", ...(head ? { font: "600 9px/1 var(--font-body)", letterSpacing: ".1em", textTransform: "uppercase", color: "var(--muted)" } : {}) }}>{children}</div>;
+  return <div style={{ display: "grid", gridTemplateColumns: cols, alignItems: "center", gap: 6, padding: "3px 0", ...(head ? { font: "600 12.5px/1 var(--font-body)", color: "var(--muted)" } : {}) }}>{children}</div>;
 }
 function C({ children }: { children: ReactNode }) { return <span style={{ textAlign: "center" }}>{children}</span>; }
 function L({ children, sub }: { children: ReactNode; sub?: boolean }) {
-  return <span style={{ font: sub ? "400 9px/1 var(--font-body)" : "600 11px/1 var(--font-heading)", textTransform: sub ? "none" : "none", color: sub ? "var(--muted)" : "var(--navy)" }}>{children}</span>;
+  return <span style={{ font: sub ? "400 13px/1 var(--font-body)" : "600 14px/1 var(--font-heading)", color: sub ? "var(--muted)" : "var(--navy)" }}>{children}</span>;
 }
 function Tot({ v, muted, bold, sub }: { v: number; muted?: boolean; bold?: boolean; sub?: boolean }) {
-  return <span style={{ textAlign: "center", font: `${bold ? 700 : sub ? 500 : 600} ${sub ? 12 : 14}px/1 var(--font-heading)`, color: muted || sub ? "var(--muted)" : "var(--navy)" }}>{fmtKg(v)}</span>;
+  return <span style={{ textAlign: "center", font: `${bold ? 700 : sub ? 500 : 600} ${sub ? 13.5 : 15}px/1 var(--font-heading)`, color: muted || sub ? "var(--muted)" : "var(--navy)" }}>{fmtKg(v)}</span>;
 }
 function Gap({ target, have }: { target: number; have: number }) {
   if (!target) return <C><span style={{ color: "var(--muted)" }}>—</span></C>;
   const diff = Math.round((have - target) * 10) / 10;
   const ok = diff >= 0;
-  return <C><span style={{ font: "700 12px/1 var(--font-heading)", color: ok ? "var(--good)" : "var(--bad)" }}>{ok ? "✓" : `+${fmtKg(-diff)}`}</span></C>;
+  return <C><span style={{ font: "600 13.5px/1 var(--font-heading)", color: ok ? "var(--good)" : "var(--bad)" }}>{ok ? "✓" : `+${fmtKg(-diff)}`}</span></C>;
 }
 function StatusChip({ status, onClick }: { status: AttemptStatus; onClick: () => void }) {
-  const s = status === "hit" ? { bg: "var(--good)", fg: "#fff", t: "✓" } : status === "miss" ? { bg: "var(--bad)", fg: "#fff", t: "✗" } : { bg: "transparent", fg: "var(--muted)", t: "—" };
-  return <button onClick={onClick} title="hit / miss / clear" style={{ width: 40, height: 18, borderRadius: 6, border: status === "pending" ? "1px solid var(--divider)" : "none", background: s.bg, color: s.fg, font: "700 10px/1 var(--font-heading)", cursor: "pointer" }}>{s.t}</button>;
+  const s = status === "hit" ? { bg: "var(--good)", fg: "#fff", t: "✓" } : status === "miss" ? { bg: "var(--bad)", fg: "#fff", t: "✗" } : { bg: "var(--n-line)", fg: "var(--muted)", t: "–" };
+  return <button onClick={onClick} title="hit / miss / clear" style={{ width: 62, height: 28, borderRadius: 10, border: "none", background: s.bg, color: s.fg, font: "600 13px/1 var(--font-heading)", cursor: "pointer" }}>{s.t}</button>;
 }
 function Metric({ k, v, big }: { k: string; v: string; big?: boolean }) {
-  return <div><div style={{ font: "600 8.5px/1 var(--font-body)", letterSpacing: ".08em", textTransform: "uppercase", color: "var(--muted)" }}>{k}</div><div style={{ font: `700 ${big ? 20 : 15}px/1.1 var(--font-heading)`, color: "var(--navy)", marginTop: 3 }}>{v}</div></div>;
+  return <div><div style={{ font: "600 12.5px/1 var(--font-body)", color: "var(--muted)" }}>{k}</div><div style={{ font: `600 ${big ? 20 : 15}px/1.1 var(--font-heading)`, color: "var(--navy)", marginTop: 3 }}>{v}</div></div>;
 }
 function GoalField({ label, note, children }: { label: string; note?: { text: string; ok: boolean } | null; children: ReactNode }) {
-  return <label style={{ display: "block" }}><span style={{ display: "flex", justifyContent: "space-between", gap: 6, font: "600 9px/1.3 var(--font-body)", letterSpacing: ".06em", textTransform: "uppercase", color: "var(--muted)", marginBottom: 4 }}>{label}{note && <span style={{ color: note.ok ? "var(--good)" : "var(--bad)", textTransform: "none", letterSpacing: 0 }}>{note.text}</span>}</span>{children}</label>;
+  return <label style={{ display: "block" }}><span style={{ display: "flex", justifyContent: "space-between", gap: 6, font: "600 12.5px/1.3 var(--font-body)", color: "var(--muted)", marginBottom: 4 }}>{label}{note && <span style={{ color: note.ok ? "var(--good)" : "var(--bad)", textTransform: "none" }}>{note.text}</span>}</span>{children}</label>;
 }
 function Stat({ k, v }: { k: string; v: string }) {
   return <div className="cc-stat cc-corner" style={{ position: "relative" }}><i /><div className="cc-stat-k">{k}</div><div className="cc-stat-v" style={{ fontSize: 18 }}>{v}</div></div>;

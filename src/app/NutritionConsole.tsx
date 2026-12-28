@@ -79,13 +79,13 @@ export function NutritionConsole({ session, onSignOut }: { session: CoachSession
       <header className="cc-bar">
         <div className="cc-brand">
           <img className="cc-emblem" src="/assets/logo-emblem-white.png" alt="" />
-          <span className="cc-brand-txt">NUTRITION CONSOLE</span>
+          <span className="cc-brand-txt">Nutrition console</span>
         </div>
         <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 12 }}>
           <Avatar src={photo ?? undefined} name={session.name} size={34} />
           <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
             <span className="cc-cell-s">{session.name}</span>
-            <button className="cc-mini" style={{ padding: "3px 8px", fontSize: 10 }} onClick={pickPhoto}>Change photo</button>
+            <button className="cc-mini" style={{ padding: "3px 8px", fontSize: 13 }} onClick={pickPhoto}>Change photo</button>
           </div>
           <button className="cc-mini" onClick={onSignOut}>Sign out</button>
         </div>
@@ -111,7 +111,6 @@ export function NutritionConsole({ session, onSignOut }: { session: CoachSession
               >
                 <Avatar src={c.avatar} name={c.name} size={26} />
                 <span>{c.name}</span>
-                {c.live && <span className="cc-pr-badge" style={{ marginLeft: "auto", borderColor: "var(--good)", color: "var(--good)" }}>LIVE</span>}
               </button>
             ))}
           </aside>

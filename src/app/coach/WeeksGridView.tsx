@@ -1,9 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { type ClientRow } from "./coachData";
 import { plannedWeeks, yearMondays, monthOf, weekDetailFor, weekLabel, type Coverage } from "./coachPlanning";
 import { mondayOf } from "./coachProgram";
 import { Avatar } from "./Avatar";
 import { NotesPopup } from "./NotesPopup";
+import { soft } from "../athlete/softText";
 
 const CHECKS_KEY = "ssc.coach.weekChecks";
 const loadChecks = (): Set<string> => { try { return new Set(JSON.parse(localStorage.getItem(CHECKS_KEY) || "[]")); } catch { return new Set(); } };
@@ -93,7 +94,8 @@ export function WeeksGridView({
   // Weeks is program-planning, so it's scoped to THIS coach's own + shared
   // athletes only — never other coaches' rosters.
   const rows: ClientRow[] = roster;
-  const mondays = useMemo(() => yearMondays(year), [year]);
+  // The first weeks of next year too, so December still shows what is planned ahead.
+  const mondays = useMemo(() => [...yearMondays(year), ...yearMondays(year + 1).slice(0, 8)], [year]);
   const thisMonday = mondayOf(
     (() => {
       const n = new Date();
@@ -112,7 +114,14 @@ export function WeeksGridView({
   const totalPlanned = rows.reduce((s, r) => s + (plans.get(r.athleteId)?.size ?? 0), 0);
   const covered = rows.filter((r) => (plans.get(r.athleteId)?.size ?? 0) > 0).length;
 
-  const NAME_W = 190;
+  // Open on this week (a month of history to its left) instead of on 1 January.
+  const scroller = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const now = mondays.indexOf(thisMonday);
+    if (scroller.current && now >= 0) scroller.current.scrollLeft = Math.max(0, (now - 4) * COL_W);
+  }, [mondays, thisMonday]);
+
+  const NAME_W = 236;
   const COL_W = 24;
   const template = `${NAME_W}px repeat(${mondays.length}, ${COL_W}px)`;
 
@@ -121,7 +130,7 @@ export function WeeksGridView({
       <div className="cc-head-row">
         <div>
           <h1>Weeks</h1>
-          <p className="cc-sub">Every athlete against every week of the year (Monday start). A tick means that week is written — solid is published, outline is a draft still to send.</p>
+          <p className="cc-sub">Every athlete against every week of the year (Monday start). Solid is published, dashed is a draft still to send.</p>
         </div>
         <div className="cc-stats">
           <Stat k="Athletes covered" v={`${covered}/${rows.length}`} />
@@ -145,7 +154,7 @@ export function WeeksGridView({
         <span className="cc-yg-legend"><i className="cc-yg-now" /> this week</span>
       </div>
 
-      <div className="cc-grid-scroll" style={{ marginTop: 18 }}>
+      <div ref={scroller} className="cc-grid-scroll" style={{ marginTop: 18 }}>
         <div className="cc-yggrid" style={{ gridTemplateColumns: template }}>
           {/* header: month + day */}
           <div className="cc-yg-corner">Athlete</div>
@@ -174,7 +183,7 @@ export function WeeksGridView({
                     style={{ flex: "0 0 auto", width: 18, height: 18, borderRadius: 5, cursor: "pointer",
                       border: `1.5px solid ${checked.has(r.athleteId) ? "var(--good, #4f9d69)" : "rgba(29,31,32,.3)"}`,
                       background: checked.has(r.athleteId) ? "var(--good, #4f9d69)" : "transparent",
-                      color: "#fff", font: "700 11px/1 var(--font-heading)", display: "grid", placeItems: "center" }}
+                      color: "#fff", font: "600 13px/1 var(--font-heading)", display: "grid", placeItems: "center" }}
                   >{checked.has(r.athleteId) ? "✓" : ""}</button>
                   <button
                     title="Open programme"
@@ -187,7 +196,7 @@ export function WeeksGridView({
                   <button
                     title="Notes"
                     onClick={() => setNotesFor({ athleteId: r.athleteId, name: r.name })}
-                    style={{ flex: "0 0 auto", width: 24, height: 24, borderRadius: 7, cursor: "pointer", border: "1px solid var(--divider)", background: "transparent", display: "grid", placeItems: "center", fontSize: 13 }}
+                    style={{ flex: "0 0 auto", width: 24, height: 24, borderRadius: 7, cursor: "pointer", border: "1px solid var(--divider)", background: "transparent", display: "grid", placeItems: "center", fontSize: 14 }}
                   >🗒️</button>
                 </div>
                 {mondays.map((mon) => {
@@ -256,10 +265,10 @@ function WeekDetailModal({
       >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
           <div>
-            <div style={{ font: "700 15px/1.2 var(--font-head, inherit)" }}>{name}</div>
+            <div style={{ font: "600 16px/1.2 var(--font-head, inherit)" }}>{name}</div>
             <div className="cc-sub" style={{ marginTop: 2 }}>
               Week of {weekLabel(monday)}
-              {d ? ` · ${d.mesoName} · ${d.weekName}` : ""}
+              {d ? `, ${soft(d.mesoName)}, ${soft(d.weekName).toLowerCase()}` : ""}
             </div>
           </div>
           <button className="cc-wk-del" title="Close" onClick={onClose}>×</button>
@@ -279,9 +288,9 @@ function WeekDetailModal({
                 return (
                   <div key={s.date} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", borderRadius: 10, background: "color-mix(in srgb, var(--divider) 40%, transparent)" }}>
                     <span style={{ width: 8, height: 8, borderRadius: 8, background: tone, flex: "0 0 auto" }} />
-                    <span style={{ font: "700 11px/1 var(--font-body)", minWidth: 34 }}>{s.dayName}</span>
-                    <span style={{ flex: 1, font: "500 12px/1.3 var(--font-body)" }}>{s.title}</span>
-                    <span style={{ font: "600 11px/1 var(--font-body)", color: tone }}>
+                    <span style={{ font: "600 13px/1 var(--font-body)", minWidth: 34 }}>{s.dayName}</span>
+                    <span style={{ flex: 1, font: "500 13.5px/1.3 var(--font-body)" }}>{s.title}</span>
+                    <span style={{ font: "600 13px/1 var(--font-body)", color: tone }}>
                       {s.state === "logged" ? "logged" : s.state === "started" ? "started" : "to fill"} · {s.loggedSets}/{s.totalSets}
                     </span>
                   </div>
@@ -291,7 +300,7 @@ function WeekDetailModal({
           </>
         )}
 
-        <button className="cc-mini cc-mini-solid" style={{ marginTop: 16, width: "100%", padding: "11px 16px", fontSize: 12 }} onClick={onOpen}>
+        <button className="cc-mini cc-mini-solid" style={{ marginTop: 16, width: "100%", padding: "11px 16px", fontSize: 13.5 }} onClick={onOpen}>
           Open programme →
         </button>
       </div>
@@ -302,8 +311,8 @@ function WeekDetailModal({
 function Badge({ k, v }: { k: string; v: string }) {
   return (
     <div>
-      <div style={{ font: "600 9.5px/1 var(--font-body)", color: "var(--muted)", letterSpacing: "0.04em", textTransform: "uppercase" }}>{k}</div>
-      <div style={{ font: "700 13px/1.2 var(--font-body)", marginTop: 3 }}>{v}</div>
+      <div style={{ font: "600 12.5px/1 var(--font-body)", color: "var(--muted)" }}>{k}</div>
+      <div style={{ font: "600 14px/1.2 var(--font-body)", marginTop: 3 }}>{v}</div>
     </div>
   );
 }

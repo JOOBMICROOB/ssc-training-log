@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
+import "./athlete/look.css";
 import "./coach/coach.css";
 import { ProgramBuilder } from "./coach/ProgramBuilder";
 import { ProgramViewer } from "./coach/ProgramViewer";
@@ -11,6 +12,9 @@ import { AttemptsView } from "./coach/AttemptsView";
 import { WeeksGridView } from "./coach/WeeksGridView";
 import { NotesPopup } from "./coach/NotesPopup";
 import { Avatar } from "./coach/Avatar";
+import { Icon } from "./coach/Icon";
+import { downloadBackup } from "./coach/downloadBackup";
+import { soft } from "./athlete/softText";
 import {
   COACHES,
   getClients,
@@ -58,24 +62,20 @@ async function syncRoster(session: CoachSession): Promise<CoachAthlete[]> {
 }
 
 /**
- * Coach desktop console (/coach). Rebuilt from Noa's Claude Design coach frames
- * in the shared app identity (navy/Barlow blueprint), convention-first. The one
- * real athlete (Renée) is wired to the live athlete data service, so what the
- * coach sees and edits here is the same data the phone app reads.
- *
- * Built page-by-page. Live now: Dashboard → Team + Clients. The remaining tabs
- * render an on-brand placeholder until each is built out.
+ * Coach console (/coach), in the shared app look (athlete/look.css tokens + coach.css).
+ * Athletes are wired to the live athlete data service, so what the coach sees and edits
+ * here is the same data the phone app reads.
  */
 
 type Heading = "dashboard" | "program" | "competing";
 const HEADINGS: [Heading, string][] = [
   ["dashboard", "Dashboard"],
-  ["program", "Program & Planner"],
+  ["program", "Program & planner"],
   ["competing", "Competing"],
 ];
 const SUBNAV: Record<Heading, [string, string][]> = {
   dashboard: [["team", "Team"], ["clients", "Clients"], ["weeks", "Weeks"], ["exercises", "Exercises"], ["shop", "Shop"]],
-  program: [["athlete", "1 · Athlete"], ["calendar", "2 · Calendar & Block Plan"], ["program", "3 · Program"]],
+  program: [["athlete", "Athlete"], ["calendar", "Calendar & block plan"], ["program", "Program"]],
   competing: [["calendar", "Calendar"], ["attempts", "Attempts"]],
 };
 
@@ -113,7 +113,13 @@ export function CoachConsole() {
   useEffect(() => { void load(); }, []);
 
   if (session === "loading") {
-    return <div className="cc" style={{ display: "grid", placeItems: "center", minHeight: "100vh", color: "var(--muted)" }}>Loading…</div>;
+    return (
+      <div className="cc cc-loading" role="status" aria-label="Loading your athletes">
+        <i style={{ height: 40, width: 260 }} />
+        <i style={{ height: 34, width: "42%", marginTop: 36 }} />
+        {[0, 1, 2, 3, 4, 5].map((k) => <i key={k} style={{ height: 64 }} />)}
+      </div>
+    );
   }
   if (!session) return <CoachLogin onSignedIn={load} />;
   if (session.role === "nutritionist") {
@@ -139,20 +145,15 @@ function CoachLogin({ onSignedIn }: { onSignedIn: () => void }) {
   };
 
   return (
-    <div className="cc" style={{ display: "grid", placeItems: "center", minHeight: "100vh" }}>
-      <form onSubmit={submit} className="cc-panel cc-corner" style={{ width: 340, padding: 28 }}>
-        <i />
-        <img src="/assets/logo-emblem-white.png" alt="" style={{ height: 26, filter: "invert(1)", opacity: 0.8 }} />
-        <div style={{ font: "600 22px/1 var(--font-heading)", letterSpacing: ".04em", textTransform: "uppercase", color: "var(--navy)", marginTop: 14 }}>Coach Console</div>
-        <div className="cc-sub" style={{ marginTop: 6 }}>Sign in to manage your athletes.</div>
-        <label className="cc-side-k" style={{ display: "block", marginTop: 18 }}>Email</label>
-        <input className="cc-db-search" style={{ marginTop: 4 }} type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="noa@ssc.app" />
-        <label className="cc-side-k" style={{ display: "block", marginTop: 12 }}>Password</label>
-        <input className="cc-db-search" style={{ marginTop: 4 }} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-        {error && <div style={{ marginTop: 12, color: "var(--bad)", font: "500 12px/1.4 var(--font-body)" }}>{error}</div>}
-        <button className="cc-fullbtn" style={{ marginTop: 18, background: "var(--navy)", color: "#fff", borderColor: "var(--navy)" }} disabled={busy}>
-          {busy ? "Signing in…" : "Sign in"}
-        </button>
+    <div className="cc cc-login">
+      <form onSubmit={submit} className="cc-login-card">
+        <img className="cc-emblem" src="/assets/logo-emblem-white.png" alt="" />
+        <h1>Coach console</h1>
+        <p className="cc-sub">Sign in to manage your athletes.</p>
+        <label>Email<input className="cc-db-search" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="noa@ssc.app" /></label>
+        <label>Password<input className="cc-db-search" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+        {error && <div role="alert" style={{ marginTop: 14, color: "var(--bad)", fontWeight: 500 }}>{error}</div>}
+        <button className="cc-primary" style={{ marginTop: 22, width: "100%" }} disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
       </form>
     </div>
   );
@@ -200,6 +201,7 @@ function ConsoleShell({ session, onSignOut }: { session: CoachSession; onSignOut
   const [pickerQ, setPickerQ] = useState("");
   const [newAthleteSignal, setNewAthleteSignal] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
 
   // Re-pull every athlete's latest cloud data (logs, bodyweight, notes) + the
   // coach's own programs. Same thing that happens on load, on demand.
@@ -281,10 +283,7 @@ function ConsoleShell({ session, onSignOut }: { session: CoachSession; onSignOut
   return (
     <div className="cc">
       <header className="cc-bar">
-        <div className="cc-brand">
-          <img className="cc-emblem" src="/assets/logo-emblem-white.png" alt="" />
-          <span className="cc-brand-txt">COACH CONSOLE</span>
-        </div>
+        <img className="cc-emblem" src="/assets/logo-emblem-white.png" alt="Specific Strength Coaching" />
         <nav className="cc-seg cc-center">
           {HEADINGS.map(([h, label]) => (
             <button key={h} className="cc-tab" aria-current={heading === h} onClick={() => go(h)}>
@@ -294,11 +293,9 @@ function ConsoleShell({ session, onSignOut }: { session: CoachSession; onSignOut
         </nav>
         <div className="cc-athlete-switch">
           <button className="cc-athlete-chip" onClick={() => setPickerOpen((o) => !o)} title="Switch athlete">
-            <div className="cc-chip-meta">
-              <div className="cc-chip-kicker">ATHLETE</div>
-              <div className="cc-chip-name">{selected?.name ?? "—"} <span style={{ opacity: 0.6 }}>▾</span></div>
-            </div>
-            <Avatar src={selected?.avatar} name={selected?.name ?? "?"} size={30} />
+            <Avatar src={selected?.avatar} name={selected?.name ?? "?"} size={34} />
+            <span className="cc-chip-name">{selected?.name ?? "No athlete"}</span>
+            <Icon name="down" className="sm" />
           </button>
           {pickerOpen && (
             <>
@@ -317,28 +314,27 @@ function ConsoleShell({ session, onSignOut }: { session: CoachSession; onSignOut
                         >
                           <Avatar src={c.avatar} name={c.name} size={26} />
                           <span>{c.name}</span>
-                          {c.live && <span className="cc-pr-badge" style={{ marginLeft: "auto", borderColor: "var(--good)", color: "var(--good)" }}>LIVE</span>}
                         </button>
                         <button
                           className="cc-athlete-menu-arch"
                           title={`Archive ${c.name} — hides them from the board and this switcher (reversible)`}
                           onClick={(e) => { e.stopPropagation(); if (confirm(`Archive ${c.name}? They disappear from the board and the switcher. You can restore them here anytime.`)) setAthleteDisabled(c.athleteId, true); }}
                         >
-                          ⊘
+                          <Icon name="x" className="sm" />
                         </button>
                       </div>
                     ))}
                 </div>
                 {disabledMine.length > 0 && (
                   <div className="cc-athlete-menu-archived">
-                    <div className="cc-athlete-menu-archived-k">Archived · {disabledMine.length}</div>
+                    <div className="cc-athlete-menu-archived-k">Archived ({disabledMine.length})</div>
                     {disabledMine.map((c) => (
                       <div key={c.athleteId} className="cc-athlete-menu-row" style={{ opacity: 0.7 }}>
                         <span className="cc-athlete-menu-item" style={{ flex: 1, cursor: "default" }}>
                           <Avatar src={c.avatar} name={c.name} size={22} />
                           <span>{c.name}</span>
                         </span>
-                        <button className="cc-athlete-menu-arch" title={`Restore ${c.name}`} onClick={(e) => { e.stopPropagation(); setAthleteDisabled(c.athleteId, false); }}>↩</button>
+                        <button className="cc-athlete-menu-arch" title={`Restore ${c.name}`} onClick={(e) => { e.stopPropagation(); setAthleteDisabled(c.athleteId, false); }}><Icon name="redo" className="sm" /></button>
                       </div>
                     ))}
                   </div>
@@ -349,25 +345,45 @@ function ConsoleShell({ session, onSignOut }: { session: CoachSession; onSignOut
           )}
         </div>
         <button
-          className={`cc-refresh${refreshing ? " cc-refreshing" : ""}`}
-          title="Refresh — pull every athlete's latest logs from the cloud"
+          className={`cc-round cc-refresh${refreshing ? " cc-refreshing" : ""}`}
+          title="Refresh: pull every athlete's latest logs from the cloud"
+          aria-label={refreshing ? "Refreshing" : "Refresh"}
           onClick={() => void refreshAll()}
           disabled={refreshing}
         >
-          <span className="cc-refresh-ico">↻</span>
-          <span className="cc-refresh-txt">{refreshing ? "Refreshing…" : "Refresh"}</span>
+          <Icon name="redo" />
         </button>
-        <div className="cc-coach-pill">
-          <Avatar src={/^noa/i.test(session.name) ? "/assets/coach-noa.png" : undefined} name={session.name} size={26} />
-          <span className="cc-coach-name">{session.name.toUpperCase()}</span>
-          <button className="cc-signout" title="Sign out" onClick={onSignOut}>⏻</button>
+        <div className="cc-athlete-switch">
+          <button className="cc-athlete-chip" aria-label={`${session.name}, account`} aria-expanded={accountOpen} onClick={() => setAccountOpen((o) => !o)}>
+            <Avatar src={/^noa/i.test(session.name) ? "/assets/coach-noa.png" : undefined} name={session.name} size={44} />
+          </button>
+          {accountOpen && (
+            <>
+              <div className="cc-picker-backdrop" onClick={() => setAccountOpen(false)} />
+              <div className="cc-athlete-menu">
+                <div className="cc-menu-who">{session.name}</div>
+                <button
+                  className="cc-athlete-menu-item"
+                  title="Saves every athlete's logs and your programs as one file on this computer"
+                  onClick={() => {
+                    const list = [...myAthletes, ...disabledMine].map((c) => ({ athleteId: c.athleteId, name: c.name }));
+                    downloadBackup(list);
+                    setAccountOpen(false);
+                    showToast(`Backup saved: ${list.length} athletes`);
+                  }}
+                >
+                  <Icon name="bag" className="sm" />Download a backup
+                </button>
+                <button className="cc-athlete-menu-item" onClick={onSignOut}><Icon name="out" className="sm" />Sign out</button>
+              </div>
+            </>
+          )}
         </div>
       </header>
 
       <div className="cc-subnav">
         {SUBNAV[heading].map(([s, label]) => (
           <button key={s} className="cc-subtab" aria-current={sub === s} onClick={() => { setSub(s); if (s === "program") setProgramView("view"); }}>
-            <span className="cc-dot">·</span>
             {label}
           </button>
         ))}
@@ -389,7 +405,7 @@ function ConsoleShell({ session, onSignOut }: { session: CoachSession; onSignOut
           <div className="cc-panel cc-corner" style={{ position: "relative", padding: 28, maxWidth: 520 }}>
             <i />
             <div className="cc-side-k">Program is private</div>
-            <p style={{ font: "400 13px/1.6 var(--font-body)", color: "var(--muted)", margin: "10px 0 0" }}>
+            <p style={{ font: "400 14px/1.6 var(--font-body)", color: "var(--muted)", margin: "10px 0 0" }}>
               {selected.name} is another coach's athlete. You can see all their scores and info on the Team and Clients boards, but their program, weeks and planner stay with their coach. Ask that coach to <strong>share</strong> them with you if you need to help.
             </p>
           </div>
@@ -458,45 +474,40 @@ function TeamView({ onSeeCoach }: { onSeeCoach: (coachId: string) => void }) {
     <div className="cc-page">
       <div className="cc-head-row">
         <div>
-          <h1>Team Overview</h1>
-          <p className="cc-sub">Head-coach view: headcount, adherence and who needs a week written. Programs themselves stay with the coach who wrote them.</p>
+          <h1>Team</h1>
+          <p className="cc-sub">How every coach's group is doing, and who needs a week written.</p>
         </div>
         <div className="cc-stats">
-          <Stat k="Athletes in the system" v={totals.athletes} />
+          <Stat k="Athletes" v={totals.athletes} />
           <Stat k="Coaches" v={totals.coaches} />
           <Stat k="Competing" v={totals.competing} />
-          <Stat k="Flagged this week" v={totals.flagged} />
+          <Stat k="Overdue" v={totals.flagged} hot={totals.flagged > 0} />
         </div>
       </div>
 
       <div className="cc-team-grid">
-        {summary.map(({ coach, count, competing, avgAdherence, dueSoon, flagged, names }) => (
-          <div key={coach.id} className="cc-panel cc-corner cc-team-card">
-            <i />
-            <div className="cc-team-top">
+        {summary.map(({ coach, count, competing, avgAdherence, dueSoon, flagged, names, avatars }) => (
+          <div key={coach.id} className="cc-team-card">
+            <div className="cc-person">
+              <Avatar src={/^noa/i.test(coach.name) ? "/assets/coach-noa.png" : undefined} name={coach.name} size={48} />
               <div>
-                <div className="cc-team-name">{coach.name}</div>
-                <div className="cc-team-sub">Athletes · {count ? `${competing} competing` : "no athletes assigned yet"}</div>
-              </div>
-              <div className="cc-team-count">{count}</div>
-            </div>
-            <div style={{ marginTop: 16 }}>
-              <div className="cc-team-sub">Avg adherence</div>
-              <div className="cc-metric-row" style={{ marginTop: 6 }}>
-                <div className="cc-bar-track"><div className="cc-bar-fill" style={{ width: `${avgAdherence}%` }} /></div>
-                <div style={{ font: "600 15px/1 var(--font-heading)", color: "var(--navy)", minWidth: 40 }}>{count ? `${avgAdherence}%` : "—"}</div>
+                <b>{coach.name}</b>
+                <span className="cc-cell-s">{count ? `${count} athlete${count === 1 ? "" : "s"}, ${competing} competing` : "No athletes yet"}</span>
               </div>
             </div>
-            <div className="cc-metric-row" style={{ marginTop: 10 }}>
-              <div style={{ marginRight: 26 }}><div className="cc-mk" style={{ font: "400 7.5px/1 var(--font-body)", letterSpacing: ".12em", textTransform: "uppercase", color: "var(--muted)" }}>Due ≤3 d</div><div style={{ marginTop: 4, font: "600 15px/1 var(--font-heading)", color: "var(--navy)" }}>{dueSoon}</div></div>
-              <div><div className="cc-mk" style={{ font: "400 7.5px/1 var(--font-body)", letterSpacing: ".12em", textTransform: "uppercase", color: "var(--muted)" }}>Flagged</div><div style={{ marginTop: 4, font: "600 15px/1 var(--font-heading)", color: "var(--accent-700)" }}>{flagged}</div></div>
+            <div className="cc-tri">
+              <div><b>{count ? `${avgAdherence}%` : "–"}</b><span className="cc-cell-s">Adherence</span></div>
+              <div><b>{dueSoon}</b><span className="cc-cell-s">Due in 3 days</span></div>
+              <div className={flagged ? "cc-hot" : ""}><b>{flagged}</b><span className="cc-cell-s">Overdue</span></div>
             </div>
-            {count ? (
-              <div className="cc-team-names">{names.join(" · ")}</div>
-            ) : (
-              <div className="cc-team-names" style={{ marginTop: 20 }}>Nobody on this list — every athlete currently sits with Noa.</div>
+            <div className="cc-bar-track"><div className="cc-bar-fill" style={{ width: `${avgAdherence}%` }} /></div>
+            {count > 0 && (
+              <div className="cc-stack" title={names.join(", ")}>
+                {names.slice(0, 7).map((n, i) => <Avatar key={n + i} src={avatars[i]} name={n} size={36} />)}
+                {count > 7 && <span className="cc-cell-s">+{count - 7}</span>}
+              </div>
             )}
-            <button className="cc-fullbtn" onClick={() => onSeeCoach(coach.id)}>See these athletes</button>
+            <button className="cc-fullbtn" onClick={() => onSeeCoach(coach.id)}>See athletes</button>
           </div>
         ))}
       </div>
@@ -507,6 +518,7 @@ function TeamView({ onSeeCoach }: { onSeeCoach: (coachId: string) => void }) {
 /* --------------------------------------------------------------- Clients --- */
 type DueFilter = "all" | "due" | "overdue";
 type SortMode = "urgent" | "name" | "adherence";
+const needsWeek = (r: ClientRow) => !r.checked && (r.due.flagged || (r.due.days !== null && r.due.days <= 7));
 function ClientsView({
   coachId,
   setCoachId,
@@ -528,113 +540,101 @@ function ClientsView({
 
   useEffect(() => setScope(coachId), [coachId]);
 
-  const clients = useMemo(() => {
-    let rows = getClients(scope === "all" ? undefined : scope);
-    if (dueFilter === "due") rows = rows.filter((r) => !r.checked && (r.due.flagged || (r.due.days !== null && r.due.days <= 7)));
-    if (dueFilter === "overdue") rows = rows.filter((r) => r.due.flagged);
-    const sorted = [...rows];
-    if (sortMode === "urgent") sorted.sort((a, b) => a.rank - b.rank);
-    else if (sortMode === "name") sorted.sort((a, b) => a.name.localeCompare(b.name));
-    else if (sortMode === "adherence") sorted.sort((a, b) => a.adherence - b.adherence);
-    return sorted;
-  }, [scope, dueFilter, sortMode]);
+  // Not memoised: a sync, a note or a published week must show up here right away.
+  let clients = getClients(scope === "all" ? undefined : scope);
+  if (dueFilter === "due") clients = clients.filter(needsWeek);
+  if (dueFilter === "overdue") clients = clients.filter((r) => r.due.flagged);
+  if (sortMode === "urgent") clients.sort((a, b) => a.rank - b.rank);
+  else if (sortMode === "name") clients.sort((a, b) => a.name.localeCompare(b.name));
+  else clients.sort((a, b) => a.adherence - b.adherence);
 
-  const weeksToWrite = clients.filter((r) => !r.checked && (r.due.flagged || (r.due.days !== null && r.due.days <= 7))).length;
+  const weeksToWrite = clients.filter(needsWeek).length;
   const flagged = clients.filter((r) => r.due.flagged).length;
+
+  const toggle = (id: string) => { onSelect(id); setExpanded(expanded === id ? null : id); };
+  const row = (c: ClientRow) => (
+    <div key={c.athleteId} className="cc-client">
+      <div className="cc-client-row" onClick={() => toggle(c.athleteId)}>
+        <div className="cc-person">
+          <button className="cc-plain" title="Open athlete profile" onClick={(e) => { e.stopPropagation(); onOpenAthlete(c.athleteId); }}>
+            <Avatar src={c.avatar} name={c.name} size={44} />
+          </button>
+          <div>
+            <b>{c.name}</b>
+            <span className="cc-cell-s">{[c.streak > 0 ? `🔥 ${c.streak} day${c.streak === 1 ? "" : "s"}` : "No streak", c.competing ? "competing" : ""].filter(Boolean).join(", ")}</span>
+          </div>
+        </div>
+        <div className="cc-q"><div className="cc-cell-k">{soft(c.session.title)}</div><div className="cc-cell-s">{c.session.detail}</div></div>
+        <div className="cc-q"><div className="cc-cell-k">{c.lastLogged.what}</div><div className="cc-cell-s">{c.lastLogged.when}</div></div>
+        <div className="cc-q cc-adh">
+          <span className="cc-cell-k">{c.adherence}%</span>
+          <div className="cc-bar-track"><div className="cc-bar-fill" style={{ width: `${c.adherence}%`, background: c.adherence < 60 ? "var(--warn)" : undefined }} /></div>
+        </div>
+        <div className="cc-due">
+          <div className={`cc-cell-k ${c.due.flagged ? "cc-hot" : c.checked ? "cc-ok" : "cc-soon"}`}>{soft(c.due.label)}</div>
+          <div className="cc-cell-s">{c.due.sub}</div>
+        </div>
+        <div className="cc-q cc-cn" onClick={(e) => e.stopPropagation()}>
+          <input
+            key={c.note}
+            className="cc-note-input"
+            defaultValue={c.note}
+            placeholder="Private note"
+            aria-label={`Private note for ${c.name}, only you see this`}
+            onBlur={(e) => { if (e.target.value !== c.note) setCoachNote(c.athleteId, e.target.value); }}
+          />
+        </div>
+        <div className="cc-row-actions" onClick={(e) => e.stopPropagation()}>
+          <button className="cc-open" onClick={() => onOpenProgram(c.athleteId)}>Open</button>
+          <button className={`cc-ico${c.ping ? " cc-unread" : ""}`} title={c.ping ? "Notes, unread message" : "Notes"} aria-label={`Notes for ${c.name}${c.ping ? ", unread message" : ""}`} onClick={() => setNotesFor({ athleteId: c.athleteId, name: c.name })}><Icon name="list" /></button>
+          <button className={`cc-ico${expanded === c.athleteId ? " cc-up" : ""}`} title="Athlete input" aria-label={`Athlete input for ${c.name}`} aria-expanded={expanded === c.athleteId} onClick={() => toggle(c.athleteId)}><Icon name="down" /></button>
+        </div>
+      </div>
+      {expanded === c.athleteId && <ClientDetail c={c} />}
+    </div>
+  );
+  const group = (title: string, rows: ClientRow[]) => rows.length > 0 && (
+    <section><h2 className="cc-grp">{title}<span>{rows.length}</span></h2>{rows.map(row)}</section>
+  );
 
   return (
     <div className="cc-page">
       <div className="cc-head-row">
         <div>
-          <h1>Client Board</h1>
-          <p className="cc-sub">Where every athlete sits right now: the session they’re on, the last one they logged, and when their program runs out.</p>
+          <h1>Clients</h1>
+          <p className="cc-sub">Who trained, and whose program is running out.</p>
         </div>
         <div className="cc-stats">
-          <Stat k="Athletes shown" v={clients.length} />
+          <Stat k="Athletes" v={clients.length} />
           <Stat k="Weeks to write" v={weeksToWrite} />
-          <Stat k="Flagged" v={flagged} />
+          <Stat k="Overdue" v={flagged} hot={flagged > 0} />
         </div>
       </div>
 
-      <div className="cc-chips">
-        <button className="cc-chip" aria-current={scope === "all"} onClick={() => setScope("all")}>All coaches</button>
-        {COACHES.map((c) => (
-          <button key={c.id} className="cc-chip" aria-current={scope === c.id} onClick={() => { setScope(c.id); setCoachId(c.id); }}>
-            {c.name}
-          </button>
-        ))}
-        <span style={{ width: 1, background: "var(--divider)", margin: "0 4px" }} />
-        <button className="cc-chip" aria-current={dueFilter === "all"} onClick={() => setDueFilter("all")}>All due</button>
-        <button className="cc-chip" aria-current={dueFilter === "due"} onClick={() => setDueFilter("due")}>Needs a week</button>
-        <button className="cc-chip" aria-current={dueFilter === "overdue"} onClick={() => setDueFilter("overdue")}>Overdue</button>
-        <span style={{ width: 1, background: "var(--divider)", margin: "0 4px" }} />
-        <span className="cc-cell-s" style={{ alignSelf: "center", marginRight: 2 }}>Order</span>
-        <button className="cc-chip" aria-current={sortMode === "urgent"} onClick={() => setSortMode("urgent")}>Needs program first</button>
-        <button className="cc-chip" aria-current={sortMode === "name"} onClick={() => setSortMode("name")}>Name</button>
-        <button className="cc-chip" aria-current={sortMode === "adherence"} onClick={() => setSortMode("adherence")}>Adherence</button>
+      <div className="cc-filters">
+        <div className="cc-chips">
+          <button className="cc-chip" aria-current={scope === "all"} onClick={() => setScope("all")}>All coaches</button>
+          {COACHES.map((c) => (
+            <button key={c.id} className="cc-chip" aria-current={scope === c.id} onClick={() => { setScope(c.id); setCoachId(c.id); }}>
+              {c.name.split(" ")[0]}
+            </button>
+          ))}
+        </div>
+        <div className="cc-chips">
+          <select className="cc-sel" aria-label="Show" value={dueFilter} onChange={(e) => setDueFilter(e.target.value as DueFilter)}>
+            <option value="all">Everyone</option><option value="due">Needs a week</option><option value="overdue">Overdue</option>
+          </select>
+          <select className="cc-sel" aria-label="Order" value={sortMode} onChange={(e) => setSortMode(e.target.value as SortMode)}>
+            <option value="urgent">Needs program first</option><option value="name">By name</option><option value="adherence">By adherence</option>
+          </select>
+        </div>
       </div>
 
-      <div style={{ marginTop: 22 }}>
-        <div className="cc-board-head">
-          <span>Athlete</span><span>Week</span><span>Current session</span><span>Last logged</span>
-          <span>Adherence</span><span>Program due in</span><span>Coach note</span><span />
-        </div>
-        {clients.map((c) => (
-          <div key={c.athleteId} className={`cc-client${c.due.flagged ? " cc-flagged" : ""}`}>
-            <div className="cc-client-row" onClick={() => { onSelect(c.athleteId); setExpanded(expanded === c.athleteId ? null : c.athleteId); }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
-                <button
-                  title="Open athlete profile"
-                  style={{ border: "none", background: "transparent", padding: 0, cursor: "pointer", display: "flex" }}
-                  onClick={(e) => { e.stopPropagation(); onOpenAthlete(c.athleteId); }}
-                >
-                  <Avatar src={c.avatar} name={c.name} size={34} />
-                </button>
-                <div style={{ minWidth: 0 }}>
-                  <div className="cc-name">
-                    {c.name}
-                    {c.streak > 0 && <span className="cc-pr-badge" title={`${c.streak}-day logging streak`} style={{ borderColor: "var(--accent-700)", color: "var(--accent-700)" }}>🔥 {c.streak}</span>}
-                    {c.competing && <span className="cc-pr-badge">PR</span>}
-                    {c.live && <span className="cc-pr-badge" style={{ borderColor: "var(--good)", color: "var(--good)" }}>LIVE</span>}
-                  </div>
-                  <div className="cc-city">{c.city} · {c.competing ? "competing" : "non-competing"}</div>
-                </div>
-              </div>
-              <div className="cc-cell-k">{c.block}</div>
-              <div><div className="cc-cell-k">{c.session.title}</div><div className="cc-cell-s">{c.session.detail}</div></div>
-              <div><div className="cc-cell-k" style={{ fontWeight: 400 }}>{c.lastLogged.what}</div><div className="cc-cell-s">{c.lastLogged.when}</div></div>
-              <div className="cc-adh">
-                <div className="cc-bar-track"><div className="cc-bar-fill" style={{ width: `${c.adherence}%`, background: "var(--navy)" }} /></div>
-                <span className="cc-cell-k" style={{ fontSize: 11 }}>{c.adherence}%</span>
-              </div>
-              <div>
-                <div className="cc-cell-k" style={{ color: c.due.flagged ? "var(--bad)" : c.checked ? "var(--good)" : "var(--navy)", display: "flex", alignItems: "center", gap: 5 }}>
-                  {c.checked && <span aria-hidden style={{ font: "700 12px/1 var(--font-heading)" }}>✓</span>}
-                  {c.due.label}
-                </div>
-                <div className="cc-cell-s">{c.due.sub}</div>
-              </div>
-              <div className="cc-note-wrap" onClick={(e) => e.stopPropagation()}>
-                <div className="cc-note-lab">Private {c.ping && <span className="cc-ping" title="Unread message from athlete" />}</div>
-                <input
-                  className="cc-note-input"
-                  defaultValue={c.note}
-                  placeholder="only you see this"
-                  onBlur={(e) => { if (e.target.value !== c.note) setCoachNote(c.athleteId, e.target.value); }}
-                />
-              </div>
-              <div className="cc-row-actions" onClick={(e) => e.stopPropagation()}>
-                <button className="cc-mini cc-mini-solid" onClick={() => onOpenProgram(c.athleteId)}>Open</button>
-                <button className="cc-mini" onClick={() => setNotesFor({ athleteId: c.athleteId, name: c.name })}>🗒️ Notes</button>
-                <button className="cc-mini" onClick={() => { onSelect(c.athleteId); setExpanded(expanded === c.athleteId ? null : c.athleteId); }}>
-                  {expanded === c.athleteId ? "▴ Hide" : "▾ Athlete input"}
-                </button>
-              </div>
-            </div>
-            {expanded === c.athleteId && <ClientDetail c={c} />}
-          </div>
-        ))}
+      <div className="cc-board-head">
+        <span>Athlete</span><span>Session</span><span>Last logged</span><span>Adherence</span><span>Program</span><span className="cc-cn">Note</span><span />
       </div>
+      {sortMode === "urgent" ? <>{group("Needs a week", clients.filter(needsWeek))}{group("On track", clients.filter((r) => !needsWeek(r)))}</> : clients.map(row)}
+      {clients.length === 0 && <p className="cc-placeholder">Nobody here right now.</p>}
 
       {notesFor && (
         <NotesPopup athleteId={notesFor.athleteId} athleteName={notesFor.name} onClose={() => setNotesFor(null)} />
@@ -644,6 +644,8 @@ function ClientsView({
 }
 
 function ClientDetail({ c }: { c: ClientRow }) {
+  const today = new Date().toLocaleDateString("sv-SE");
+  const upcoming = c.opts.filter((o) => o.date >= today).slice(0, 8); // past meets can't be entered any more
   return (
     <div className="cc-detail-full">
       {/* Same profile panels as Program & Planner → Athlete. */}
@@ -657,7 +659,7 @@ function ClientDetail({ c }: { c: ClientRow }) {
           <button className="cc-switch" style={{ marginTop: 12 }} aria-pressed={c.hideMaxes} onClick={() => setHideMaxes(c.athleteId, !c.hideMaxes)}>
             <span className="cc-knob"><i /></span>
             <span className="cc-sw-txt">
-              1RM &amp; e1RM · {c.hideMaxes ? "hidden" : "visible"}
+              1RM and e1RM {c.hideMaxes ? "hidden" : "visible"}
               <span className="cc-sw-sub">Their app hides estimated maxes — logging and tonnage stay.</span>
             </span>
           </button>
@@ -665,10 +667,10 @@ function ClientDetail({ c }: { c: ClientRow }) {
 
         <div className="cc-panel cc-corner" style={{ position: "relative" }}>
           <i />
-          <div className="cc-side-k">Meets · opt in for them</div>
+          <div className="cc-side-k">Meets, opt in for them</div>
           <div className="cc-opt-list" style={{ marginTop: 10 }}>
-            {c.opts.length ? (
-              c.opts.slice(0, 5).map((o) => (
+            {upcoming.length ? (
+              upcoming.map((o) => (
                 <button
                   key={o.id}
                   className="cc-switch"
@@ -679,12 +681,12 @@ function ClientDetail({ c }: { c: ClientRow }) {
                   <span className="cc-knob"><i /></span>
                   <span className="cc-sw-txt">
                     {o.name}
-                    <span className="cc-sw-sub">{fmtDate(o.date)} · {o.level === "international" ? "INT" : "NAT"}</span>
+                    <span className="cc-sw-sub">{fmtDate(o.date)}, {o.level === "international" ? "international" : "national"}</span>
                   </span>
                 </button>
               ))
             ) : (
-              <div className="cc-cell-s">No meets on the calendar.</div>
+              <div className="cc-cell-s">No upcoming meets on the calendar.</div>
             )}
           </div>
         </div>
@@ -694,16 +696,15 @@ function ClientDetail({ c }: { c: ClientRow }) {
 }
 
 /* ------------------------------------------------------------------ bits --- */
-function Stat({ k, v }: { k: string; v: number | string }) {
+function Stat({ k, v, hot = false }: { k: string; v: number | string; hot?: boolean }) {
   return (
-    <div className="cc-stat cc-corner" style={{ position: "relative" }}>
-      <i />
-      <div className="cc-stat-k">{k}</div>
+    <div className={`cc-stat${hot ? " cc-hot" : ""}`}>
       <div className="cc-stat-v">{v}</div>
+      <div className="cc-stat-k">{k}</div>
     </div>
   );
 }
 function fmtDate(iso: string): string {
   const d = new Date(iso + "T00:00:00");
-  return `${d.getDate()} ${["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"][d.getMonth()]}`;
+  return `${d.getDate()} ${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getMonth()]}`;
 }

@@ -5,7 +5,7 @@
  * data the Block Plan draws on — so a week the coach writes shows up in both.
  */
 import { addDays } from "../../lib/program/program";
-import { peekProgram, mondayOf, weekOrder, dayDate, WEEKDAY_NAME, type Week } from "./coachProgram";
+import { peekProgram, publishedWeeksAsProgram, mondayOf, weekOrder, dayDate, WEEKDAY_NAME, type Week } from "./coachProgram";
 import { getDashboard, getSessionFor } from "../../lib/data/athleteData";
 import { weekHasLogsIn } from "./coachStats";
 
@@ -33,7 +33,8 @@ export type PlannedWeek = {
  * so the grid can draw a half square.
  */
 export function plannedWeeks(athleteId: string): Map<string, PlannedWeek> {
-  const p = peekProgram(athleteId);
+  // Another coach's athlete has no builder copy here; what is in their app still counts as written.
+  const p = peekProgram(athleteId) ?? publishedWeeksAsProgram(athleteId);
   const map = new Map<string, PlannedWeek>();
   if (!p) return map;
   const logs = getDashboard(athleteId).programLogs ?? {};
@@ -80,7 +81,7 @@ export type WeekDetail = {
   totalSessions: number;
 };
 
-const DAY_SHORT = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+const DAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 /**
  * Detail for the week that fills a given Monday-column: each training session,

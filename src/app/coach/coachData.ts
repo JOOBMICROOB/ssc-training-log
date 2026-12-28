@@ -18,10 +18,14 @@ import {
   getSharedCompetitions,
   setSharedCompetitions,
   sentNotes,
+  sessionOnDate,
+  getDashboard,
   type DashboardModel,
   type DashboardData,
 } from "../../lib/data/athleteData";
 import { programStatus } from "./coachPlanning";
+import { soft } from "../athlete/softText";
+import type { DayLog } from "../../lib/program/program";
 
 export type Coach = { id: string; name: string; head?: boolean };
 export type Competition = DashboardData["competitions"][number];
@@ -320,6 +324,20 @@ function abbrevBlock(blockLabel: string): string {
   return `B${b} W${w}`;
 }
 
+/** The newest day the athlete really logged a set: which session, and when. */
+export function lastLoggedOf(athleteId: string, today = isoToday()): { what: string; when: string } {
+  const d = getDashboard(athleteId);
+  const date = Object.keys(d.programLogs ?? {}).sort().reverse().find((k) => k <= today && hasRealLog(d.programLogs[k]));
+  if (!date) return { what: "Nothing yet", when: "" };
+  const s = sessionOnDate(d, date);
+  const days = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${date}T00:00:00Z`)) / 86400000);
+  const when = days === 0 ? "Today" : days === 1 ? "Yesterday" : `${new Date(`${date}T00:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }).replace(",", "")}`;
+  return { what: s.rest || !s.exercises.length ? "Session" : soft(s.name).replace(/ session$/i, ""), when };
+}
+const hasRealLog = (day: DayLog | undefined) =>
+  Object.values(day?.sets ?? {}).some((x) => (x.weightKg != null && !x.prefill) || x.done || x.failed || x.repsDone != null || x.heldSeconds != null) ||
+  Object.values(day?.cardio ?? {}).some((c) => c.done || !!c.time || !!c.distance);
+
 /** Build a live ClientRow for any real, cloud-synced athlete from their model. */
 function liveRow(model: DashboardModel, overlay: Overlay, opt: { athleteId?: string; name?: string; city?: string; coachId?: string } = {}): ClientRow {
   const opts: MeetOpt[] = model.competitions
@@ -339,10 +357,10 @@ function liveRow(model: DashboardModel, overlay: Overlay, opt: { athleteId?: str
     coachId: opt.coachId ?? "noa",
     live: true,
     block: abbrevBlock(model.blockLabel),
-    session: { title: model.todayCard.title, detail: model.checkinStatus.startsWith("Submitted") ? "check-in in" : "current session" },
-    lastLogged: { what: "Last logged session", when: model.checkinStatus.replace("Due · ", "due ") },
+    session: { title: model.todayCard.title, detail: soft(model.blockLabel).replace(" · ", ", ") },
+    lastLogged: lastLoggedOf(opt.athleteId ?? LIVE_ATHLETE_ID),
     adherence: parseInt(model.adherence.percent, 10) || 0,
-    due: { label: "THIS WEEK", sub: "live athlete", days: 0 },
+    due: { label: "No program", sub: "write the first week", days: 0 }, // until withPlan() finds written weeks
     checked: false,
     rank: 0,
     note: overlay.note ?? "",
@@ -481,6 +499,7 @@ export function teamSummary() {
       dueSoon: roster.filter((r) => r.due.days !== null && r.due.days <= 3).length,
       flagged: roster.filter((r) => r.due.flagged).length,
       names: roster.map((r) => r.name),
+      avatars: roster.map((r) => r.avatar),
     };
   });
 }

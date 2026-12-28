@@ -8,6 +8,7 @@ import { epleyE1rm } from "../../lib/calc/epley";
 import { fmtKg } from "../../lib/calc/records";
 import { Avatar } from "./Avatar";
 import type { MainLift, SessionCardio } from "../../lib/program/program";
+import { soft } from "../athlete/softText";
 
 /**
  * Program viewer (Program & Planner → 3 · Program, the review page). Shows a
@@ -38,11 +39,11 @@ const SKIP_LABEL: Record<string, string> = { pain: "pain", time: "no time", equi
 type ViewDay = { weekday: number; date: string | null; rest: boolean; exercises: ViewEx[]; sessionRpe: number | null; pain: number | null; diff: DayDiff; cardio: SessionCardio[]; swap?: "B" | "P" };
 
 const LIFTS: MainLift[] = ["squat", "bench", "deadlift"];
-const LIFT_LABEL: Record<MainLift, string> = { squat: "SQUAT", bench: "BENCH", deadlift: "DEADLIFT" };
+const LIFT_LABEL: Record<MainLift, string> = { squat: "Squat", bench: "Bench", deadlift: "Deadlift" };
 const parseReps = (s: string) => parseInt(s, 10) || 1;
 const nf = (n: number) => Math.round(n).toLocaleString("nl-BE");
 const tons = (kg: number) => (kg >= 1000 ? `${(kg / 1000).toFixed(1)} t` : `${nf(kg)} kg`);
-const MON = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const fmtDay = (iso: string) => { const d = new Date(`${iso}T00:00:00`); return `${d.getDate()} ${MON[d.getMonth()]}`; };
 const localIso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 function fmtRange(startDate?: string) {
@@ -304,7 +305,7 @@ export function ProgramViewer({ athleteId, athleteName, avatar, live, onOpenBuil
               Block
               <select className="cc-day-select" value={mesoId} onChange={(e) => setMesoId(e.target.value)}>
                 {program.mesocycles.map((m) => (
-                  <option key={m.id} value={m.id}>{m.name} · {m.weeks.length} wk</option>
+                  <option key={m.id} value={m.id}>{soft(m.name)}, {m.weeks.length} wk</option>
                 ))}
               </select>
             </label>
@@ -341,7 +342,7 @@ export function ProgramViewer({ athleteId, athleteName, avatar, live, onOpenBuil
           </div>
         </div>
         {!readOnly && (
-          <button className="cc-mini cc-mini-solid" style={{ padding: "11px 16px", fontSize: 11 }} onClick={onOpenBuilder}>Open program builder →</button>
+          <button className="cc-mini cc-mini-solid" style={{ padding: "11px 16px", fontSize: 13 }} onClick={onOpenBuilder}>Open program builder →</button>
         )}
       </div>
 
@@ -366,7 +367,7 @@ function WeekBlock({ week, prevWeek, live, athleteId, current, athleteName, layo
   const todayIso = localIso(new Date());
   const sync = live ? weekSyncStatus(athleteId, week) : null;
   const hasLogged = live && !!week.startDate && loggedDatesForWeek(athleteId, week.startDate).length > 0;
-  const canClear = live && !!week.startDate && (hasLogged || sync === "synced" || sync === "stale");
+  const canClear = live && !readOnly && !!week.startDate && (hasLogged || sync === "synced" || sync === "stale");
   const clearWeek = () => {
     if (!week.startDate) return;
     if (!confirm(`Clear all logged data for ${week.name} (${fmtRange(week.startDate)})?\n\nThis permanently wipes ${athleteName}'s logged numbers for this week on both apps so it's completely loggable again. The programme itself stays. This can't be undone.`)) return;
@@ -378,17 +379,17 @@ function WeekBlock({ week, prevWeek, live, athleteId, current, athleteName, layo
     <div className={`cc-wk-block${current ? " cc-wk-current" : ""}${cols ? " cc-wk-block-col" : ""}`}>
       <div className="cc-wk-head">
         <div className="cc-wk-id">
-          <div className="cc-wk-title">{week.name}
-            {current && <span className="cc-now-badge" style={{ marginLeft: 8 }}><span className="cc-now-dot" style={{ boxShadow: "none" }} />ON NOW</span>}
+          <div className="cc-wk-title">{soft(week.name)}
+            {current && <span className="cc-now-badge" style={{ marginLeft: 8 }}><span className="cc-now-dot" style={{ boxShadow: "none" }} />On now</span>}
             {sync && (
               <span
                 title={sync === "synced" ? "What you see here matches exactly what the athlete has in their app." : sync === "stale" ? "You've edited this week since it was last published — re-publish so the athlete sees it too." : "This week isn't in the athlete's app yet — publish to send it."}
-                style={{ marginLeft: 8, padding: "2px 8px", borderRadius: 999, font: "700 9.5px/1.4 var(--font-body)", letterSpacing: ".02em", color: SYNC_META[sync].color, background: SYNC_META[sync].bg, whiteSpace: "nowrap" }}
+                style={{ marginLeft: 8, padding: "2px 8px", borderRadius: 999, font: "600 12.5px/1.4 var(--font-body)", color: SYNC_META[sync].color, background: SYNC_META[sync].bg, whiteSpace: "nowrap" }}
               >{SYNC_META[sync].label}</span>
             )}
           </div>
           <div className="cc-wk-dates">{fmtRange(week.startDate)} · <span className={`cc-wk-status cc-st-${state}`}>{WEEK_STATE_LABEL[state]}</span>
-            {prevWeek && <span className={`cc-diff-count${totalChanges ? "" : " cc-diff-count-zero"}`} style={{ marginLeft: 8 }}>{totalChanges ? `${totalChanges} change${totalChanges === 1 ? "" : "s"} vs ${prevWeek.name}` : `no changes vs ${prevWeek.name}`}</span>}
+            {prevWeek && <span className={`cc-diff-count${totalChanges ? "" : " cc-diff-count-zero"}`} style={{ marginLeft: 8 }}>{totalChanges ? `${totalChanges} change${totalChanges === 1 ? "" : "s"} vs ${soft(prevWeek.name).toLowerCase()}` : `no changes vs ${soft(prevWeek.name).toLowerCase()}`}</span>}
           </div>
         </div>
 
@@ -400,7 +401,7 @@ function WeekBlock({ week, prevWeek, live, athleteId, current, athleteName, layo
             </div>
           ))}
           <div className="cc-wk-metric cc-wk-metric-total">
-            <div className="cc-wk-metric-lift">TOTAL</div>
+            <div className="cc-wk-metric-lift">Total</div>
             <div className="cc-wk-metric-row"><span>{tons(totalVol)}</span><span>tonnage</span></div>
           </div>
         </div>
@@ -411,7 +412,7 @@ function WeekBlock({ week, prevWeek, live, athleteId, current, athleteName, layo
             <button
               title="Delete every logged number for this week on both apps, so it's completely loggable again. The plan stays; only the logged data is wiped. Use it if a session bugs out."
               onClick={clearWeek}
-              style={{ border: "1px solid rgba(217,138,138,.5)", background: "transparent", color: "#b45454", borderRadius: 8, padding: "5px 10px", font: "600 10px/1.2 var(--font-body)", cursor: "pointer", whiteSpace: "nowrap" }}
+              style={{ border: "1px solid rgba(217,138,138,.5)", background: "transparent", color: "#b45454", borderRadius: 8, padding: "5px 10px", font: "600 13px/1.2 var(--font-body)", cursor: "pointer", whiteSpace: "nowrap" }}
             >Clear logged data</button>
           )}
         </div>
@@ -425,16 +426,16 @@ function WeekBlock({ week, prevWeek, live, athleteId, current, athleteName, layo
           {days.map((dv) =>
             dv.rest || (!dv.exercises.length && !dv.cardio.length) ? (
               <div key={dv.weekday} className={`cc-view-day cc-view-rest${dv.date === todayIso ? " cc-view-today" : ""}`}>
-                <span className="cc-day-name">{WEEKDAY_NAME[dv.weekday]}{dv.date === todayIso ? <span className="cc-today-tag">TODAY</span> : null}</span>
+                <span className="cc-day-name">{WEEKDAY_NAME[dv.weekday]}{dv.date === todayIso ? <span className="cc-today-tag">Today</span> : null}</span>
                 <span className="cc-day-sub">rest{dv.date ? ` · ${fmtDay(dv.date)}` : ""}</span>
               </div>
             ) : (
               <div key={dv.weekday} className={`cc-view-day${dv.date === todayIso ? " cc-view-today" : ""}`}>
                 <div className="cc-view-day-head">
-                  <span className="cc-day-name">{WEEKDAY_NAME[dv.weekday]}{dv.date ? ` · ${fmtDay(dv.date)}` : ""}{dv.date === todayIso ? <span className="cc-today-tag">TODAY</span> : null}</span>
+                  <span className="cc-day-name">{WEEKDAY_NAME[dv.weekday]}{dv.date ? ` · ${fmtDay(dv.date)}` : ""}{dv.date === todayIso ? <span className="cc-today-tag">Today</span> : null}</span>
                   {dv.swap && (
                     <span className="cc-alt-badge" title={dv.swap === "P" ? "The athlete swapped this day for the week's pain alternative" : "The athlete picked Option B for this day"}>
-                      {dv.swap === "P" ? "🩹 PAIN ALTERNATIVE" : "OPTION B"}
+                      {dv.swap === "P" ? "🩹 Pain alternative" : "Option B"}
                     </span>
                   )}
                   {(dv.sessionRpe != null || dv.pain != null) && (
@@ -463,10 +464,10 @@ function WeekBlock({ week, prevWeek, live, athleteId, current, athleteName, layo
                     <div className="cc-view-ex-head">
                       {live && bests ? (
                         <button type="button" className={`cc-view-ex-name cc-view-ex-toggle${openEx.has(ex.rowId) ? " cc-open" : ""}`} onClick={() => toggleEx(ex.rowId)} title="Show this exercise's rep-maxes (1RM–8RM) and the last session logged">
-                          <span className="cc-exd-caret">{openEx.has(ex.rowId) ? "▾" : "▸"}</span>{ex.name}
+                          <span className="cc-exd-caret">{openEx.has(ex.rowId) ? "▾" : "▸"}</span>{soft(ex.name)}
                         </button>
                       ) : (
-                        <span className="cc-view-ex-name">{ex.name}</span>
+                        <span className="cc-view-ex-name">{soft(ex.name)}</span>
                       )}
                       <span className="cc-view-ex-scheme">{ex.scheme}</span>
                     </div>
@@ -508,7 +509,7 @@ function WeekBlock({ week, prevWeek, live, athleteId, current, athleteName, layo
                 {prevWeek && dv.diff.removed.map((r) => (
                   <div key={`rm_${r.id}`} className="cc-view-ex cc-ex-removed">
                     <span className="cc-removed-chip">removed</span>
-                    <span className="cc-removed-name">{r.name}</span>
+                    <span className="cc-removed-name">{soft(r.name)}</span>
                     <span className="cc-removed-meta">was {r.sets}×{r.reps} · {rowPresc(r)}</span>
                   </div>
                 ))}

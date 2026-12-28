@@ -6,6 +6,7 @@ import { renderBwSvgInner, DASH_STYLE, bwLogRows } from "../../lib/calc/bwChart"
 import { Avatar } from "./Avatar";
 import { COACHES, setCoach, getAthleteUserId } from "./coachData";
 import type { ClientRow } from "./coachData";
+import { soft } from "../athlete/softText";
 
 /**
  * Program & Planner → 1 · Athlete. The athlete's full profile for the coach:
@@ -17,7 +18,7 @@ import type { ClientRow } from "./coachData";
 type Sex = "male" | "female";
 const REST_WEEK = Array.from({ length: 7 }, () => ({ rest: true, exercises: [] }));
 const rnd = (n: number) => Array.from({ length: n }, () => "ABCDEFGHJKMNPQRSTUVWXYZ23456789"[Math.floor(Math.random() * 30)]).join("");
-const MON = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const fmtDay = (iso: string) => { const d = new Date(`${iso}T00:00:00`); return `${d.getDate()} ${MON[d.getMonth()]}`; };
 
 function pickPhoto(athleteId: string) {
@@ -73,8 +74,7 @@ export function AthleteProfileView({ client, canEdit = true, coachUserId, newSig
               <button key={c.athleteId} className={`cc-athlete-menu-item${c.athleteId === client.athleteId && mode === "edit" ? " cc-current" : ""}`} onClick={() => { setMode("edit"); onSelect(c.athleteId); }}>
                 <Avatar src={c.avatar} name={c.name} size={28} />
                 <span>{c.name}</span>
-                {c.shared && <span className="cc-pr-badge" style={{ marginLeft: c.live ? 6 : "auto", borderColor: "var(--accent, #7c6bd6)", color: "#7c6bd6" }}>SHARED</span>}
-                {c.live && <span className="cc-pr-badge" style={{ marginLeft: c.shared ? 6 : "auto", borderColor: "var(--good)", color: "var(--good)" }}>LIVE</span>}
+                {c.shared && <span className="cc-pr-badge" style={{ marginLeft: "auto", borderColor: "var(--accent, #7c6bd6)", color: "#7c6bd6" }}>SHARED</span>}
               </button>
             ))}
           </div>
@@ -93,7 +93,7 @@ export function AthleteProfileView({ client, canEdit = true, coachUserId, newSig
             <div className="cc-panel cc-corner" style={{ position: "relative", padding: 28 }}>
               <i />
               <div className="cc-side-k">Athlete is private</div>
-              <p style={{ font: "400 13px/1.6 var(--font-body)", color: "var(--muted)", margin: "10px 0 0" }}>
+              <p style={{ font: "400 14px/1.6 var(--font-body)", color: "var(--muted)", margin: "10px 0 0" }}>
                 {client.name} is another coach's athlete. You can see their scores and info on the Team and Clients boards, but their profile stays with their coach. Use <strong>+ New athlete</strong> to add one of your own.
               </p>
             </div>
@@ -111,7 +111,13 @@ function Panel({ title, children }: { title: string; children: React.ReactNode }
   return <div className="cc-panel cc-corner" style={{ position: "relative" }}><i /><div className="cc-side-k">{title}</div>{children}</div>;
 }
 
-const WD = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+/** Save a field only when it was really changed: just clicking through the profile must
+ *  never write (a device that is behind would put its old values back). */
+const onEdit = (save: (value: string) => void) => ({
+  onFocus: (e: React.FocusEvent<HTMLInputElement>) => { e.target.dataset.was = e.target.value; },
+  onBlur: (e: React.FocusEvent<HTMLInputElement>) => { if (e.target.value !== e.target.dataset.was) save(e.target.value); },
+});
+const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const BW_LIST_SHORT = 8;
 
 /** Every weigh-in with its exact weight, newest first (coach + nutritionist). */
@@ -129,9 +135,9 @@ function BwLogList({ athleteId }: { athleteId: string }) {
           const time = r.at ? new Date(r.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
           const deltaTxt = r.delta == null ? "—" : r.delta === 0 ? "±0" : `${r.delta > 0 ? "+" : "−"}${fmtKg(Math.abs(r.delta))}`;
           return (
-            <div key={`${r.date}_${r.at ?? i}`} style={{ display: "flex", alignItems: "baseline", gap: 8, padding: "4px 0", font: "500 12px/1.2 var(--font-body)" }}>
+            <div key={`${r.date}_${r.at ?? i}`} style={{ display: "flex", alignItems: "baseline", gap: 8, padding: "4px 0", font: "500 13.5px/1.2 var(--font-body)" }}>
               <span style={{ flex: 1, color: "var(--muted)" }}>{WD[d.getDay()]} {fmtDay(r.date)}{time ? ` · ${time}` : ""}</span>
-              <span style={{ font: "600 13px/1 var(--font-heading)", color: "var(--navy)" }}>{fmtKg(r.kg)} kg</span>
+              <span style={{ font: "600 14px/1 var(--font-heading)", color: "var(--navy)" }}>{fmtKg(r.kg)} kg</span>
               <span style={{ width: 44, textAlign: "right", color: "var(--muted)", fontVariantNumeric: "tabular-nums" }}>{deltaTxt}</span>
             </div>
           );
@@ -139,7 +145,7 @@ function BwLogList({ athleteId }: { athleteId: string }) {
       </div>
       {rows.length > BW_LIST_SHORT && (
         <button type="button" onClick={(e) => { e.stopPropagation(); setAll(!all); }}
-          style={{ marginTop: 6, background: "none", border: 0, padding: 0, cursor: "pointer", font: "600 11px/1 var(--font-body)", color: "var(--accent-700, var(--navy))", textDecoration: "underline" }}>
+          style={{ marginTop: 6, background: "none", border: 0, padding: 0, cursor: "pointer", font: "600 13px/1 var(--font-body)", color: "var(--accent-700, var(--navy))", textDecoration: "underline" }}>
           {all ? "Show fewer" : `Show all ${rows.length}`}
         </button>
       )}
@@ -185,11 +191,11 @@ function FullProfile({ client, coachUserId, onRosterChange }: { client: ClientRo
         <div style={{ display: "flex", alignItems: "center", gap: 16, marginBottom: 18 }}>
           <Avatar src={client.avatar} name={client.name} size={72} />
           <div style={{ flex: 1 }}>
-            <div style={{ font: "600 24px/1 var(--font-heading)", letterSpacing: ".01em", color: "var(--navy)" }}>{client.name}</div>
-            <div className="cc-cell-s" style={{ marginTop: 4 }}>{client.city} · {client.competing ? "competing" : "non-competing"} · block {client.block}</div>
+            <div style={{ font: "600 24px/1 var(--font-heading)", color: "var(--navy)" }}>{client.name}</div>
+            <div className="cc-cell-s" style={{ marginTop: 4 }}>{client.competing ? "Competing" : "Not competing"}, block {client.block}</div>
             <button className="cc-mini" style={{ marginTop: 9 }} onClick={() => pickPhoto(athleteId)}>Change photo</button>
           </div>
-          {live ? <span className="cc-pr-badge" style={{ borderColor: "var(--good)", color: "var(--good)" }}>LIVE</span> : <span className="cc-cell-s">demo — not a real account yet</span>}
+          {live ? <span className="cc-pr-badge" style={{ borderColor: "var(--good)", color: "var(--good)" }}>Live</span> : <span className="cc-cell-s">demo — not a real account yet</span>}
         </div>
 
         {live && (
@@ -201,20 +207,21 @@ function FullProfile({ client, coachUserId, onRosterChange }: { client: ClientRo
 
         <div className="cc-side-k" style={{ marginBottom: 5 }}>Details</div>
         <div className="cc-form-grid">
-          <Field label="First name"><input className="cc-db-search" defaultValue={firstDefault} onBlur={(e) => save({ firstName: e.target.value })} /></Field>
+          <Field label="First name"><input className="cc-db-search" defaultValue={firstDefault} {...onEdit((v) => save({ firstName: v }))} /></Field>
           <Field label="Sex">
             <select className="cc-db-search" value={sex} onChange={(e) => { const v = e.target.value as Sex; setSex(v); save({ sex: v }); }}>
               <option value="female">Female</option><option value="male">Male</option>
             </select>
           </Field>
-          <Field label="Age"><input className="cc-db-search" defaultValue={a.age} onBlur={(e) => save({ age: e.target.value })} /></Field>
-          <Field label="Training age"><input className="cc-db-search" defaultValue={a.trainingAge} onBlur={(e) => save({ trainingAge: e.target.value })} placeholder="4 YR" /></Field>
+          <Field label="Age"><input className="cc-db-search" defaultValue={a.age} {...onEdit((v) => save({ age: v }))} /></Field>
+          <Field label="Training age"><input className="cc-db-search" defaultValue={a.trainingAge} {...onEdit((v) => save({ trainingAge: v }))} placeholder="4 YR" /></Field>
           <Field label="Goal weight class">
             <select className="cc-db-search" defaultValue={a.goalClass} onChange={(e) => save({ goalClass: e.target.value })}>
+              {a.goalClass && !(IPF_CLASSES[sex] ?? IPF_CLASSES.female).includes(a.goalClass) && <option value={a.goalClass}>{a.goalClass}</option>}
               {(IPF_CLASSES[sex] ?? IPF_CLASSES.female).map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
           </Field>
-          <Field label="Bodyweight (nominal)"><input className="cc-db-search" defaultValue={a.bodyweightTile} onBlur={(e) => save({ bodyweightTile: e.target.value })} /></Field>
+          <Field label="Bodyweight (nominal)"><input className="cc-db-search" defaultValue={a.bodyweightTile} {...onEdit((v) => save({ bodyweightTile: v }))} /></Field>
           <Field label="Coach">
             <select className="cc-db-search" defaultValue={client.coachId} onChange={(e) => setCoach(athleteId, e.target.value)}>
               {COACHES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -222,18 +229,18 @@ function FullProfile({ client, coachUserId, onRosterChange }: { client: ClientRo
           </Field>
         </div>
         <div className="cc-side-k" style={{ marginTop: 18, marginBottom: 5 }}>Current PRs (kg) · shows on their dashboard</div>
-        <p style={{ font: "400 10px/1.4 var(--font-body)", color: "var(--muted)", margin: "-2px 0 8px" }}>A logged lift heavier than this always takes over automatically.</p>
+        <p style={{ font: "400 13px/1.4 var(--font-body)", color: "var(--muted)", margin: "-2px 0 8px" }}>A logged lift heavier than this always takes over automatically.</p>
         <div className="cc-form-grid">
-          <Field label="Squat"><input className="cc-db-search" defaultValue={prVal("squat")} onBlur={(e) => setPrBaseline(athleteId, "squat", e.target.value)} placeholder="—" /></Field>
-          <Field label="Bench"><input className="cc-db-search" defaultValue={prVal("bench")} onBlur={(e) => setPrBaseline(athleteId, "bench", e.target.value)} placeholder="—" /></Field>
-          <Field label="Deadlift"><input className="cc-db-search" defaultValue={prVal("deadlift")} onBlur={(e) => setPrBaseline(athleteId, "deadlift", e.target.value)} placeholder="—" /></Field>
+          <Field label="Squat"><input className="cc-db-search" defaultValue={prVal("squat")} {...onEdit((v) => setPrBaseline(athleteId, "squat", v))} placeholder="—" /></Field>
+          <Field label="Bench"><input className="cc-db-search" defaultValue={prVal("bench")} {...onEdit((v) => setPrBaseline(athleteId, "bench", v))} placeholder="—" /></Field>
+          <Field label="Deadlift"><input className="cc-db-search" defaultValue={prVal("deadlift")} {...onEdit((v) => setPrBaseline(athleteId, "deadlift", v))} placeholder="—" /></Field>
         </div>
         <div className="cc-side-k" style={{ marginTop: 18, marginBottom: 5 }}>Competition bests (kg)</div>
         <div className="cc-form-grid">
-          <Field label="Comp squat"><input className="cc-db-search" defaultValue={cp.squat} onBlur={(e) => setCompPr(athleteId, { squat: e.target.value })} /></Field>
-          <Field label="Comp bench"><input className="cc-db-search" defaultValue={cp.bench} onBlur={(e) => setCompPr(athleteId, { bench: e.target.value })} /></Field>
-          <Field label="Comp deadlift"><input className="cc-db-search" defaultValue={cp.deadlift} onBlur={(e) => setCompPr(athleteId, { deadlift: e.target.value })} /></Field>
-          <Field label="Best comp total"><input className="cc-db-search" defaultValue={m.totals.comp === "—" ? "" : m.totals.comp} onBlur={(e) => setCompTotal(athleteId, e.target.value.trim() || "—", e.target.value.trim() ? "Coach-entered" : "First competition still to come")} /></Field>
+          <Field label="Comp squat"><input className="cc-db-search" defaultValue={cp.squat} {...onEdit((v) => setCompPr(athleteId, { squat: v }))} /></Field>
+          <Field label="Comp bench"><input className="cc-db-search" defaultValue={cp.bench} {...onEdit((v) => setCompPr(athleteId, { bench: v }))} /></Field>
+          <Field label="Comp deadlift"><input className="cc-db-search" defaultValue={cp.deadlift} {...onEdit((v) => setCompPr(athleteId, { deadlift: v }))} /></Field>
+          <Field label="Best comp total"><input className="cc-db-search" defaultValue={m.totals.comp === "—" ? "" : m.totals.comp} {...onEdit((v) => setCompTotal(athleteId, v.trim() || "—", v.trim() ? "Coach-entered" : "First competition still to come"))} /></Field>
         </div>
         <div className="cc-side-k" style={{ marginTop: 18, marginBottom: 5 }}>Coaching controls</div>
         <label style={{ display: "flex", alignItems: "flex-start", gap: 10, cursor: "pointer" }}>
@@ -244,8 +251,8 @@ function FullProfile({ client, coachUserId, onRosterChange }: { client: ClientRo
             onChange={(e) => { const on = e.target.checked; setLockOff(!on); setWeekLockOff(athleteId, !on); }}
           />
           <span>
-            <span style={{ font: "600 12px/1.2 var(--font-body)", color: "var(--navy)" }}>Week-lock (motivate logging)</span>
-            <span style={{ display: "block", font: "400 10.5px/1.45 var(--font-body)", color: "var(--muted)", marginTop: 2 }}>
+            <span style={{ font: "600 13.5px/1.2 var(--font-body)", color: "var(--navy)" }}>Week-lock (motivate logging)</span>
+            <span style={{ display: "block", font: "400 13px/1.45 var(--font-body)", color: "var(--muted)", marginTop: 2 }}>
               Blurs next week for {a.firstName} until they keep this week ≥50% logged. Turn off for athletes who don't need the nudge.
             </span>
           </span>
@@ -274,11 +281,11 @@ function StreakFreeze({ athleteId, firstName }: { athleteId: string; firstName: 
   const freeze = (d: string, on: boolean) => { setStreakFreeze(athleteId, d, on); force((n) => n + 1); };
   return (
     <div style={{ marginTop: 14 }}>
-      <div style={{ font: "600 12px/1.2 var(--font-body)", color: "var(--navy)" }}>Streak · {info.streak} day{info.streak === 1 ? "" : "s"} 🔥</div>
+      <div style={{ font: "600 13.5px/1.2 var(--font-body)", color: "var(--navy)" }}>Streak · {info.streak} day{info.streak === 1 ? "" : "s"} 🔥</div>
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 6 }}>
         {info.breakDay ? (
           <>
-            <span style={{ font: "400 10.5px/1.45 var(--font-body)", color: "var(--muted)" }}>Ended by a missed session on <strong>{fmt(info.breakDay)}</strong>.</span>
+            <span style={{ font: "400 13px/1.45 var(--font-body)", color: "var(--muted)" }}>Ended by a missed session on <strong>{fmt(info.breakDay)}</strong>.</span>
             <button
               className="cc-mini"
               onClick={() => { if (confirm(`Freeze ${fmt(info.breakDay!)} for ${firstName}? That day then doesn't break their streak.`)) freeze(info.breakDay!, true); }}
@@ -287,7 +294,7 @@ function StreakFreeze({ athleteId, firstName }: { athleteId: string; firstName: 
             </button>
           </>
         ) : (
-          <span style={{ font: "400 10.5px/1.45 var(--font-body)", color: "var(--muted)" }}>No missed session breaking it.</span>
+          <span style={{ font: "400 13px/1.45 var(--font-body)", color: "var(--muted)" }}>No missed session breaking it.</span>
         )}
       </div>
       {info.frozen.length > 0 && (
@@ -361,7 +368,7 @@ function SharePanel({ client, coachUserId, onRosterChange }: { client: ClientRow
           {others.map((c) => (
             <label key={c.userId} style={{ display: "flex", alignItems: "center", gap: 9, cursor: "pointer" }}>
               <input type="checkbox" checked={shares.includes(c.userId)} disabled={busy} onChange={(e) => void toggle(c.userId, e.target.checked)} />
-              <span style={{ font: "500 13px/1 var(--font-body)", color: "var(--navy)" }}>{c.name}</span>
+              <span style={{ font: "500 14px/1 var(--font-body)", color: "var(--navy)" }}>{c.name}</span>
               {shares.includes(c.userId) && <span className="cc-pr-badge" style={{ marginLeft: "auto", borderColor: "#7c6bd6", color: "#7c6bd6" }}>SHARED</span>}
             </label>
           ))}
@@ -406,7 +413,7 @@ export function AthletePanels({ client, interactiveBw = true }: { client: Client
         <Panel title="Training numbers">
           <div className="cc-view-lift-grid" style={{ marginTop: 10 }}>
             {client.prs.length ? client.prs.map((p) => (
-              <div key={p.lift}><span className="cc-vlk">{p.lift}</span><span className="cc-vlv">{p.value}<em> kg</em></span></div>
+              <div key={p.lift}><span className="cc-vlk">{soft(p.lift)}</span><span className="cc-vlv">{p.value}<em> kg</em></span></div>
             )) : <div className="cc-cell-s">No PRs logged yet.</div>}
             {live && <>
               <div><span className="cc-vlk">Gym total</span><span className="cc-vlv">{m.totals.gym}<em> kg</em></span></div>
@@ -422,12 +429,12 @@ export function AthletePanels({ client, interactiveBw = true }: { client: Client
             {history.map((h, i) => (
               <div key={i} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }} title={`${fmtDay(h.weekStart)} · ${h.percent}%`}>
                 <div style={{ width: "100%", background: "color-mix(in srgb, var(--accent) 55%, transparent)", borderRadius: "3px 3px 0 0", height: `${Math.max(4, h.percent)}%` }} />
-                <span style={{ font: "500 7.5px/1 var(--font-body)", color: "var(--muted)" }}>{h.percent}</span>
+                <span style={{ font: "500 12.5px/1 var(--font-body)", color: "var(--muted)" }}>{h.percent}</span>
               </div>
             ))}
             <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }} title="this week so far">
               <div style={{ width: "100%", background: "var(--navy)", borderRadius: "3px 3px 0 0", height: `${Math.max(4, client.adherence)}%` }} />
-              <span style={{ font: "600 7.5px/1 var(--font-body)", color: "var(--navy)" }}>{client.adherence}</span>
+              <span style={{ font: "600 12.5px/1 var(--font-body)", color: "var(--navy)" }}>{client.adherence}</span>
             </div>
           </div>
           <div className="cc-cell-s" style={{ marginTop: 8 }}>Each week resets on their training week; the last bar (navy) is this week so far.</div>
@@ -444,7 +451,7 @@ export function AthletePanels({ client, interactiveBw = true }: { client: Client
               />
               {interactiveBw && bwTip && (
                 <div
-                  style={{ position: "absolute", left: bwTip.x, top: bwTip.y, transform: "translate(-50%,-130%)", pointerEvents: "none", whiteSpace: "nowrap", background: "var(--navy)", color: "#f2f7fc", font: "600 11px/1 var(--font-body)", padding: "6px 9px", borderRadius: 7, boxShadow: "0 6px 18px rgba(9,17,28,.35)", zIndex: 5 }}
+                  style={{ position: "absolute", left: bwTip.x, top: bwTip.y, transform: "translate(-50%,-130%)", pointerEvents: "none", whiteSpace: "nowrap", background: "var(--navy)", color: "#f2f7fc", font: "600 13px/1 var(--font-body)", padding: "6px 9px", borderRadius: 7, boxShadow: "0 6px 18px rgba(9,17,28,.35)", zIndex: 5 }}
                 >{bwTipLabel}</div>
               )}
               {interactiveBw && <div className="cc-cell-s" style={{ marginTop: 6 }}>Tap a point for weight · date · time.</div>}
@@ -467,7 +474,7 @@ export function AthletePanels({ client, interactiveBw = true }: { client: Client
 
         <Panel title="Notes from athlete">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginTop: 8 }}>
-            <div className="cc-cell-s">Last logged: <strong style={{ color: "var(--navy)" }}>{client.lastLogged.what}</strong> · {client.lastLogged.when}</div>
+            <div className="cc-cell-s">Last logged: <strong style={{ color: "var(--navy)" }}>{client.lastLogged.what}</strong>{client.lastLogged.when && `, ${client.lastLogged.when.toLowerCase()}`}</div>
             {client.notes.length > 0 && (
               <button className="cc-mini" style={{ flex: "0 0 auto" }} onClick={() => { if (confirm(`Clear all ${client.notes.length} note(s) from ${client.name}? This can't be undone.`)) clearNotes(client.athleteId); }}>Clear all</button>
             )}
@@ -484,7 +491,7 @@ export function AthletePanels({ client, interactiveBw = true }: { client: Client
                   <button className="cc-wk-del" title="Delete this note" onClick={() => { if (confirm("Delete this note?")) removeNote(client.athleteId, n.id); }}>×</button>
                 </div>
               </div>
-              <div style={{ marginTop: 5, fontSize: 12.5, lineHeight: 1.45, color: "var(--navy)" }}>{n.text}</div>
+              <div style={{ marginTop: 5, fontSize: 13.5, lineHeight: 1.45, color: "var(--navy)" }}>{n.text}</div>
             </div>
           ))}
         </Panel>
@@ -494,7 +501,7 @@ export function AthletePanels({ client, interactiveBw = true }: { client: Client
             <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 8 }}>
               {latest.session.exercises.map((ex, i) => (
                 <div key={i}>
-                  <div style={{ font: "600 13px/1.1 var(--font-heading)", color: "var(--navy)" }}>{ex.name}</div>
+                  <div style={{ font: "600 14px/1.1 var(--font-heading)", color: "var(--navy)" }}>{soft(ex.name)}</div>
                   <div className="cc-cell-s" style={{ marginTop: 2 }}>{ex.sets.map((s) => (s.weightKg != null ? `${fmtKg(s.weightKg)}${s.rpe != null ? `@${s.rpe}` : ""}` : "—")).join(" · ")}</div>
                 </div>
               ))}
@@ -546,7 +553,7 @@ function LoginAccess({ athleteId, firstName, live }: { athleteId: string; firstN
           </div>
         </Field>
       </div>
-      <p style={{ font: "400 10px/1.45 var(--font-body)", color: "var(--muted)", margin: "8px 0 0" }}>
+      <p style={{ font: "400 13px/1.45 var(--font-body)", color: "var(--muted)", margin: "8px 0 0" }}>
         Passwords are stored encrypted — no one can read a forgotten one, not even here. If {firstName} is locked out, set them a new one below and hand it over.
       </p>
 
@@ -560,7 +567,7 @@ function LoginAccess({ athleteId, firstName, live }: { athleteId: string; firstN
             </div>
           </Field>
           <button className="cc-fullbtn" style={{ marginTop: 10 }} disabled={busy} onClick={doReset}>{busy ? "Resetting…" : "Reset password"}</button>
-          {msg && <div style={{ marginTop: 10, font: "500 11.5px/1.5 var(--font-body)", color: msg.ok ? "var(--good)" : "var(--bad)" }}>{msg.text}</div>}
+          {msg && <div style={{ marginTop: 10, font: "500 13px/1.5 var(--font-body)", color: msg.ok ? "var(--good)" : "var(--bad)" }}>{msg.text}</div>}
         </>
       ) : (
         <p className="cc-cell-s" style={{ marginTop: 8 }}>Password reset is available once this is a real synced account.</p>
@@ -659,7 +666,7 @@ function NewAthlete({ coachUserId, onCreated }: { coachUserId: string; onCreated
           </Field>
         </div>
         <div className="cc-side-k" style={{ marginTop: 16 }}>Current PRs (kg) · optional</div>
-        <p style={{ font: "400 10px/1.4 var(--font-body)", color: "var(--muted)", margin: "4px 0 10px" }}>Starting numbers — a logged lift heavier than this always takes over automatically.</p>
+        <p style={{ font: "400 13px/1.4 var(--font-body)", color: "var(--muted)", margin: "4px 0 10px" }}>Starting numbers — a logged lift heavier than this always takes over automatically.</p>
         <div className="cc-form-grid">
           <Field label="Squat"><input className="cc-db-search" value={squatPr} onChange={(e) => setSquatPr(e.target.value)} placeholder="—" /></Field>
           <Field label="Bench"><input className="cc-db-search" value={benchPr} onChange={(e) => setBenchPr(e.target.value)} placeholder="—" /></Field>
@@ -670,7 +677,7 @@ function NewAthlete({ coachUserId, onCreated }: { coachUserId: string; onCreated
       <aside className="cc-panel cc-corner" style={{ position: "relative" }}>
         <i />
         <div className="cc-side-k">Login credentials</div>
-        <p style={{ font: "400 10.5px/1.4 var(--font-body)", color: "var(--muted)", margin: "6px 0 12px" }}>The athlete signs in with this ID + password. Hand them over in person.</p>
+        <p style={{ font: "400 13px/1.4 var(--font-body)", color: "var(--muted)", margin: "6px 0 12px" }}>The athlete signs in with this ID + password. Hand them over in person.</p>
         <Field label="ID / username">
           <div style={{ display: "flex", gap: 6 }}>
             <input className="cc-db-search" value={id} onChange={(e) => setId(e.target.value.toUpperCase())} placeholder="e.g. BD204" />
@@ -685,7 +692,7 @@ function NewAthlete({ coachUserId, onCreated }: { coachUserId: string; onCreated
           </div>
         </Field>
         <button className="cc-fullbtn" style={{ marginTop: 18, background: "var(--navy)", color: "#fff", borderColor: "var(--navy)" }} disabled={busy} onClick={create}>{busy ? "Creating…" : "Create account"}</button>
-        {msg && <div style={{ marginTop: 12, font: "500 12px/1.5 var(--font-body)", color: msg.ok ? "var(--good)" : "var(--bad)" }}>{msg.text}</div>}
+        {msg && <div style={{ marginTop: 12, font: "500 13.5px/1.5 var(--font-body)", color: msg.ok ? "var(--good)" : "var(--bad)" }}>{msg.text}</div>}
       </aside>
     </div>
   );
