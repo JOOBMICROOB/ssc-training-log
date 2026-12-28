@@ -456,8 +456,8 @@ function programHasTraining(p: Program): boolean {
 function daysFromTemplate(week: WeekTemplate): Day[] {
   return WEEK_ORDER.map((wd) => {
     const d = week[wd];
-    if (!d || d.rest || !d.exercises.length) return { id: uid("day"), weekday: wd, rest: true, exercises: [] };
-    return { id: uid("day"), weekday: wd, rest: false, exercises: d.exercises.map(exToRow), alt: d.alt?.map(exToRow), note: d.note };
+    if (!d || d.rest || (!d.exercises.length && !d.cardio?.length)) return { id: uid("day"), weekday: wd, rest: true, exercises: [] };
+    return { id: uid("day"), weekday: wd, rest: false, exercises: d.exercises.map(exToRow), alt: d.alt?.map(exToRow), note: d.note, ...(d.cardio?.length ? { cardio: d.cardio } : {}) };
   });
 }
 
@@ -478,6 +478,7 @@ function programFromPublished(athleteId: string, after = ""): Program | null {
     status: "published" as const,
     startDate,
     days: daysFromTemplate(published[startDate].week),
+    ...(published[startDate].pain?.exercises.length ? { pain: published[startDate].pain!.exercises.map(exToRow), painNote: published[startDate].pain!.note } : {}),
   }));
   if (!weeks.some(hasTraining)) return null;
   const blockName = published[keys[0]].blockName || "BLOCK 1";
@@ -734,7 +735,7 @@ export type DayDiff = { diffs: RowDiff[]; removed: ExRow[]; count: number };
 
 /** Human label of a row's intensity prescription (RPE7 / 120 kg / 80% / to failure / 40 s). */
 export function rowPresc(ex: ExRow): string {
-  if (isAmrapReps(ex.reps)) return `AMRAP · ${ex.value || "?"} kg${ex.goalRpe ? ` @RPE${ex.goalRpe}` : ""}`;
+  if (isAmrapReps(ex.reps)) return `AMRAP · ${ex.value || "?"} kg${ex.goalRpe ? ` @ RPE ${ex.goalRpe}` : ""}`;
   switch (ex.intensity) {
     case "fixed":
     case "load": return `${ex.value || "?"} kg`;
@@ -743,7 +744,7 @@ export function rowPresc(ex: ExRow): string {
     case "seconds": return `${ex.value || "?"} s`;
     case "backoff": return `−${ex.value || "?"}% off top`;
     case "linkpct": return `−${ex.value || "?"}% linked`;
-    default: return ex.value ? `RPE${ex.value}` : "—";
+    default: return ex.value ? `RPE ${ex.value}` : "—";
   }
 }
 const diffNum = (s: string): number | null => {

@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import "./athlete/look.css";
 import "./coach/coach.css";
-import { ProgramBuilder } from "./coach/ProgramBuilder";
-import { ProgramViewer } from "./coach/ProgramViewer";
+import { ProgramPage } from "./coach/ProgramPage";
 import { CompetingView } from "./coach/CompetingView";
 import { BlockPlanView } from "./coach/BlockPlanView";
 import { AthleteProfileView, AthletePanels } from "./coach/AthleteProfileView";
@@ -196,7 +195,6 @@ function ConsoleShell({ session, onSignOut }: { session: CoachSession; onSignOut
   useEffect(() => {
     try { if (selectedId) localStorage.setItem("ssc.coach.lastAthlete", selectedId); } catch { /* ignore */ }
   }, [selectedId]);
-  const [programView, setProgramView] = useState<"view" | "build">("view");
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerQ, setPickerQ] = useState("");
   const [newAthleteSignal, setNewAthleteSignal] = useState(0);
@@ -259,7 +257,7 @@ function ConsoleShell({ session, onSignOut }: { session: CoachSession; onSignOut
     allClients.find((c) => c.athleteId === selectedId) ??
     myAthletes[0] ??
     allClients[0];
-  // The program section (viewer/builder/calendar/profile) is private to the
+  // The program section (program/calendar/profile) is private to the
   // athlete's own + shared coaches. Others still see all board/Team info, just not
   // the program itself.
   const canEditSelected = !!selected && (selected.owned || selected.shared);
@@ -272,7 +270,6 @@ function ConsoleShell({ session, onSignOut }: { session: CoachSession; onSignOut
     setSelectedId(athleteId);
     setHeading("program");
     setSub("program");
-    setProgramView("view");
   };
   const openAthlete = (athleteId: string) => {
     setSelectedId(athleteId);
@@ -383,7 +380,7 @@ function ConsoleShell({ session, onSignOut }: { session: CoachSession; onSignOut
 
       <div className="cc-subnav">
         {SUBNAV[heading].map(([s, label]) => (
-          <button key={s} className="cc-subtab" aria-current={sub === s} onClick={() => { setSub(s); if (s === "program") setProgramView("view"); }}>
+          <button key={s} className="cc-subtab" aria-current={sub === s} onClick={() => setSub(s)}>
             {label}
           </button>
         ))}
@@ -411,25 +408,14 @@ function ConsoleShell({ session, onSignOut }: { session: CoachSession; onSignOut
           </div>
         </div>
       )}
-      {heading === "program" && sub === "program" && selected && canEditSelected && programView === "view" && (
-        <ProgramViewer
-          key={selected.athleteId}
-          athleteId={selected.athleteId}
-          athleteName={selected.name}
-          avatar={selected.avatar}
-          live={selected.live}
-          onOpenBuilder={() => setProgramView("build")}
-        />
-      )}
-      {heading === "program" && sub === "program" && selected && canEditSelected && programView === "build" && (
-        <ProgramBuilder
+      {heading === "program" && sub === "program" && selected && canEditSelected && (
+        <ProgramPage
           key={selected.athleteId}
           athleteId={selected.athleteId}
           athleteName={selected.name}
           avatar={selected.avatar}
           live={selected.live}
           coachName={session.name}
-          onBack={() => setProgramView("view")}
         />
       )}
       {heading === "program" && sub === "calendar" && selected && canEditSelected && (
@@ -438,7 +424,7 @@ function ConsoleShell({ session, onSignOut }: { session: CoachSession; onSignOut
           athleteId={selected.athleteId}
           athleteName={selected.name}
           avatar={selected.avatar}
-          onOpenBuilder={() => { setSub("program"); setProgramView("build"); }}
+          onOpenBuilder={() => setSub("program")}
         />
       )}
       {heading === "program" && sub === "athlete" && selected && (

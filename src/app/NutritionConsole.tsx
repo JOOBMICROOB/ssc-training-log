@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import "./coach/coach.css";
-import { ProgramViewer } from "./coach/ProgramViewer";
+import { ProgramPage } from "./coach/ProgramPage";
 import { AthletePanels } from "./coach/AthleteProfileView";
 import { Avatar } from "./coach/Avatar";
 import { getClients, setRealAthletes, subscribeCoach } from "./coach/coachData";
@@ -9,7 +9,7 @@ import { startNutritionistSync, getNutritionistPhoto, setNutritionistPhoto, stam
 /**
  * Read-only console for the nutritionist (Jess). Lists every athlete a coach
  * flagged "nutrition" and shows each one's training program via the normal
- * ProgramViewer in read-only mode — she follows along, changes nothing. All
+ * ProgramPage in read-only mode — she follows along, changes nothing. All
  * writes are blocked server-side too (RLS has no nutritionist write policy).
  */
 export function NutritionConsole({ session, onSignOut }: { session: CoachSession; onSignOut: () => void }) {
@@ -122,14 +122,13 @@ export function NutritionConsole({ session, onSignOut }: { session: CoachSession
                   <button className="cc-chip" aria-current={view === "info"} onClick={() => setView("info")}>Info &amp; progress</button>
                 </div>
                 {view === "program" ? (
-                  <ProgramViewer
+                  <ProgramPage
                     key={selected.athleteId}
                     athleteId={selected.athleteId}
                     athleteName={selected.name}
                     avatar={selected.avatar}
                     live
                     readOnly
-                    onOpenBuilder={() => {}}
                   />
                 ) : (
                   <AthletePanels key={selected.athleteId} client={selected} interactiveBw />

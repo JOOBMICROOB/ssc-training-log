@@ -172,12 +172,12 @@ export function BlockPlanView({ athleteId, athleteName, avatar, onOpenBuilder }:
                 const ev = eventMap[selected];
                 if (comp) return <><div style={{ font: "600 16px/1.1 var(--font-heading)", color: "var(--navy)" }}>{comp.name}</div><div className="cc-cell-s" style={{ marginTop: 3 }}>Competition · {comp.level}</div></>;
                 if (ev) return <><div style={{ font: "600 16px/1.1 var(--font-heading)", color: "var(--navy)" }}>{ev.type === "vacation" ? "🌴 " : "★ "}{ev.title}</div><div className="cc-cell-s" style={{ marginTop: 3 }}>{ev.type === "vacation" ? "Time off" : "Event"}{ev.endDate && ev.endDate !== ev.date ? ` · ${fmtLong(ev.date)} → ${fmtLong(ev.endDate)}` : ""} · visible to {athleteName.split(" ")[0]}</div><button className="cc-mini" style={{ marginTop: 10 }} onClick={() => { removeAthleteEvent(athleteId, ev.id); setEventTick((t) => t + 1); }}>Remove</button></>;
-                if (!info) return <><div className="cc-cell-s">No session here yet — build it in the program builder and it shows up on this calendar.</div><button className="cc-mini cc-mini-solid" style={{ marginTop: 10 }} onClick={onOpenBuilder}>Open program builder →</button></>;
+                if (!info) return <><div className="cc-cell-s">No session here yet — build it on the program page and it shows up on this calendar.</div><button className="cc-mini cc-mini-solid" style={{ marginTop: 10 }} onClick={onOpenBuilder}>Open the program</button></>;
                 return (
                   <>
                     <div style={{ font: "600 16px/1.1 var(--font-heading)", color: "var(--navy)" }}>{sessionLabel(info)}</div>
                     <div className="cc-cell-s" style={{ marginTop: 3 }}>{soft(info.mesoName)}, {soft(info.weekName).toLowerCase()}{info.training ? ` · ${info.exCount} exercises` : ""}{loggedSet.has(selected) ? " · logged ✓" : ""}</div>
-                    <button className="cc-mini" style={{ marginTop: 10 }} onClick={onOpenBuilder}>Open in builder →</button>
+                    <button className="cc-mini" style={{ marginTop: 10 }} onClick={onOpenBuilder}>Open the program</button>
                   </>
                 );
               })()}
@@ -190,7 +190,7 @@ export function BlockPlanView({ athleteId, athleteName, avatar, onOpenBuilder }:
           <RailRow k="Layout" v={summary.layout} />
           <RailRow k="Weeks written" v={String(summary.weeksWritten)} />
           <RailRow k="Coach" v="Noa Depaepe" />
-          <button className="cc-fullbtn" style={{ marginTop: 14, background: "var(--navy)", color: "#fff", borderColor: "var(--navy)" }} onClick={onOpenBuilder}>Open program builder →</button>
+          <button className="cc-fullbtn" style={{ marginTop: 14, background: "var(--navy)", color: "#fff", borderColor: "var(--navy)" }} onClick={onOpenBuilder}>Open the program</button>
 
           <EventEditor
             athleteId={athleteId}

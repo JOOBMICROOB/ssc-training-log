@@ -212,7 +212,6 @@ function MeetForm({ initial, onSave, onCancel }: { initial?: Competition; onSave
 
   return (
     <div className="cc-panel cc-corner" style={{ margin: "8px 0 16px", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 10, alignItems: "end" }}>
-      <i />
       <div><div className="cc-side-k">Meet name</div><input className="cc-db-search" value={name} onChange={(e) => setName(e.target.value)} placeholder="VK Open & Masters" /></div>
       <div><div className="cc-side-k">First day</div><input className="cc-db-search" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
       <div><div className="cc-side-k">Last day</div><input className="cc-db-search" type="date" value={monthOnly ? "" : end} disabled={monthOnly} onChange={(e) => setEnd(e.target.value)} /></div>
@@ -225,7 +224,7 @@ function MeetForm({ initial, onSave, onCancel }: { initial?: Competition; onSave
         </select>
       </div>
       <div style={{ gridColumn: "1 / -1" }}><div className="cc-side-k">What (optional)</div><input className="cc-db-search" value={events} onChange={(e) => setEvents(e.target.value)} placeholder="Classic powerlifting" /></div>
-      <div style={{ gridColumn: "1 / -1" }}><div className="cc-side-k">Entry requirements (optional)</div><input className="cc-db-search" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. minima in laatste 12 maanden" /></div>
+      <div style={{ gridColumn: "1 / -1" }}><div className="cc-side-k">Entry requirements (optional)</div><input className="cc-db-search" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. minimums met in the last 12 months" /></div>
       <div style={{ display: "flex", gap: 6, gridColumn: "1 / -1" }}>
         <button className="cc-mini cc-mini-solid" onClick={save}>{initial ? "Save" : "Add"}</button>
         <button className="cc-mini" onClick={onCancel}>Cancel</button>

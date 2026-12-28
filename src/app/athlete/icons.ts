@@ -24,6 +24,15 @@ export const ICONS = {
   moon: '<path d="M19 14.5A7.5 7.5 0 0 1 9.5 5 7.5 7.5 0 1 0 19 14.5z"/>',
   share: '<path d="M12 15V4M8 7.5 12 4l4 3.5M6 12v6.5A1.5 1.5 0 0 0 7.5 20h9a1.5 1.5 0 0 0 1.5-1.5V12"/>',
   run: '<circle cx="14.5" cy="5" r="1.7"/><path d="m8 20 3-5-2-3 3-4 3 3h3M9 9l3-1M11 15l3 1.5V21"/>',
+  more: '<path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="3"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  undo: '<path d="M4 9h10a5.5 5.5 0 0 1 0 11H9M8 5 4 9l4 4"/>',
+  copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="3"/><path d="M15.5 8.5V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v5.5a3 3 0 0 0 3 3h1.5"/>',
+  edit: '<path d="M5 19l1-4.5L15.5 5a2.1 2.1 0 0 1 3 3L9 17.5zM14 6.5l3 3"/>',
+  hide: '<path d="M4 4l16 16M9.5 5.8A9.5 9.5 0 0 1 21 12a13 13 0 0 1-2.7 3.4M6 7.7A12.5 12.5 0 0 0 3 12c1.7 3.7 5 6 9 6a9 9 0 0 0 3.3-.6M10 10a2.9 2.9 0 0 0 4 4"/>',
+  bin: '<path d="M5 7h14M10 4h4M7 7l.8 11.5A1.5 1.5 0 0 0 9.3 20h5.4a1.5 1.5 0 0 0 1.5-1.5L17 7"/>',
+  note: '<path d="M6.5 4h11A1.5 1.5 0 0 1 19 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 18.5v-13A1.5 1.5 0 0 1 6.5 4zM9 9h6M9 13h4"/>',
+  care: '<path d="M12 20s-7.5-4.5-7.5-10A4.2 4.2 0 0 1 12 7.5 4.2 4.2 0 0 1 19.5 10c0 5.5-7.5 10-7.5 10z"/>',
 } as const;
 export type IconName = keyof typeof ICONS;
 export const icon = (n: IconName, cls = "") => `<svg class="n-i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;

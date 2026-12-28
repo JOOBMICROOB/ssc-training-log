@@ -33,7 +33,7 @@ export function ExercisesView() {
       <div className="cc-head-row">
         <div>
           <h1>Exercise database</h1>
-          <p className="cc-sub">Shared by every coach and linked to the program builder — add an exercise here and it’s available to drag into any program, and vice-versa.</p>
+          <p className="cc-sub">Shared by every coach and linked to the program page — add an exercise here and it’s available to drag into any program, and vice-versa.</p>
         </div>
         <div className="cc-stats">
           <Stat k="Exercises" v={all.length} />
