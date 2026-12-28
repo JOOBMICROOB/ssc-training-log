@@ -1240,7 +1240,14 @@ const ONE_HOUR = 60 * 60 * 1000;
 /** Everything logged for a date's session (all sets + every required RPE). */
 function sessionComplete(data: DashboardData, logs: ProgramLogs, date: string): boolean {
   const s = getSession(templateForDate(data, date), logs, date, data.sessionChoice?.[date] ?? "A", undefined, undefined, data.loggedDays, todayISO());
-  return !s.rest && s.setCount > 0 && s.loggedCount >= s.setCount && s.rpeLogged >= s.rpeRequired;
+  // An exercise marked "not done" is accounted for — it doesn't keep the session
+  // "incomplete" (no reminder push for it).
+  const open = s.exercises.filter((e) => !e.skipped);
+  const sets = open.flatMap((e) => e.sets);
+  const logged = sets.filter((st) => (st.weightKg != null && !st.prefill) || st.failed || st.done || st.repsDone != null).length;
+  const rpeNeed = sets.filter((st) => st.requiresRpe).length;
+  const rpeHave = sets.filter((st) => st.requiresRpe && st.rpe != null).length;
+  return !s.rest && open.length > 0 && logged >= sets.length && rpeHave >= rpeNeed;
 }
 /** Set/clear the "remind me at startedAt+1h if still incomplete" marker the server reads. */
 function stampReminder(day: DayLog, complete: boolean): void {
@@ -1275,6 +1282,23 @@ export function logSet(athleteId: string, date: string, key: string, patch: SetL
 }
 
 /** Log the athlete's actuals against a prescribed cardio item (type/time/distance/RPE). */
+/**
+ * The athlete marks an exercise as not done (with an optional reason), or undoes it.
+ * `exKey` is the exercise's log prefix + index ("0", "B1", "P0"). Logged sets are
+ * never touched — the UI only offers this while none are logged.
+ */
+export function setExerciseSkipped(athleteId: string, date: string, exKey: string, skip: boolean, reason?: string) {
+  const data = freezeDay(getDashboard(athleteId), date);
+  const logs: ProgramLogs = { ...(data.programLogs ?? {}) };
+  const day: DayLog = { ...(logs[date] ?? {}) };
+  day.skipped = { ...(day.skipped ?? {}), [exKey]: skip ? { at: Date.now(), ...(reason ? { reason } : {}) } : { at: Date.now(), off: true } };
+  day.editedAt = Date.now();
+  logs[date] = day;
+  stampReminder(day, sessionComplete({ ...data, programLogs: logs }, logs, date));
+  logs[date] = day;
+  save(athleteId, { ...data, programLogs: logs });
+}
+
 export function logCardio(athleteId: string, date: string, cardioId: string, patch: Partial<CardioLog>) {
   const data = getDashboard(athleteId);
   const logs: ProgramLogs = { ...(data.programLogs ?? {}) };
@@ -1562,7 +1586,7 @@ function mergeLogs(a: ProgramLogs = {}, b: ProgramLogs = {}, aC: Clears = {}, bC
     if (!da && !db) continue;
     if (!da) { out[date] = db!; continue; }
     if (!db) { out[date] = da; continue; }
-    out[date] = { ...da, ...db, sets: { ...(da.sets ?? {}), ...(db.sets ?? {}) }, cardio: { ...(da.cardio ?? {}), ...(db.cardio ?? {}) } };
+    out[date] = { ...da, ...db, sets: { ...(da.sets ?? {}), ...(db.sets ?? {}) }, cardio: { ...(da.cardio ?? {}), ...(db.cardio ?? {}) }, skipped: mergeStamped(da.skipped, db.skipped) };
   }
   return out;
 }

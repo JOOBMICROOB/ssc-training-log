@@ -93,6 +93,9 @@ export type DayLog = {
   // window after this time; it never writes back, so it can't clobber a log.
   autoLocked?: boolean; // locked automatically (2h untouched), not hand-confirmed
   gymId?: string; // the gym this session was trained at (absent = the main gym)
+  // Exercises the athlete marked "not done", keyed like their sets' prefix + index
+  // ("0", "B1", "P0"). Newest `at` wins on sync; `off` = undone (a tombstone).
+  skipped?: Record<string, { at: number; off?: boolean; reason?: string }>;
 };
 export type ProgramLogs = Record<string, DayLog>; // key = ISO date
 
@@ -139,6 +142,8 @@ export type SessionExercise = {
   // Set when this exercise is tracked per gym: the "last" numbers are the last time
   // it was done AT THIS GYM (not simply last week). date null = never done there yet.
   lastAt?: { gym: string; date: string | null };
+  // The athlete marked this exercise as not done (optional reason), else null.
+  skipped: { reason?: string } | null;
 };
 export type Session = {
   date: string;
@@ -364,6 +369,7 @@ export function getSession(template: WeekTemplate, logs: ProgramLogs, date: stri
           setCount: sets.length,
           loggedCount: sets.filter((s) => (s.weightKg != null && !s.prefill) || s.failed || s.done || s.repsDone != null).length,
           lastWeekLabel,
+          skipped: (() => { const sk = dayLog.skipped?.[`${kp}${ei}`]; return sk && !sk.off ? { reason: sk.reason } : null; })(),
         };
       });
 

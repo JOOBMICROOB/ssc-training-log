@@ -2653,3 +2653,10 @@
 }
 .cc-rpe-sug:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 16%, transparent); }
 .cc-rpe-sug:disabled { cursor: default; opacity: .4; }
+
+/* ---- an exercise the athlete marked as not done (viewer) ---- */
+.cc-skip-badge {
+  width: fit-content; max-width: 100%; box-sizing: border-box; margin: 5px 0 4px; padding: 3px 8px; border-radius: 6px;
+  border: 1px dashed color-mix(in srgb, var(--bad, #b45454) 55%, transparent);
+  color: var(--bad, #b45454); font: 700 9.5px/1.2 var(--font-heading); letter-spacing: .06em; text-transform: uppercase;
+}

@@ -30,7 +30,9 @@ const MG_LEGEND: { group: Exclude<ExGroup, "accessory">; label: string }[] = [
 ];
 
 type ViewSet = { reps: string; target: string; loggedKg: number | null; rpe: number | null; note: string; repsDone: number | null };
-type ViewEx = { rowId: string; name: string; mainLift: MainLift | null; colorGroup: ExGroup; scheme: string; sets: ViewSet[]; canSuggest: boolean; suggest: string };
+// `skipped`: the athlete marked this exercise as not done (reason id, "" = none given).
+type ViewEx = { rowId: string; name: string; mainLift: MainLift | null; colorGroup: ExGroup; scheme: string; sets: ViewSet[]; canSuggest: boolean; suggest: string; skipped?: string | null };
+const SKIP_LABEL: Record<string, string> = { pain: "pain", time: "no time", equipment: "equipment", other: "other" };
 // `swap`: the athlete did the day's Option B or the week's pain alternative instead of
 // the planned session — the day then shows what they actually did.
 type ViewDay = { weekday: number; date: string | null; rest: boolean; exercises: ViewEx[]; sessionRpe: number | null; pain: number | null; diff: DayDiff; cardio: SessionCardio[]; swap?: "B" | "P" };
@@ -141,6 +143,7 @@ function buildDays(week: Week, live: boolean, athleteId: string, prevWeek: Week 
           name: ex.name,
           mainLift: ex.mainLift,
           colorGroup: movementGroup(ex),
+          skipped: ex.skipped ? ex.skipped.reason ?? "" : null,
           scheme: ex.scheme,
           canSuggest: false,
           suggest: "",
@@ -172,6 +175,7 @@ function buildDays(week: Week, live: boolean, athleteId: string, prevWeek: Week 
           name: r.name,
           mainLift: r.mainLift,
           colorGroup: movementGroup(r),
+          skipped: sEx?.skipped ? sEx.skipped.reason ?? "" : null,
           scheme: r.scheme,
           canSuggest,
           suggest: r.suggest ?? "",
@@ -466,6 +470,9 @@ function WeekBlock({ week, prevWeek, live, athleteId, current, athleteName, layo
                       )}
                       <span className="cc-view-ex-scheme">{ex.scheme}</span>
                     </div>
+                    {ex.skipped != null && (
+                      <div className="cc-skip-badge" title="The athlete marked this exercise as not done">⊘ not done{ex.skipped ? ` · ${SKIP_LABEL[ex.skipped] ?? ex.skipped}` : ""}</div>
+                    )}
                     {suggestMode && ex.canSuggest && (
                       <label className="cc-view-suggest">
                         <span className="cc-view-suggest-lbl">suggest load</span>

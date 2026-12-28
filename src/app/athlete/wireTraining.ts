@@ -19,6 +19,7 @@ import {
   athleteHasProgramOn,
   getGyms,
   painUsedOn,
+  setExerciseSkipped,
   sessionGymFor,
   setSessionGym,
   type ExBest,
@@ -349,7 +350,30 @@ function buildRmPopup(): { root: HTMLElement; open: (name: string, b: ExBest | u
   return { root, open };
 }
 
+// Why an exercise wasn't done (optional) — short labels for the athlete + coach.
+const SKIP_REASONS: { id: string; label: string; short: string; icon: string }[] = [
+  { id: "pain", label: "Pain", short: "Pain", icon: "🩹" },
+  { id: "time", label: "No time", short: "No time", icon: "⏱" },
+  { id: "equipment", label: "Equipment busy / not there", short: "Equipment", icon: "🏋️" },
+  { id: "other", label: "Other", short: "Other", icon: "•" },
+];
+const skipLabel = (id?: string) => SKIP_REASONS.find((r) => r.id === id)?.short ?? "";
+/** An exercise's log prefix + index ("0", "B1", "P0"), taken from its own set keys. */
+const exKeyOf = (ex: SessionExercise, ei: number) => (ex.sets[0]?.key ?? `${ei}_0`).replace(/_\d+$/, "");
+
 function exerciseBlock(ex: SessionExercise, ei: number, expanded: boolean, locked: boolean, bests: Map<string, ExBest> | null): string {
+  const exKey = exKeyOf(ex, ei);
+  // Marked "not done": one quiet, struck-through line with an undo — nothing to log.
+  if (ex.skipped) {
+    const why = skipLabel(ex.skipped.reason);
+    return `<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;border:1px dashed rgba(29,31,32,.2);background:rgba(29,31,32,.03);">
+      <div style="flex:1 1 0;min-width:0;">
+        <div style="font:600 15px/1.1 'Barlow Condensed',sans-serif;letter-spacing:.03em;color:rgb(150,158,168);text-decoration:line-through;">${escapeHtml(ex.name)}</div>
+        <div style="margin-top:4px;font:600 9.5px/1 Barlow,sans-serif;letter-spacing:.12em;color:rgb(138,146,156);">⊘ NOT DONE${why ? ` · ${escapeHtml(why).toUpperCase()}` : ""}</div>
+      </div>
+      <button data-unskip="${exKey}" style="flex:0 0 auto;padding:7px 11px;border:1px solid rgba(29,31,32,.16);border-radius:9px;background:transparent;color:rgb(var(--a-accent2-rgb));font:600 10.5px/1 'Barlow Condensed',sans-serif;letter-spacing:.1em;cursor:pointer;">UNDO</button>
+    </div>`;
+  }
   const headStyle = expanded
     ? "border:1px solid rgb(var(--a-accent-rgb));background:rgba(var(--a-accent-rgb),.14);"
     : "border:1px solid rgba(29,31,32,.14);background:rgba(255,255,255,.62);";
@@ -380,7 +404,11 @@ function exerciseBlock(ex: SessionExercise, ei: number, expanded: boolean, locke
     </div>
     <span style="flex:0 0 auto;font-size:11px;color:rgb(var(--a-accent2-rgb));">${expanded ? "▴" : "▾"}</span>
   </button>`;
-  const body = expanded ? ex.sets.map((st, si) => setRow(ex, st, si, locked, !!bests)).join("") : "";
+  // Nothing logged yet → a quiet way to say "I didn't do this one" (keeps the log tidy).
+  const skipBtn = expanded && ex.loggedCount === 0
+    ? `<button data-skip="${exKey}" data-skip-ei="${ei}" style="margin:8px 0 10px 12px;padding:8px 11px;border:1px dashed rgba(29,31,32,.2);border-radius:9px;background:transparent;color:rgb(138,146,156);font:600 10.5px/1 Barlow,sans-serif;letter-spacing:.04em;cursor:pointer;">⊘ Didn't do this exercise</button>`
+    : "";
+  const body = expanded ? ex.sets.map((st, si) => setRow(ex, st, si, locked, !!bests)).join("") + skipBtn : "";
   return `<div>${header}${body}</div>`;
 }
 
@@ -729,6 +757,39 @@ function buildPicker(
   return { root, open };
 }
 
+/** Small popup: why wasn't this exercise done? (optional) */
+function buildSkipPicker(onPick: (exKey: string, ei: number, reason: string | undefined) => void): { root: HTMLElement; open: (exKey: string, ei: number, name: string) => void } {
+  const root = document.createElement("div");
+  root.style.cssText = "position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(9,17,28,.55);backdrop-filter:blur(3px);z-index:1000;padding:16px;";
+  let ctx: { exKey: string; ei: number } | null = null;
+  const open = (exKey: string, ei: number, name: string) => {
+    ctx = { exKey, ei };
+    root.innerHTML = `<div style="width:330px;max-width:96vw;background:#f4f8fc;border:1px solid rgba(29,31,32,.12);border-radius:20px;box-shadow:0 24px 60px rgba(9,17,28,.4);padding:16px;">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;">
+        <div>
+          <div style="font:600 18px/1.1 'Barlow Condensed',sans-serif;letter-spacing:.02em;color:rgb(var(--a-navy-rgb));">DIDN'T DO ${escapeHtml(name).toUpperCase()}?</div>
+          <div style="margin-top:5px;font:400 11px/1.4 Barlow,sans-serif;color:rgb(107,116,128);">Your coach sees it as not done. Pick a reason if you like.</div>
+        </div>
+        <button data-sk-close style="flex:0 0 auto;border:none;background:rgba(29,31,32,.06);width:30px;height:30px;border-radius:50%;font-size:13px;color:#5f6873;cursor:pointer;">✕</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;margin-top:12px;">
+        ${SKIP_REASONS.map((r) => `<button data-sk="${r.id}" style="display:flex;align-items:center;gap:10px;width:100%;padding:11px 13px;border-radius:12px;cursor:pointer;text-align:left;border:1.5px solid rgba(var(--a-accent-rgb),.28);background:rgba(var(--a-accent-rgb),.06);font:600 13px/1.2 Barlow,sans-serif;color:rgb(var(--a-navy-rgb));"><span style="width:20px;text-align:center;">${r.icon}</span>${r.label}</button>`).join("")}
+        <button data-sk="" style="width:100%;margin-top:2px;padding:10px;border:none;background:transparent;color:rgb(138,146,156);font:600 12px/1 'Barlow Condensed',sans-serif;letter-spacing:.1em;cursor:pointer;">MARK AS NOT DONE WITHOUT A REASON</button>
+      </div>
+    </div>`;
+    root.style.display = "flex";
+  };
+  root.addEventListener("click", (e) => {
+    const t = e.target as HTMLElement;
+    if (t === root || t.closest("[data-sk-close]")) { root.style.display = "none"; return; }
+    const b = t.closest<HTMLElement>("[data-sk]");
+    if (!b || !ctx) return;
+    root.style.display = "none";
+    onPick(ctx.exKey, ctx.ei, b.dataset.sk || undefined);
+  });
+  return { root, open };
+}
+
 export function wireTraining(host: HTMLElement, athleteId: string): () => void {
   const today = iso(new Date());
   let selected = firstOpenDate(athleteId, today);
@@ -800,6 +861,13 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
   // Reps actually done on a set — opened by tapping the set's REPS box.
   const repsEditor = buildRepsEditor((k, reps) => { if (!isLocked()) logSet(athleteId, selected, k, { repsDone: reps }); });
   document.body.appendChild(repsEditor.root);
+  // "Didn't do this exercise" → optional reason → marked not done (and folded away).
+  const skipPicker = buildSkipPicker((exKey, ei, reason) => {
+    if (isLocked()) return;
+    setExerciseSkipped(athleteId, selected, exKey, true, reason);
+    manualOpen.set(ei, false);
+  });
+  document.body.appendChild(skipPicker.root);
   // Long-press an exercise → its rep maxes (1–12) with dates.
   const rmPopup = buildRmPopup();
   document.body.appendChild(rmPopup.root);
@@ -1007,6 +1075,19 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
     if (dayBtn) { selected = dayBtn.dataset.day!; manualOpen.clear(); return render(); }
     const gotoBtn = t.closest<HTMLElement>("[data-goto]");
     if (gotoBtn) { selected = gotoBtn.dataset.goto!; manualOpen.clear(); return render(); }
+    // Mark an exercise as not done / undo it.
+    const skipBtn = t.closest<HTMLElement>("[data-skip]");
+    if (skipBtn) {
+      if (!unlockGate()) return;
+      const ei = Number(skipBtn.dataset.skipEi);
+      return skipPicker.open(skipBtn.dataset.skip!, ei, getSessionFor(athleteId, selected).exercises[ei]?.name ?? "this exercise");
+    }
+    const unskip = t.closest<HTMLElement>("[data-unskip]");
+    if (unskip) {
+      if (!unlockGate()) return;
+      return setExerciseSkipped(athleteId, selected, unskip.dataset.unskip!, false);
+    }
+
     // The week's pain alternative: swap this day for it (once per week), or back.
     const painSwap = t.closest<HTMLElement>("[data-pain]");
     if (painSwap) {
@@ -1224,6 +1305,7 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
     calendar.root.remove();
     rpeSheet.root.remove();
     repsEditor.root.remove();
+    skipPicker.root.remove();
     rmPopup.root.remove();
     sessRpeSheet.root.remove();
     painSheet.root.remove();
