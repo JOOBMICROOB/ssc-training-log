@@ -22,7 +22,7 @@ export type PrRecord = {
 
 /** kg formatter: comma decimals, no trailing ",0" (5 -> "5", 2.5 -> "2,5"). */
 export const fmtKg = (n: number): string =>
-  (Number.isInteger(n) ? String(n) : n.toFixed(1)).replace(".", ",");
+  (Number.isInteger(n * 4) ? String(n) : n.toFixed(1)).replace(".", ","); // 6,25 stays 6,25
 
 /** GL formatter: always one decimal with a comma (68.9 -> "68,9"). */
 export const fmtGl = (n: number): string => n.toFixed(1).replace(".", ",");

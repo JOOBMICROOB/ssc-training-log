@@ -24,7 +24,7 @@ import { logWithConfirm } from "./bwLog";
 import { THEMES, getTheme, themeName, applyTheme, type Theme } from "./theme";
 import { icon } from "./icons";
 import { sessionPhoto } from "./sessionPhoto";
-import { meetIsOver } from "../../lib/data/meets";
+import { meetAhead, meetCountdown, meetDays, meetIsOver } from "../../lib/data/meets";
 import { soft, softDate } from "./softText";
 import { openSheet, closeSheet, fillSheet, pop } from "./motion";
 
@@ -140,7 +140,7 @@ function applyModel(host: HTMLElement, model: DashboardModel) {
   }
 
   setText(host, "blockLabel", soft(model.blockLabel).replace(" · ", ", "));
-  setText(host, "welcomeSub", soft(model.compCountdown));
+  setText(host, "welcomeSub", model.compCountdown);
   // Coach-set time off / events — show the nearest upcoming one as a chip.
   {
     const el = host.querySelector<HTMLElement>("#nextEvent");
@@ -172,9 +172,9 @@ function applyModel(host: HTMLElement, model: DashboardModel) {
     if (ic) ic.innerHTML = icon(done ? "check" : rest ? "moon" : "go");
   }
   {
-    const mine = (model.competitions ?? []).filter((c) => (model.optedInComps ?? []).includes(c.id) && !meetIsOver(c.date));
-    const nextMeet = mine.map((c) => c.date).filter((d) => d >= new Date().toISOString().slice(0, 10)).sort()[0];
-    setText(host, "compTileSub", nextMeet ? `Next on ${new Date(`${nextMeet}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}` : mine.length ? `${mine.length} opted in` : "Find a meet");
+    const mine = (model.competitions ?? []).filter((c) => (model.optedInComps ?? []).includes(c.id) && !meetIsOver(c));
+    const nextMeet = mine.filter((c) => meetAhead(c)).sort((a, b) => a.date.localeCompare(b.date))[0];
+    setText(host, "compTileSub", nextMeet ? `Next ${nextMeet.monthOnly ? "in" : "on"} ${new Date(`${nextMeet.date}T00:00:00`).toLocaleDateString("en-GB", { ...(nextMeet.monthOnly ? {} : { day: "numeric" }), month: "long" })}` : mine.length ? `${mine.length} opted in` : "Find a meet");
   }
 
   setText(host, "tileAgeVal", model.athlete.age);
@@ -732,14 +732,12 @@ function mountCalendarWidget(host: HTMLElement, athleteId: string): () => void {
   const widget = document.createElement("div");
   widget.className = "n-sec";
 
-  const dayDiff = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00`) - Date.parse(`${a}T00:00:00`)) / 86400000);
-
   const render = () => {
     const cells = getMonthFor(athleteId, view.y, view.m, today);
     const d = getDashboard(athleteId);
-    const comps = (d.competitions ?? []).filter((c) => (d.optedInComps ?? []).includes(c.id) && !meetIsOver(c.date, today));
+    const comps = (d.competitions ?? []).filter((c) => (d.optedInComps ?? []).includes(c.id) && !meetIsOver(c, today));
     const compByDate: Record<string, { name: string; date: string }> = {};
-    comps.forEach((c) => { compByDate[c.date] = c; });
+    comps.forEach((c) => meetDays(c).forEach((day) => { compByDate[day] = c; }));
     const hasTraining = cells.some((c) => c.date && (c.status === "training" || c.status === "logged"));
 
     const grid = cells
@@ -751,11 +749,10 @@ function mountCalendarWidget(host: HTMLElement, athleteId: string): () => void {
       })
       .join("");
 
-    const upcoming = comps.filter((c) => c.date >= today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 2);
+    const upcoming = comps.filter((c) => meetAhead(c, today)).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 2);
     const compLine = upcoming
       .map((c) => {
-        const dd = dayDiff(today, c.date);
-        const when = dd === 0 ? "today" : dd === 1 ? "tomorrow" : dd < 14 ? `${dd} days` : `${Math.round(dd / 7)} weeks`;
+        const when = meetCountdown(c, today) || `${CAL_MONTHS[Number(c.date.slice(5, 7)) - 1]}, date TBD`;
 return `<div class="n-between" style="margin-top:8px"><span style="font-weight:600">★ ${escapeHtml(c.name)}</span><span class="n-2">${when}</span></div>`;
       })
       .join("");

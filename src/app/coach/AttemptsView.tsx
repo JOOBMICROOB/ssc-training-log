@@ -31,8 +31,8 @@ export function AttemptsView({ athleteId, athleteName, avatar }: { athleteId: st
   const rmOf = (p: string) => num(model.prs.find((x) => x.lift.startsWith(p))?.value ?? "");
   const rm = { squat: rmOf("SQUAT"), bench: rmOf("BENCH"), deadlift: rmOf("DEAD") };
   const meets = model.competitions.filter((c) => model.optedInComps.includes(c.id)).sort((a, b) => a.date.localeCompare(b.date));
-  const active = meets.filter((c) => !meetIsOver(c.date));
-  const past = meets.filter((c) => meetIsOver(c.date)).reverse(); // newest first
+  const active = meets.filter((c) => !meetIsOver(c));
+  const past = meets.filter((c) => meetIsOver(c)).reverse(); // newest first
   const [pastId, setPastId] = useState("");
   const shown = [...past.filter((c) => c.id === pastId), ...active];
 

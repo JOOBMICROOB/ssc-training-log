@@ -27,7 +27,9 @@ import {
   openWork,
   type SessionOption,
   type ExerciseTemplate,
+  prescribedKg,
 } from "../program/program";
+import { addSeason, CALENDAR_2027, meetAhead, meetIsOver, type Meet } from "./meets";
 import { epleyE1rm } from "../calc/epley";
 import { mergeBlockNotes, type BlockNote } from "../program/blockNotes";
 import { mergeGyms, liveGyms, mainGymId, isGymSpecific, type Gym, type GymState, type GymType } from "../program/gyms";
@@ -95,7 +97,7 @@ export type DashboardData = {
   // The order the athlete last sent to the coach (so the coach sees it).
   shopSubmitted?: { at: string; size: string; cart: Record<string, number>; note: string };
   // Coach-managed competition calendar + the athlete's opt-ins (coach follows up).
-  competitions: { id: string; name: string; date: string; location: string; level: "national" | "international"; going: number; note?: string }[];
+  competitions: Meet[];
   optedInComps: string[];
   checkin: { weekStart: string | null; submitted: boolean; scores: CheckinScores; note: string };
   programLogs: ProgramLogs;
@@ -184,6 +186,7 @@ export type LogResult =
   | { status: "invalid" };
 
 const SEED = seed as unknown as DashboardData;
+const DEFAULT_MEETS: Meet[] = [...SEED.competitions, ...CALENDAR_2027];
 
 // The per-athlete DEFAULT. The seed JSON is Renée's real data, so using it as a
 // fallback leaked her PRs / bodyweight / block into any athlete who hadn't loaded
@@ -343,14 +346,14 @@ function save(athleteId: string, data: DashboardData) {
  */
 function compCountdown(data: DashboardData, todayISO: string): string {
   const next = (data.competitions ?? [])
-    .filter((c) => data.optedInComps.includes(c.id) && c.date >= todayISO)
+    .filter((c) => data.optedInComps.includes(c.id) && !c.monthOnly && meetAhead(c, todayISO))
     .sort((a, b) => a.date.localeCompare(b.date))[0];
   if (!next) return "";
   const days = Math.round((Date.parse(`${next.date}T00:00:00`) - Date.parse(`${todayISO}T00:00:00`)) / 86400000);
-  const meet = next.name.toUpperCase();
-  if (days <= 0) return `COMPETITION TODAY · ${meet}`;
-  if (days < 14) return `${days} DAY${days === 1 ? "" : "S"} OUT · ${meet}`;
-  return `${Math.round(days / 7)} WEEKS OUT · ${meet}`;
+  const meet = next.name;
+  if (days <= 0) return `Competition today · ${meet}`;
+  if (days < 14) return `${days} day${days === 1 ? "" : "s"} out · ${meet}`;
+  return `${Math.round(days / 7)} weeks out · ${meet}`;
 }
 
 /** Weight-class label from the athlete's selected goal class ("69 KG" → "−69 kg class"). */
@@ -1053,10 +1056,11 @@ function prelogFixedLoads(logs: ProgramLogs, week: WeekTemplate, weekStart: stri
     day.exercises.forEach((ex, ei) => {
       ex.sets.forEach((st, si) => {
         if (!st.fixedLoad || !st.targetLoad) return;
-        const kg = parseFloat(st.targetLoad.replace(",", "."));
-        if (!isFinite(kg)) return;
+        const kg = prescribedKg(st);
+        if (kg == null) return;
         const key = `${ei}_${si}`;
-        if (out[date]?.sets?.[key]?.weightKg != null) return; // keep a real log
+        const had = out[date]?.sets?.[key];
+        if (had && (had.weightKg != null || had.failed || had.done || had.repsDone != null)) return; // keep a real log
         const dayLog = { ...(out[date] ?? {}) };
         dayLog.sets = { ...(dayLog.sets ?? {}), [key]: { ...(dayLog.sets?.[key] ?? {}), weightKg: kg, prefill: true } };
         out[date] = dayLog;
@@ -1902,7 +1906,7 @@ function getShared<T>(k: string, fallback: T): T {
 }
 
 export function getSharedCompetitions(): DashboardData["competitions"] {
-  return getShared("competitions", SEED.competitions);
+  return getShared("competitions", DEFAULT_MEETS);
 }
 
 /** Read any shared catalogue (localStorage-mirrored). */
@@ -1931,9 +1935,9 @@ export function setSharedData(key: string, data: unknown) {
 export function setSharedCompetitions(list: DashboardData["competitions"]) {
   setSharedData("competitions", list);
 }
-/** Replace the shared calendar with the app's built-in default list. */
+/** Back to the app's built-in calendar. Meets that already took place stay (archive). */
 export function resetCompetitionsToDefault() {
-  setSharedData("competitions", SEED.competitions);
+  setSharedData("competitions", addSeason(DEFAULT_MEETS, getSharedCompetitions().filter((c) => meetIsOver(c))));
 }
 
 /** Pull shared catalogues into localStorage + keep them live. Coaches seed the
@@ -1949,8 +1953,15 @@ export async function hydrateShared(seedIfEmpty = false): Promise<void> {
       }
     }
     listeners.forEach((cb) => cb());
-    if (seedIfEmpty && !data.some((r) => r.key === "competitions")) {
-      setSharedCompetitions(SEED.competitions);
+    if (seedIfEmpty) {
+      // The 2027 season goes on the shared calendar once. Built on what the cloud just
+      // returned, so the meets already there stay; the marker keeps a meet the coach
+      // removes afterwards from coming back.
+      const list = data.find((r) => r.key === "competitions")?.data as Meet[] | undefined;
+      const seasons = (data.find((r) => r.key === "calendarSeasons")?.data as string[] | undefined) ?? [];
+      if (!list) setSharedCompetitions(DEFAULT_MEETS);
+      else if (!seasons.includes("2027")) setSharedCompetitions(addSeason(list, CALENDAR_2027));
+      if (!seasons.includes("2027")) setSharedData("calendarSeasons", [...seasons, "2027"]);
     }
   }
   sharedChannel?.unsubscribe();

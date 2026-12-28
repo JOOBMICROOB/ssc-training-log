@@ -10,7 +10,7 @@ import {
   type ClientRow,
 } from "./coachData";
 import { resetCompetitionsToDefault } from "../../lib/data/athleteData";
-import { meetIsOver } from "../../lib/data/meets";
+import { meetCountdown, meetIsOver, meetWhen } from "../../lib/data/meets";
 
 /**
  * Competing → Calendar. The coach-managed meet list (shared to every athlete's
@@ -25,12 +25,6 @@ const isoToday = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
-function weeksOut(date: string): number {
-  const a = new Date(isoToday() + "T00:00:00");
-  const b = new Date(date + "T00:00:00");
-  return Math.max(0, Math.round((b.getTime() - a.getTime()) / (7 * 864e5)));
-}
-const weeksLabel = (w: number) => (w <= 0 ? "this week" : `${w} week${w === 1 ? "" : "s"} out`);
 const fmtBadge = (iso: string) => {
   const d = new Date(iso + "T00:00:00");
   return { day: d.getDate(), mon: MON[d.getMonth()] };
@@ -50,7 +44,7 @@ export function CompetingView({ coachId }: { coachId: string }) {
 
   // Two days after the meet it drops out of every calendar, into the archive.
   const today = isoToday();
-  const isPast = (c: Competition) => meetIsOver(c.date, today);
+  const isPast = (c: Competition) => meetIsOver(c, today);
   const active = comps.filter((c) => !isPast(c));
 
   const shown = useMemo(() => {
@@ -80,7 +74,7 @@ export function CompetingView({ coachId }: { coachId: string }) {
           <p className="cc-sub">Opt-ins land here the moment an athlete flips the toggle in their app. Add meets that reach every athlete; opt athletes in or out yourself.</p>
         </div>
         <div style={{ display: "flex", gap: 8 }}>
-          <button className="cc-mini" style={{ padding: "11px 14px", fontSize: 13 }} onClick={() => { if (confirm("Load the built-in default calendar? This replaces the current meet list for everyone.")) resetCompetitionsToDefault(); }}>Load default calendar</button>
+          <button className="cc-mini" style={{ padding: "11px 14px", fontSize: 13 }} onClick={() => { if (confirm("Load the built-in default calendar? This replaces the upcoming meets for everyone; past meets stay in the archive.")) resetCompetitionsToDefault(); }}>Load default calendar</button>
           <button className="cc-mini cc-mini-solid" style={{ padding: "11px 16px", fontSize: 13 }} onClick={() => setAdding((v) => !v)}>
             {adding ? "Close" : "+ New meet"}
           </button>
@@ -111,13 +105,14 @@ export function CompetingView({ coachId }: { coachId: string }) {
                 ) : (
                   <>
                     <div className="cc-meet-head">
-                      <div className="cc-meet-date"><span className="cc-meet-day">{b.day}</span><span className="cc-meet-mon">{b.mon}</span></div>
+                      <div className="cc-meet-date"><span className="cc-meet-day">{c.monthOnly ? "–" : b.day}</span><span className="cc-meet-mon">{b.mon}</span></div>
                       <div style={{ flex: 1 }}>
                         <div className="cc-meet-name">{c.name}
                           <span className={`cc-level ${c.level === "international" ? "cc-level-int" : "cc-level-nat"}`}>{c.level === "international" ? "International" : "National"}</span>
                         </div>
-                        <div className="cc-meet-loc">{c.location} · {isPast(c) ? c.date.slice(0, 4) : c.date < today ? "just finished" : weeksLabel(weeksOut(c.date))}</div>
-                        {c.note && <div className="cc-cell-s" style={{ marginTop: 4, fontStyle: "italic" }}>{c.note}</div>}
+                        <div className="cc-meet-loc">{meetWhen(c)}{!isPast(c) && meetCountdown(c, today) ? `, ${meetCountdown(c, today)}` : ""}</div>
+                        <div className="cc-cell-s" style={{ marginTop: 4 }}>{c.location}{c.events ? `. ${c.events}` : ""}</div>
+                        {c.note && <div className="cc-cell-s" style={{ marginTop: 4 }}>Entry: {c.note}</div>}
                       </div>
                       <div style={{ display: "flex", gap: 6 }}>
                         <button className="cc-xbtn" onClick={() => setEditingId(c.id)}>Edit</button>
@@ -169,7 +164,7 @@ export function CompetingView({ coachId }: { coachId: string }) {
                 <div key={c.id} style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 10, padding: "7px 0", borderTop: "1px solid var(--divider)" }}>
                   <div>
                     <div style={{ font: "600 13.5px/1.2 var(--font-heading)", color: "var(--navy)" }}>{c.name}</div>
-                    <div style={{ font: "400 12.5px/1 var(--font-body)", color: "var(--muted)", marginTop: 2 }}>{fmtBadge(c.date).day} {fmtBadge(c.date).mon} · {c.level === "international" ? "international" : "national"}</div>
+                    <div style={{ font: "400 12.5px/1 var(--font-body)", color: "var(--muted)", marginTop: 2 }}>{meetWhen(c)} · {c.level === "international" ? "international" : "national"}</div>
                   </div>
                   <div style={{ font: "600 18px/1 var(--font-heading)", color: n ? "var(--navy)" : "var(--muted)" }}>{n}</div>
                 </div>
@@ -190,9 +185,14 @@ function MeetForm({ initial, onSave, onCancel }: { initial?: Competition; onSave
   const [location, setLocation] = useState(initial?.location ?? "");
   const [level, setLevel] = useState<Competition["level"]>(initial?.level ?? "national");
   const [note, setNote] = useState(initial?.note ?? "");
+  const [end, setEnd] = useState(initial?.monthOnly ? "" : initial?.end ?? "");
+  const [events, setEvents] = useState(initial?.events ?? "");
+  const [monthOnly, setMonthOnly] = useState(!!initial?.monthOnly);
 
   const save = () => {
     if (!name.trim() || !date) { alert("A meet needs at least a name and a date."); return; }
+    if (!monthOnly && end && end < date) { alert("The last day is before the first day."); return; }
+    const monthEnd = `${date.slice(0, 8)}${String(new Date(Number(date.slice(0, 4)), Number(date.slice(5, 7)), 0).getDate()).padStart(2, "0")}`;
     onSave({
       id: initial?.id ?? `comp_${Date.now().toString(36)}`,
       name: name.trim(),
@@ -200,23 +200,32 @@ function MeetForm({ initial, onSave, onCancel }: { initial?: Competition; onSave
       location: location.trim() || "TBD",
       level,
       going: initial?.going ?? 0,
-      ...(note.trim() ? { note: note.trim() } : {}),
+      // Written out also when empty, so clearing a field in an edit really clears it.
+      note: note.trim() || undefined,
+      events: events.trim() || undefined,
+      end: monthOnly ? monthEnd : end && end !== date ? end : undefined,
+      monthOnly: monthOnly || undefined,
+      // "26 or 27 June" only holds as long as nobody picks other dates.
+      dateLabel: initial?.dateLabel && initial.date === date && (initial.end ?? "") === end && !monthOnly ? initial.dateLabel : undefined,
     });
   };
 
   return (
-    <div className="cc-panel cc-corner" style={{ margin: "8px 0 16px", display: "grid", gridTemplateColumns: "2fr 1fr 2fr 1.2fr", gap: 10, alignItems: "end" }}>
+    <div className="cc-panel cc-corner" style={{ margin: "8px 0 16px", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 10, alignItems: "end" }}>
       <i />
       <div><div className="cc-side-k">Meet name</div><input className="cc-db-search" value={name} onChange={(e) => setName(e.target.value)} placeholder="VK Open & Masters" /></div>
-      <div><div className="cc-side-k">Date</div><input className="cc-db-search" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
-      <div><div className="cc-side-k">Location</div><input className="cc-db-search" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Power Gym (Izegem)" /></div>
+      <div><div className="cc-side-k">First day</div><input className="cc-db-search" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
+      <div><div className="cc-side-k">Last day</div><input className="cc-db-search" type="date" value={monthOnly ? "" : end} disabled={monthOnly} onChange={(e) => setEnd(e.target.value)} /></div>
+      <label style={{ display: "flex", gap: 8, alignItems: "center", minHeight: 42 }}><input type="checkbox" checked={monthOnly} onChange={(e) => setMonthOnly(e.target.checked)} />Only the month is known</label>
+      <div><div className="cc-side-k">Location</div><input className="cc-db-search" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Gym name (City)" /></div>
       <div><div className="cc-side-k">Level</div>
         <select className="cc-db-search" value={level} onChange={(e) => setLevel(e.target.value as Competition["level"])}>
           <option value="national">National</option>
           <option value="international">International</option>
         </select>
       </div>
-      <div style={{ gridColumn: "1 / -1" }}><div className="cc-side-k">Requirements / note (optional)</div><input className="cc-db-search" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. minima in laatste 12 maanden" /></div>
+      <div style={{ gridColumn: "1 / -1" }}><div className="cc-side-k">What (optional)</div><input className="cc-db-search" value={events} onChange={(e) => setEvents(e.target.value)} placeholder="Classic powerlifting" /></div>
+      <div style={{ gridColumn: "1 / -1" }}><div className="cc-side-k">Entry requirements (optional)</div><input className="cc-db-search" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. minima in laatste 12 maanden" /></div>
       <div style={{ display: "flex", gap: 6, gridColumn: "1 / -1" }}>
         <button className="cc-mini cc-mini-solid" onClick={save}>{initial ? "Save" : "Add"}</button>
         <button className="cc-mini" onClick={onCancel}>Cancel</button>

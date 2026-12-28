@@ -167,6 +167,8 @@
 :is(.n, .n-shade) .n-c.info { background: none; color: var(--n-ink2); font-weight: 500; }
 :is(.n, .n-shade) .n-c.need { font-weight: 500; color: var(--n-ink2); } :is(.n, .n-shade) .n-c.now { background: var(--n-warnbg); color: var(--n-warn); }
 :is(.n, .n-shade) .n-c.set { background: var(--n-goodbg); color: var(--n-good); } .n-c.set small { color: inherit; }
+:is(.n, .n-shade) .n-c.rpe { background: var(--n-tint); color: var(--n-on-tint); } .n-c.rpe small { color: inherit; }
+.n-c .at { margin-right: 1px; font-style: normal; font-weight: 500; font-size: 15px; opacity: .75; }
 :is(.n, .n-shade) .n-c.less { background: var(--n-warnbg); color: var(--n-warn); } .n-c.less small { color: inherit; }
 :is(.n, .n-shade) .n-c.fail { background: var(--n-badbg); color: var(--n-bad); }
 .n-c input, .n input.n-c { width: 100%; min-width: 0; text-align: center; font-weight: 600; font-size: 18px; line-height: 1.15; }
@@ -198,6 +200,7 @@
 .n-track { flex: 1; height: 7px; border-radius: 4px; background: var(--n-line); overflow: hidden; } .n-track i { display: block; height: 100%; border-radius: 4px; background: var(--n-accent); animation: n-slide .5s var(--n-ease) both; }
 @keyframes n-slide { from { transform: translateX(-100%); } }
 .n-date { flex: none; width: 54px; height: 58px; border-radius: 17px; background: var(--n-soft); display: grid; place-content: center; text-align: center; font-size: 13px; line-height: 1.25; color: var(--n-ink3); } .n-date b { font-size: 20px; line-height: 1.1; color: var(--n-ink); }
+.n-meetinfo { margin: 8px 0 0; font-size: 14px; line-height: 1.4; } .n-meetinfo div { display: flex; gap: 10px; margin-top: 4px; } .n-meetinfo dt { flex: none; width: 46px; color: var(--n-ink3); } .n-meetinfo dd { margin: 0; color: var(--n-ink2); }
 .n-thumb { flex: none; width: 62px; height: 62px; border-radius: 18px; overflow: hidden; } :is(.n, .n-shade) .n-thumb { background: var(--n-soft); } .n-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .n-qty { display: flex; align-items: center; } :is(.n, .n-shade) .n-qty button { width: 40px; height: 44px; font-size: 20px; color: var(--n-accent); } .n-qty b { min-width: 18px; text-align: center; font-weight: 600; font-size: 16px; }
 .n-full { position: fixed; inset: 0; z-index: 1200; display: none; flex-direction: column; background: var(--n-bg); overflow-y: auto; padding: 0 0 40px; border-top: env(safe-area-inset-top) solid var(--n-top); animation: n-side .26s var(--n-ease); }

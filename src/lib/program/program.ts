@@ -99,6 +99,26 @@ export type DayLog = {
 };
 export type ProgramLogs = Record<string, DayLog>; // key = ISO date
 
+/** Parse a coach load field: "105" → {lo:105,hi:105}; "80-90" → {lo:80,hi:90}; words → null. */
+export function parseLoadRange(s?: string): { lo: number; hi: number } | null {
+  if (!s) return null;
+  const t = s.replace(/,/g, ".");
+  const m = t.match(/(\d+(?:\.\d+)?)\s*(?:kg)?\s*[-–]\s*(\d+(?:\.\d+)?)/i);
+  if (m) { const lo = parseFloat(m[1]), hi = parseFloat(m[2]); return { lo: Math.min(lo, hi), hi: Math.max(lo, hi) }; }
+  const n = parseFloat(t);
+  return isFinite(n) ? { lo: n, hi: n } : null;
+}
+
+/**
+ * The load a set gets when the athlete confirms it without typing a weight: the
+ * coach's fixed load (low end of a range), an AMRAP's load, or the kg worked out
+ * from a %1RM. Null when the athlete picks the load.
+ */
+export function prescribedKg(st: { fixedLoad?: boolean; amrap?: boolean; targetLoad?: string; percentOfMax?: boolean; targetSuggest?: string }): number | null {
+  if (st.fixedLoad || st.amrap) return parseLoadRange(st.targetLoad)?.lo ?? null;
+  return st.percentOfMax ? parseLoadRange(st.targetSuggest)?.lo ?? null : null;
+}
+
 /**
  * Reps actually performed on a set: what the athlete logged (repsDone), else the low
  * end of the prescription ("3-5" → 3). NaN when neither is a number ("AMRAP" unlogged).

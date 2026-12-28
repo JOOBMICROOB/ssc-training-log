@@ -1,5 +1,5 @@
 import { getDashboard, subscribeDashboard, getMonthFor, optInComp, getAttemptPlans, type DashboardData } from "../../lib/data/athleteData";
-import { meetIsOver } from "../../lib/data/meets";
+import { meetAhead, meetCountdown, meetDays, meetIsOver, meetWhen } from "../../lib/data/meets";
 import { icon } from "./icons";
 import { autoWarmups, type AttemptPlan, type LiftKey, type Which } from "../coach/coachAttempts";
 
@@ -22,16 +22,6 @@ const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "Ju
 
 const isoLocal = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-
-/** Whole weeks between today and a meet date (never negative). */
-function weeksOut(dateStr: string, today: string): number {
-  const a = new Date(today + "T00:00:00");
-  const b = new Date(dateStr + "T00:00:00");
-  return Math.max(0, Math.round((b.getTime() - a.getTime()) / (7 * 864e5)));
-}
-function weeksLabel(w: number) {
-  return w <= 0 ? "this week" : `${w} week${w === 1 ? "" : "s"} out`;
-}
 
 export function wireCompetitions(host: HTMLElement, athleteId: string): () => void {
   const calEl = host.querySelector<HTMLElement>("#compCalendar");
@@ -58,14 +48,14 @@ export function wireCompetitions(host: HTMLElement, athleteId: string): () => vo
     // Map each visible day to a meet marker (respecting the active filter).
     const meetOn = new Map<string, { level: Comp["level"]; opted: boolean }>();
     for (const c of d.competitions) {
-      if (!matches(c) || meetIsOver(c.date, today)) continue;
-      const dd = new Date(c.date + "T00:00:00");
-      if (dd.getFullYear() !== year || dd.getMonth() !== month) continue;
+      if (!matches(c) || meetIsOver(c, today)) continue;
       const opted = d.optedInComps.includes(c.id);
-      const prev = meetOn.get(c.date);
-      // International outranks national on a shared day; an opt-in always wins.
-      if (!prev || opted || (c.level === "international" && prev.level === "national"))
-        meetOn.set(c.date, { level: c.level, opted: opted || prev?.opted || false });
+      for (const day of meetDays(c)) {
+        const prev = meetOn.get(day);
+        // International outranks national on a shared day; an opt-in always wins.
+        if (!prev || opted || (c.level === "international" && prev.level === "national"))
+          meetOn.set(day, { level: c.level, opted: opted || prev?.opted || false });
+      }
     }
 
     const dayCells = cells
@@ -91,16 +81,20 @@ export function wireCompetitions(host: HTMLElement, athleteId: string): () => vo
     const dd = new Date(c.date + "T00:00:00");
     const going = (c.going || 0) + (opted ? 1 : 0);
     const plan = opted && (getAttemptPlans(athleteId)[c.id] as AttemptPlan | undefined)?.published;
-    const past = c.date < today;
+    const past = !meetAhead(c, today);
+    const out = meetCountdown(c, today);
     const action = past
       ? plan ? `<button data-attempts="${c.id}" class="n-link">My attempts</button>` : ""
       : opted
       ? `<div class="n-between" style="margin-top:10px"><span class="n-good" style="display:flex;align-items:center;gap:8px;font-weight:600">${icon("check", "sm")}Your entry is confirmed</span><span class="n-s">${going} going</span></div>${plan ? `<button data-attempts="${c.id}" class="n-btn" style="margin-top:12px">My attempts</button>` : ""}`
       : `<div class="n-between" style="margin-top:4px"><button data-optin="${c.id}" class="n-link">Opt in to this meet</button><span class="n-s">${going} going</span></div>`;
+    const facts = [["Where", c.location], ["What", c.events ?? (c.level === "international" ? "International" : "National")], ["Entry", c.note]]
+      .map(([k, v]) => (v ? `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>` : "")).join("");
     return `<div class="n-block" style="padding:18px 0 14px">
-        <div style="display:flex;gap:14px;align-items:center"><div class="n-date n-num"><b>${dd.getDate()}</b>${MONTHS[dd.getMonth()]}</div>
-          <div style="flex:1;min-width:0"><b style="font-weight:600;font-size:17px;line-height:1.3;display:block">${esc(c.name)}</b><span class="n-s">${esc(c.location)}, ${past ? "done" : weeksLabel(weeksOut(c.date, today))}. ${c.level === "international" ? "International" : "National"}</span></div></div>
-        <div style="padding-left:68px">${action}</div>
+        <div style="display:flex;gap:14px;align-items:center"><div class="n-date n-num"><b>${c.monthOnly ? "–" : dd.getDate()}</b>${MONTHS[dd.getMonth()]}</div>
+          <div style="flex:1;min-width:0"><b style="font-weight:600;font-size:17px;line-height:1.3;display:block">${esc(c.name)}</b><span class="n-2">${esc(meetWhen(c))}</span></div>${out ? `<span class="n-s" style="flex:none;align-self:flex-start;padding-top:3px">${out}</span>` : ""}</div>
+        <div style="padding-left:68px">
+          <dl class="n-meetinfo">${facts}</dl>${action}</div>
       </div>`;
   }
 
@@ -109,8 +103,8 @@ export function wireCompetitions(host: HTMLElement, athleteId: string): () => vo
     renderCalendar(d);
 
     const shown = d.competitions.filter(matches).slice().sort((a, b) => a.date.localeCompare(b.date));
-    const upcoming = shown.filter((c) => !meetIsOver(c.date, today)); // over = only in the coach's archive
-    const ahead = upcoming.filter((c) => c.date >= today); // yesterday's meet still shows, but isn't coming up
+    const upcoming = shown.filter((c) => !meetIsOver(c, today)); // over = only in the coach's archive
+    const ahead = upcoming.filter((c) => meetAhead(c, today)); // yesterday's meet still shows, but isn't coming up
     const optedCount = ahead.filter((c) => d.optedInComps.includes(c.id)).length;
     if (countEl)
       countEl.textContent = `${ahead.length} coming up, ${optedCount} opted in`;
@@ -175,8 +169,7 @@ export function wireCompetitions(host: HTMLElement, athleteId: string): () => vo
     overlay.dataset.comp = compId;
     const raw = getAttemptPlans(athleteId)[compId] as AttemptPlan | undefined;
     const plan = raw?.published ? raw : undefined; // only a published plan is visible
-    const dd = new Date(comp.date + "T00:00:00");
-    const head = `<div class="n-bar" style="position:sticky;top:0;z-index:1"><button data-close class="n-round" aria-label="Back">${icon("back")}</button><span class="n-2">${dd.getDate()} ${MONTHS[dd.getMonth()]} ${dd.getFullYear()}</span></div><div style="padding:8px 22px 0"><h1>${esc(comp.name)}</h1><p class="n-2" style="margin-top:4px">${esc(comp.location)}</p></div>`;
+    const head = `<div class="n-bar" style="position:sticky;top:0;z-index:1"><button data-close class="n-round" aria-label="Back">${icon("back")}</button><span class="n-2">${esc(meetWhen(comp))}</span></div><div style="padding:8px 22px 0"><h1>${esc(comp.name)}</h1><p class="n-2" style="margin-top:4px">${esc(comp.location)}</p></div>`;
 
     if (!plan) {
       overlay.innerHTML = head + '<p class="n-empty">Your coach hasn\'t set your attempts for this meet yet. They show up here once they do.</p>';

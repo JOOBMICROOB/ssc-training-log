@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { loadProgram, weekOrder, dayDate, type Mesocycle, type Week } from "./coachProgram";
 import { getCompetitions, getClients } from "./coachData";
 import { getDashboard, getSessionFor, getAthleteEvents, addAthleteEvent, removeAthleteEvent, eventsByDate, type AthleteEvent } from "../../lib/data/athleteData";
-import { meetIsOver } from "../../lib/data/meets";
+import { meetDays, meetIsOver, meetWhen } from "../../lib/data/meets";
 import { Avatar } from "./Avatar";
 import type { MainLift } from "../../lib/program/program";
 import { soft } from "../athlete/softText";
@@ -36,7 +36,7 @@ export function BlockPlanView({ athleteId, athleteName, avatar, onOpenBuilder }:
   const [hideUnopted, setHideUnopted] = useState(false);
   const [eventTick, setEventTick] = useState(0);
   const program = useMemo(() => loadProgram(athleteId), [athleteId]);
-  const comps = getCompetitions().filter((c) => !meetIsOver(c.date)); // the rest is in Competing → Archive
+  const comps = getCompetitions().filter((c) => !meetIsOver(c)); // the rest is in Competing → Archive
   const clients = getClients();
   const optedIds = useMemo(() => new Set(getDashboard(athleteId).optedInComps ?? []), [athleteId]);
   const events = useMemo(() => getAthleteEvents(athleteId), [athleteId, eventTick]);
@@ -83,8 +83,11 @@ export function BlockPlanView({ athleteId, athleteName, avatar, onOpenBuilder }:
     comps.forEach((c) => {
       const opted = optedIds.has(c.id);
       if (hideUnopted && !opted) return;
-      compMap[c.date] = { level: c.level, name: c.name, opted };
-      track(c.date);
+      for (const day of meetDays(c)) {
+        const other = compMap[day]; // two meets on one day: show both names
+        compMap[day] = { level: other?.level === "international" ? other.level : c.level, name: other ? `${other.name}, ${c.name}` : c.name, opted: opted || !!other?.opted };
+        if (opted) track(day); // only their own meets stretch the board
+      }
     });
 
     // month span (default: this month + next 5 if nothing dated)
@@ -204,7 +207,7 @@ export function BlockPlanView({ athleteId, athleteName, avatar, onOpenBuilder }:
             const d = new Date(c.date + "T00:00:00");
             return (
               <div key={c.id} className="cc-rail-meet">
-                <div className="cc-rail-meet-date">{d.getDate()} {MON[d.getMonth()]}</div>
+                <div className="cc-rail-meet-date" title={meetWhen(c)}>{c.monthOnly ? "" : `${d.getDate()} `}{MON[d.getMonth()]}</div>
                 <div style={{ flex: 1 }}>
                   <div className="cc-rail-meet-name">{c.name}</div>
                   <div className="cc-rail-meet-sub">{c.location} · {n} opted in</div>

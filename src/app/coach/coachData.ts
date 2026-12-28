@@ -50,7 +50,7 @@ export function setCoaches(list: { userId: string; code: string; name: string }[
 }
 
 export type Due = { label: string; sub: string; days: number | null; flagged?: boolean };
-export type MeetOpt = { id: string; name: string; date: string; level: "national" | "international"; opted: boolean };
+export type MeetOpt = { id: string; name: string; date: string; over: boolean; level: "national" | "international"; opted: boolean };
 
 export type ClientRow = {
   athleteId: string;
@@ -314,7 +314,7 @@ function demoOpts(athleteId: string, overlayOpts?: Record<string, boolean>): Mee
   return getSharedCompetitions()
     .slice()
     .sort((a, b) => a.date.localeCompare(b.date))
-    .map((c) => ({ id: c.id, name: c.name, date: c.date, level: c.level, opted: set.has(c.id) }));
+    .map((c) => ({ id: c.id, name: c.name, date: c.date, over: meetIsOver(c), level: c.level, opted: set.has(c.id) }));
 }
 
 // --- live athlete row --------------------------------------------------------
@@ -344,7 +344,7 @@ function liveRow(model: DashboardModel, overlay: Overlay, opt: { athleteId?: str
   const opts: MeetOpt[] = model.competitions
     .slice()
     .sort((a, b) => a.date.localeCompare(b.date))
-    .map((c) => ({ id: c.id, name: c.name, date: c.date, level: c.level, opted: model.optedInComps.includes(c.id) }));
+    .map((c) => ({ id: c.id, name: c.name, date: c.date, over: meetIsOver(c), level: c.level, opted: model.optedInComps.includes(c.id) }));
   const lastMsg = model.notes.sent[0];
   const scores = model.checkin.scores;
   const bwBars = model.bwEntries.slice(-8).map((e) => e.kg);
@@ -354,7 +354,7 @@ function liveRow(model: DashboardModel, overlay: Overlay, opt: { athleteId?: str
     name: opt.name ?? `${nameFromModel} Strauwen`,
     avatar: model.athlete.avatar,
     city: opt.city ?? "—",
-    competing: opts.some((o) => o.opted && !meetIsOver(o.date)), // a meet that is over no longer counts
+    competing: opts.some((o) => o.opted && !o.over), // a meet that is over no longer counts
     coachId: opt.coachId ?? "noa",
     live: true,
     block: abbrevBlock(model.blockLabel),

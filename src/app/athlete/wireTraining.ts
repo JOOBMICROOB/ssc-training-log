@@ -24,7 +24,7 @@ import {
   setSessionGym,
   type ExBest,
 } from "../../lib/data/athleteData";
-import { addDays, CARDIO_DISCIPLINES, openWork, type Session, type SessionExercise, type LoggedSet, type SetLog } from "../../lib/program/program";
+import { addDays, CARDIO_DISCIPLINES, openWork, parseLoadRange, prescribedKg, type Session, type SessionExercise, type LoggedSet, type SetLog } from "../../lib/program/program";
 import { fmtKg } from "../../lib/calc/records";
 import { showShareSheet } from "./shareSession";
 import { showToast } from "./toast";
@@ -33,15 +33,6 @@ import { pickSessionGym } from "./gymSheet";
 import { icon } from "./icons";
 import { soft } from "./softText";
 import { closeSheet, fillSheet, openSheet, repaint } from "./motion";
-
-/** Parse a coach load field: "105" → {lo:105,hi:105}; "80-90" → {lo:80,hi:90}. */
-function parseLoadRange(s?: string): { lo: number; hi: number } | null {
-  if (!s) return null;
-  const m = s.replace(",", ".").match(/(\d+(?:\.\d+)?)\s*[-–]\s*(\d+(?:\.\d+)?)/);
-  if (m) { const lo = parseFloat(m[1]), hi = parseFloat(m[2]); return { lo: Math.min(lo, hi), hi: Math.max(lo, hi) }; }
-  const n = parseFloat(s.replace(",", "."));
-  return isFinite(n) ? { lo: n, hi: n } : null;
-}
 
 /**
  * Wires the session-log screen: the week strip, the session title with a calendar
@@ -52,7 +43,6 @@ function parseLoadRange(s?: string): { lo: number; hi: number } | null {
 const escapeHtml = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] as string));
 const MAX_SET_KG = 600; // anything heavier is a mistype
 const DAY1 = ["S", "M", "T", "W", "T", "F", "S"];
-const clampKg = (n: number) => Math.max(0, Math.min(MAX_SET_KG, Math.round(n * 2) / 2));
 const DAY_FULL = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const RPE_VALUES = [5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10]; // 5–10 in 0.5 steps
@@ -122,7 +112,10 @@ function setRow(ex: SessionExercise, st: LoggedSet, si: number, locked: boolean,
   const doneKg = range ? range.lo : NaN; // the prescribed / low-end weight the RPE tap logs
   // Seed steppers/↺ from the logged weight, else the coach's fixed load or suggestion, else last week.
   const seed = st.weightKg ?? ex.sets[si - 1]?.weightKg ?? (isFinite(loadNum) ? loadNum : isFinite(sugNum) ? sugNum : isFinite(lwNum) ? lwNum : "");
-  const val = st.weightKg != null ? fmtKg(st.weightKg) : "";
+  const logged = st.weightKg != null && !st.prefill;
+  // A fixed load is always on screen — also on Option B, the pain session and back-offs,
+  // which carry no prefill. It only counts once the athlete confirms or changes it.
+  const val = logged ? fmtKg(st.weightKg!) : hasFixed ? fmtKg(doneKg) : st.weightKg != null ? fmtKg(st.weightKg) : "";
   const dis = locked ? "disabled" : "";
   const ro = locked ? "readonly" : "";
   const n = si + 1;
@@ -153,6 +146,7 @@ function setRow(ex: SessionExercise, st: LoggedSet, si: number, locked: boolean,
   const rpePrimary = hasFixed || !!st.percentOfMax || !!st.targetPercent;
   const rpeFixKg = hasFixed ? doneKg : isFinite(sugNum) ? sugNum : NaN;
   const fixAttr = isFinite(rpeFixKg) ? `data-fixkg="${rpeFixKg}"` : "";
+  const at = (v: string) => `<span><i class="at">@</i>${v}</span>`; // an RPE always reads "@8", so it can't pass for reps
   const cell = (cls: string, main: string, small = "") => `class="n-c ${cls}">${main}${small ? `<small>${small}</small>` : ""}`;
 
   // REPS — one tap to log what was actually done; until then the prescription.
@@ -169,25 +163,25 @@ function setRow(ex: SessionExercise, st: LoggedSet, si: number, locked: boolean,
   let rpe: string;
   const rpeBtn = `<button data-rpeopen="${key}" ${fixAttr} data-goal="${escapeHtml(st.targetRpe || "")}" aria-label="Set ${n} RPE" `;
   if (st.failed) rpe = `${rpeBtn}${cell("fail", "Fail")}</button>`;
-  else if (st.requiresRpe && st.rpe != null) rpe = `${rpeBtn}${cell("set", fmtRpeShort(st.rpe), st.targetRpe && st.targetRpe !== String(st.rpe) ? `goal ${escapeHtml(st.targetRpe)}` : "")}</button>`;
-  else if (st.requiresRpe) rpe = `${rpeBtn}${cell(partial ? "now" : "need", st.targetRpe ? `@ ${escapeHtml(st.targetRpe)}` : "Rate")}</button>`;
-  else rpe = `<span ${cell("info", st.toFailure ? "Fail" : st.targetRpe ? escapeHtml(st.targetRpe) : "–", st.toFailure ? "to failure" : "")}</span>`;
+  else if (st.requiresRpe && st.rpe != null) rpe = `${rpeBtn}${cell("rpe", at(fmtRpeShort(st.rpe)), st.targetRpe && st.targetRpe !== String(st.rpe) ? `goal ${escapeHtml(st.targetRpe)}` : "")}</button>`;
+  else if (st.requiresRpe) rpe = `${rpeBtn}${cell(partial ? "now" : "need", st.targetRpe ? at(escapeHtml(st.targetRpe)) : "Rate")}</button>`;
+  else rpe = `<span ${cell("info", st.toFailure ? "Fail" : st.targetRpe ? at(escapeHtml(st.targetRpe)) : "–", st.toFailure ? "to failure" : "")}</span>`;
 
   // KG — the athlete's own load, or the prescribed one (still editable to go lighter).
-  const loadPh = st.targetLoad ? fmtKg(parseFloat(st.targetLoad.replace(",", ".")) || 0) || st.targetLoad : st.targetSuggest ? st.targetSuggest : isFinite(rpeFixKg) ? fmtKg(rpeFixKg) : "kg";
+  // Words instead of a number ("light", "bodyweight") show as the coach typed them.
+  const loadPh = st.targetLoad ? (isFinite(loadNum) ? fmtKg(loadNum) : escapeHtml(st.targetLoad)) : st.targetSuggest ? st.targetSuggest : isFinite(rpeFixKg) ? fmtKg(rpeFixKg) : "kg";
   let load: string;
   if (st.amrap) {
     load = `<span ${cell("info", st.targetLoad ? escapeHtml(st.targetLoad) : "–")}</span>`;
   } else {
-    const logged = st.weightKg != null && !st.prefill;
-    const kind = logged || st.failed ? "" : hasFixed ? (range!.lo !== range!.hi ? `fixed, max ${fmtKg(range!.hi)}` : "fixed") : st.targetPercent ? `${escapeHtml(st.targetPercent)}%` : st.targetSuggest ? "suggested" : "";
+    const kind = logged || st.failed ? "" : hasFixed ? (range!.lo !== range!.hi ? `${fmtKg(range!.lo)}–${fmtKg(range!.hi)} kg` : "fixed") : st.targetPercent ? `${escapeHtml(st.targetPercent)}%` : st.targetSuggest ? "suggested" : "";
     load = `<label class="n-c ${st.failed ? "fail" : logged ? "set" : ""}"><input data-wi="${key}" ${isFinite(capKg) ? `data-fixed="${capKg}"` : ""} ${isFinite(minKg) ? `data-fixmin="${minKg}"` : ""} ${ro} inputmode="decimal" enterkeyhint="next" placeholder="${loadPh}" aria-label="Set ${n} weight in kg" value="${val}" data-seed="${seed}">${kind ? `<small>${kind}</small>` : ""}</label>`;
   }
 
-  // ↺ same load as the set before, or ✓ to confirm a prescribed load (no RPE asked).
+  // ↺ same load as the set before, or ✓ to confirm the load the coach already set.
   const side = st.amrap
     ? "<span></span>"
-    : rpePrimary && !st.requiresRpe
+    : hasFixed || (rpePrimary && !st.requiresRpe)
       ? `<button data-donefix="${key}" ${fixAttr} ${dis} class="n-same ck ${hasWeight ? "on" : ""}" aria-label="Set ${n} done at the prescribed load">${icon("check")}</button>`
       : `<button data-same="${key}" ${dis} class="n-same" aria-label="Same load as the set before">${icon("redo")}</button>`;
 
@@ -628,6 +622,7 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
   });
   document.body.appendChild(calendar.root);
 
+  const findSet = (key: string) => getSessionFor(athleteId, selected).exercises.flatMap((ex) => ex.sets).find((st) => st.key === key);
   // Per-set RPE picker. Choosing a value logs it (and, for a fixed / %1RM set, the
   // prescribed load too, so one tap completes the set).
   const rpeSheet = buildPicker(
@@ -654,7 +649,16 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
     (v) => { if (!isLocked() && v != null) setSessionMeta(athleteId, selected, { pain: v }); },
   );
   // Reps actually done on a set — opened by tapping the set's REPS box.
-  const repsEditor = buildRepsEditor((k, reps) => { if (!isLocked()) logSet(athleteId, selected, k, { repsDone: reps }); });
+  const repsEditor = buildRepsEditor((k, reps) => {
+    if (isLocked()) return;
+    const st = findSet(k);
+    const patch: SetLog = { repsDone: reps };
+    // The load is the coach's, so the reps complete the set: store both. Taking an
+    // AMRAP's reps back empties it again.
+    if (st && reps != null && (st.weightKg == null || st.prefill)) { const kg = prescribedKg(st); if (kg != null) patch.weightKg = kg; }
+    if (st?.amrap && reps == null) patch.weightKg = null;
+    logSet(athleteId, selected, k, patch);
+  });
   document.body.appendChild(repsEditor.root);
   // "Didn't do this exercise" → optional reason → marked not done (and folded away).
   const skipPicker = buildSkipPicker((exKey, ei, reason) => {
@@ -730,7 +734,7 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
     const sessRpeVal = host.querySelector<HTMLElement>("#sessRpeVal");
     if (sessRpeVal && sessRpeBtn) {
       const has = session.sessionRpe != null;
-      sessRpeVal.textContent = has ? fmtRpeShort(session.sessionRpe!) : "RPE";
+      sessRpeVal.textContent = has ? `RPE ${fmtRpeShort(session.sessionRpe!)}` : "RPE";
       sessRpeBtn.classList.toggle("set", has);
     }
 
@@ -923,9 +927,10 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
     if (doneFix) {
       const k = doneFix.dataset.donefix!;
       const kg = parseFloat(doneFix.dataset.fixkg ?? "");
-      let has = false;
-      getSessionFor(athleteId, selected).exercises.forEach((ex) => ex.sets.forEach((st) => { if (st.key === k) has = (st.weightKg != null && !st.prefill); }));
-      return logSet(athleteId, selected, k, has ? { weightKg: null } : { weightKg: isFinite(kg) ? clampKg(kg) : null, failed: false });
+      const st = findSet(k);
+      const has = st?.weightKg != null && !st.prefill;
+      // The exact load the coach typed (6,25 stays 6,25). Un-ticking takes the reps back too.
+      return logSet(athleteId, selected, k, has ? { weightKg: null, repsDone: null } : { weightKg: isFinite(kg) ? kg : null, failed: false });
     }
 
     // RPE button → open the big slider popup. For a fixed / %1RM set (data-fixkg),
@@ -1026,6 +1031,9 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
     if (isLocked() || !t.matches("[data-wi]")) return;
     e.preventDefault();
     const key = t.dataset.wi!;
+    // "Next" on a fixed load that was left as it is = done at that load.
+    const st = t.dataset.fixmin && t.value === t.defaultValue ? findSet(key) : undefined;
+    if (st && (st.weightKg == null || st.prefill) && !st.failed) logSet(athleteId, selected, key, { weightKg: parseFloat(t.dataset.fixmin!) });
     t.blur(); // fires change → logs the weight → re-renders synchronously
     const parts = key.split("_");
     const si = Number(parts.pop());

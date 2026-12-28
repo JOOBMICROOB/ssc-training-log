@@ -12,7 +12,8 @@ createRoot(document.getElementById("root")!).render(
 // Register the PWA service worker (app-shell caching for offline use) and keep
 // it fresh: when a new worker takes control, reload once so installed phones
 // pick up the latest deploy instead of serving a stale build.
-if ("serviceWorker" in navigator) {
+// Not on the dev server: there it would keep serving the previous code.
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
   const hadController = !!navigator.serviceWorker.controller;
   let reloading = false;
   navigator.serviceWorker.addEventListener("controllerchange", () => {
