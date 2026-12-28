@@ -23,6 +23,7 @@ import { renderBwSvgInner, SOFT_STYLE } from "../../lib/calc/bwChart";
 import { logWithConfirm } from "./bwLog";
 import { THEMES, getTheme, themeName, applyTheme, type Theme } from "./theme";
 import { icon } from "./icons";
+import { sessionPhoto } from "./sessionPhoto";
 import { soft, softDate } from "./softText";
 import { openSheet, closeSheet, fillSheet, pop } from "./motion";
 
@@ -163,7 +164,9 @@ function applyModel(host: HTMLElement, model: DashboardModel) {
   setText(host, "nextSub", model.todayCard.sub);
   {
     const { done, rest } = model.todayCard;
-    host.querySelector("#nextSessionBtn")?.classList.toggle("done", done);
+    const hero = host.querySelector<HTMLElement>("#nextSessionBtn");
+    hero?.classList.toggle("done", done);
+    if (hero) hero.style.backgroundImage = `url(${sessionPhoto()})`; // the same value again does not reload it
     const ic = host.querySelector<HTMLElement>("#nextIcon");
     if (ic) ic.innerHTML = icon(done ? "check" : rest ? "moon" : "go");
   }
