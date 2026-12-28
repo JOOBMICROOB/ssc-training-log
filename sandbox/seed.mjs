@@ -1,0 +1,171 @@
+/**
+ * Fictional people for the sandbox. Nobody here exists; the passwords only work on the
+ * local test database. Everything is dated from today, so it always looks fresh:
+ * `npm run sandbox:reset` starts over.
+ */
+import { randomUUID } from "node:crypto";
+import { createUser } from "./backend.mjs";
+import { FOODS } from "./foods.mjs";
+
+export const PASSWORD = "sandbox-123"; // every test account
+export const STAFF = [
+  { email: "head@sandbox.test", code: "HEAD", name: "Robin Head", role: "coach", training: true, nutrition_coach: true, admin: true, what: "Head coach: Training + Nutrition, and decides who may do what" },
+  { email: "trainer@sandbox.test", code: "TRAIN", name: "Charlie Trainer", role: "coach", training: true, nutrition_coach: false, admin: false, what: "Coach with Training only" },
+  { email: "food@sandbox.test", code: "FOOD", name: "Sam Food", role: "coach", training: false, nutrition_coach: true, admin: false, what: "Coach with Nutrition only (Lena and Milan are shared with them)" },
+  { email: "nutritionist@sandbox.test", code: "NUTRI", name: "Kim Nutritionist", role: "nutritionist", training: true, nutrition_coach: true, admin: false, what: "Nutritionist: every athlete with Nutrition, programs read-only" },
+];
+export const ATHLETES = [
+  { code: "LENA", name: "Lena Prep", coach: "HEAD", training: true, nutrition: true, what: "Both modules. Meet prep, a bit over the −69 class, logs well" },
+  { code: "MILAN", name: "Milan Food", coach: "HEAD", training: false, nutrition: true, what: "Nutrition only. Losing weight, no training program" },
+  { code: "TESS", name: "Tess Training", coach: "HEAD", training: true, nutrition: false, what: "Training only: sees the app exactly as it is today" },
+  { code: "OSCAR", name: "Oscar Gain", coach: "HEAD", training: true, nutrition: true, what: "Both. Offseason, logs half the days, sent a message" },
+  { code: "NOOR", name: "Noor New", coach: "HEAD", training: true, nutrition: true, what: "Both, brand new: nothing logged yet, no plan" },
+  { code: "YUNA", name: "Yuna Other", coach: "TRAIN", training: true, nutrition: true, what: "Athlete of the other coach: must stay invisible to Sam and Robin's food side" },
+];
+
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const T0 = new Date(); T0.setHours(12, 0, 0, 0);
+const day = (n) => { const d = new Date(T0); d.setDate(d.getDate() + n); return iso(d); };
+const wd = (date) => new Date(`${date}T12:00:00`).getDay();
+// The same "random" numbers every time.
+const rng = (seed) => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; };
+
+/* ------------------------------------------------------------------- training --- */
+const set = (reps, rpe, load) => ({ targetReps: String(reps), targetRpe: String(rpe), requiresRpe: true, ...(load ? { targetLoad: String(load) } : {}) });
+const ex = (name, mainLift, sets, competition = false) => ({ name, mainLift, kind: mainLift ? "compound" : "accessory", scheme: mainLift ? "Compound · log every set" : "Accessory", clip: false, sets, competition });
+const REST = { rest: true, exercises: [] };
+const week = (w) => [REST,
+  { rest: false, exercises: [ex("SQUAT", "squat", [set(1, 7 + w * 0.5), set(4, 7), set(4, 7)], true), ex("BENCH PRESS", "bench", [set(5, 7), set(5, 7), set(5, 7)], true), ex("LEG CURL", null, [set(12, 8), set(12, 8)])] },
+  REST,
+  { rest: false, exercises: [ex("DEADLIFT", "deadlift", [set(1, 7 + w * 0.5), set(3, 7), set(3, 7)], true), ex("CHEST SUPPORTED ROW", null, [set(10, 8), set(10, 8), set(10, 8)])] },
+  REST,
+  { rest: false, exercises: [ex("BENCH PRESS", "bench", [set(1, 7.5), set(4, 7.5), set(4, 7.5)], true), ex("PAUSED SQUAT", "squat", [set(4, 7), set(4, 7)]), ex("LATERAL RAISE", null, [set(15, 9), set(15, 9)])] },
+  REST];
+function dashboard(p) {
+  const back = (wd(day(0)) + 6) % 7, monday = -back; // this week's Monday
+  const publishedWeeks = {}, programLogs = {}, loggedDays = {};
+  if (p.program) for (let w = -7; w <= 2; w++) {
+    const start = day(monday + w * 7), tpl = week(((w + 8) % 4)), block = w < -3 ? "VOLUME BLOCK" : "STRENGTH BLOCK";
+    publishedWeeks[start] = { week: tpl, blockName: block, weekName: `Week ${((w + 7) % 4) + 1}` };
+    for (let i = 0; i < 7; i++) {
+      const n = monday + w * 7 + i, date = day(n), t = tpl[wd(date)];
+      if (n >= 0 || t.rest) continue;
+      const base = { squat: p.kg * 1.7, bench: p.kg * 1.05, deadlift: p.kg * 2 }, sets = {};
+      t.exercises.forEach((e, ei) => e.sets.forEach((s, si) => { const r = +s.targetReps; sets[`${ei}_${si}`] = { weightKg: Math.round(((base[e.mainLift] ?? 40) * (1 - r * 0.028) + w) / 2.5) * 2.5, rpe: +s.targetRpe }; }));
+      programLogs[date] = { sets, sessionRpe: 7, pain: 1, finished: true, startedAt: Date.parse(`${date}T17:00:00`), editedAt: Date.parse(`${date}T18:20:00`) };
+      loggedDays[date] = t;
+    }
+  }
+  const keys = Object.keys(publishedWeeks).sort(), thisWeek = publishedWeeks[day(monday)];
+  return {
+    weekStartsOn: 1, blockStart: keys[0] ?? null, program: { blockName: thisWeek?.blockName ?? "", weekName: thisWeek?.weekName },
+    athlete: { firstName: p.name.split(" ")[0].toUpperCase(), welcomeSub: "", sex: p.sex, age: "27", goalClass: p.cls ?? "", bodyweightTile: "", trainingAge: "4 years" },
+    bwEntries: p.weights, publishedWeeks, programWeek: thisWeek?.week, programLogs, loggedDays, optedInComps: p.meets ?? [],
+    compPr: p.program ? { squat: String(Math.round(p.kg * 1.75)), bench: String(Math.round(p.kg * 1.08)), deadlift: String(Math.round(p.kg * 2.05)) } : undefined,
+  };
+}
+/** A believable scale: a slow trend, daily water, some skipped days. */
+function weights(seed, from, perWeek, days, skip) {
+  const r = rng(seed), out = [];
+  for (let n = -days; n <= -1; n++) {
+    const kg = from + (perWeek * (n + days)) / 7 + (r() - 0.5) * 1.3;
+    if (r() > skip) out.push({ date: day(n), kg: Math.round(kg * 10) / 10, at: Date.parse(`${day(n)}T07:15:00`) });
+  }
+  return out;
+}
+
+/* ------------------------------------------------------------------ nutrition --- */
+const food = (name) => { const f = FOODS.find((x) => x.name === name); if (!f) throw new Error(`no test food ${name}`); return f; };
+const item = (name, amount) => { const f = food(name); return { food_id: f.id, recipe_id: null, name: f.name, brand: f.brand, amount, unit: f.unit, basis: 100, serving_size: f.serving_size, serving_label: f.serving_label, nutrients: { kcal: f.kcal, protein: f.protein, carbs: f.carbs, fat: f.fat, sat_fat: f.sat_fat, sugars: f.sugars, fiber: f.fiber, salt: f.salt } }; };
+const MENU = {
+  breakfast: [[["Rolled oats", 70], ["Semi-skimmed milk", 250], ["Banana", 120], ["Whey protein vanilla", 30]], [["Wholegrain bread", 105], ["Young cheese slices", 50], ["Egg", 116]], [["Skyr plain", 250], ["Granola with nuts", 60], ["Blueberries, frozen", 80]]],
+  lunch: [[["Wholegrain bread", 140], ["Turkey slices", 80], ["Cottage cheese", 100], ["Tomato", 80]], [["Wrap, wholegrain", 124], ["Tuna in water", 104], ["Kidney beans, tin", 100]], [["Pasta, dry", 80], ["Chicken breast, raw", 150], ["Tomato sauce", 125]]],
+  dinner: [[["White rice, dry", 90], ["Chicken breast, raw", 180], ["Mixed stir-fry vegetables", 250], ["Olive oil", 10]], [["Potatoes, boiled", 350], ["Salmon fillet, raw", 150], ["Broccoli", 200], ["Butter", 10]], [["Pasta, dry", 100], ["Lean minced beef, raw", 150], ["Tomato sauce", 200]]],
+  snacks: [[["Low-fat quark", 250], ["Apple", 150]], [["Whey protein vanilla", 30], ["Rice cakes", 24], ["Strawberry jam", 20]], [["Mixed nuts, unsalted", 30], ["Greek yoghurt 10%", 150]]],
+};
+const T = (kcal, protein, fat, water) => ({ kcal, protein, fat, carbs: Math.round((kcal - 4 * protein - 9 * fat) / 4), water });
+
+export async function seed(db) {
+  const id = new Map();
+  for (const s of STAFF) {
+    id.set(s.code, await createUser(db, { email: s.email, password: PASSWORD }));
+    await db.query("insert into app_profiles (user_id, role, code, name, training, nutrition_coach, admin) values ($1,$2,$3,$4,$5,$6,$7)", [id.get(s.code), s.role, s.code, s.name, s.training, s.nutrition_coach, s.admin]);
+    await db.query("insert into app_state (user_id, data) values ($1, $2::text::jsonb)", [id.get(s.code), JSON.stringify(s.role === "coach" ? { noticesSent: ["profileReset-2026-10", "updates-2026-10-30", "v2-2026-12-28"] } : {})]);
+  }
+  for (const a of ATHLETES) {
+    id.set(a.code, await createUser(db, { email: `${a.code.toLowerCase()}@ssc.app`, password: PASSWORD, meta: { role: "athlete", code: a.code, name: a.name, coach_user_id: id.get(a.coach) } }));
+    await db.query("update app_profiles set training = $2, nutrition = $3 where user_id = $1", [id.get(a.code), a.training, a.nutrition]);
+  }
+  for (const a of ["LENA", "MILAN"]) await db.query("insert into app_shared_athletes (athlete_user_id, coach_user_id) values ($1, $2)", [id.get(a), id.get("FOOD")]);
+
+  // The next meet on the calendar far enough away to prepare for.
+  const meet = { id: "sandbox-meet", name: "Sandbox Open", date: day(61), location: "Test hall", level: "national", events: "Classic powerlifting", note: "Fictional meet, only in the test database", going: 0 };
+  await db.query("insert into app_shared (key, data) values ('competitions', $1::text::jsonb) on conflict (key) do update set data = excluded.data", [JSON.stringify([meet])]);
+
+  const W = { LENA: weights(7, 71.6, -0.2, 84, 0.15), MILAN: weights(11, 96.8, -0.55, 70, 0.25), OSCAR: weights(5, 88.4, 0.18, 60, 0.5), TESS: weights(3, 62.5, 0, 40, 0.5), YUNA: weights(9, 57.4, 0, 30, 0.4), NOOR: [] };
+  const dash = {
+    LENA: dashboard({ name: "Lena", sex: "female", cls: "69 KG", kg: 70, program: true, weights: W.LENA, meets: ["sandbox-meet"] }),
+    MILAN: dashboard({ name: "Milan", sex: "male", kg: 93, weights: W.MILAN }),
+    TESS: dashboard({ name: "Tess", sex: "female", cls: "63 KG", kg: 62, program: true, weights: W.TESS }),
+    OSCAR: dashboard({ name: "Oscar", sex: "male", cls: "93 KG", kg: 89, program: true, weights: W.OSCAR }),
+    NOOR: dashboard({ name: "Noor", sex: "female", cls: "57 KG", kg: 58, program: true, weights: W.NOOR }),
+    YUNA: dashboard({ name: "Yuna", sex: "female", cls: "57 KG", kg: 57, program: true, weights: W.YUNA }),
+  };
+  for (const [code, d] of Object.entries(dash)) await db.query("insert into app_state (user_id, data) values ($1, $2::text::jsonb) on conflict (user_id) do update set data = excluded.data", [id.get(code), JSON.stringify(d)]);
+
+  const put = async (table, rows) => { for (let i = 0; i < rows.length; i += 400) { const part = rows.slice(i, i + 400), cols = Object.keys(part[0]).join(", "); await db.query(`insert into ${table} (${cols}) select ${cols} from jsonb_populate_recordset(null::${table}, $1::text::jsonb)`, [JSON.stringify(part)]); } };
+  const common = { micros: {}, archived: false, created_at: new Date().toISOString(), updated_at: new Date().toISOString(), client_at: 1 };
+  await put("nutri_foods", FOODS.map((f) => ({ ...common, ...f, owner: null })));
+  await put("nutri_foods", [{ ...common, id: randomUUID(), owner: id.get("LENA"), name: "Grandma's banana bread", brand: "", barcode: null, category: "Snacks & sweets", unit: "g", package_size: null, package_label: "", serving_size: 60, serving_label: "slice", kcal: 285, protein: 5.5, carbs: 42, fat: 10, sat_fat: 1.8, sugars: 19, fiber: 3, salt: 0.5, source: "", is_test: false },
+    { ...common, id: randomUUID(), owner: id.get("OSCAR"), name: "Protein pudding chocolate", brand: M_BRAND, barcode: "2000000009995", category: "Dairy & eggs", unit: "g", package_size: 200, package_label: "cup", serving_size: 200, serving_label: "cup", kcal: 76, protein: 10, carbs: 6.2, fat: 1.2, sat_fat: 0.8, sugars: 4.5, fiber: 0.6, salt: 0.15, source: "Scanned label", is_test: false }]);
+
+  const plan = (who, from, phase, label, targets, extra = {}) => ({ id: randomUUID(), user_id: id.get(who), valid_from: day(from), phase, label, targets, schedule: {}, goal: {}, message: "", created_by: id.get("HEAD"), deleted: false, client_at: 1, updated_at: new Date().toISOString(), ...extra });
+  await put("nutri_plans", [
+    plan("LENA", -84, "offseason", "Offseason", { base: T(2350, 135, 70, 2500) }),
+    plan("LENA", -35, "prep", "Towards the Sandbox Open", { base: T(2100, 145, 62, 2500), training: T(2200, 145, 62, 2750), rest: T(1950, 145, 65, 2250), meet: T(2600, 130, 60, 3000) }, { goal: { kg: 69, by: day(61), rate: -0.25 }, message: "Small deficit, most carbs around training. Keep the steps up and don't chase the scale day to day." }),
+    plan("MILAN", -70, "lose", "Steady loss", { base: T(2350, 175, 75, 3000), training: T(2500, 175, 75, 3000), rest: T(2250, 175, 75, 3000) }, { schedule: { training: [1, 3, 6] }, goal: { kg: 88, rate: -0.5 }, message: "Protein first, the rest follows." }),
+    plan("OSCAR", -50, "gain", "Slow gain", { base: T(3150, 180, 95, 3000), rest: T(2950, 180, 100, 3000), training: T(3250, 180, 95, 3000) }, { goal: { rate: 0.25 } }),
+    plan("YUNA", -30, "maintain", "Maintenance", { base: T(2000, 115, 65, 2000) }),
+  ]);
+
+  const entries = [], days = [];
+  const eat = (who, seedNr, target, nDays, how) => {
+    const r = rng(seedNr);
+    for (let n = -nDays; n <= 0; n++) {
+      const date = day(n), kind = n === 0 ? "today" : how(n, r);
+      if (kind === "none") continue;
+      const meals = kind === "part" ? ["breakfast"] : kind === "today" ? ["breakfast", "lunch"] : ["breakfast", "lunch", "dinner", "snacks"];
+      const picked = Object.keys(MENU).map((m) => [m, MENU[m][Math.floor(r() * 3)]]);
+      const full = picked.flatMap(([, l]) => l).reduce((s, [f, g]) => s + (food(f).kcal * g) / 100, 0);
+      const scale = (target(date) / full) * (0.95 + r() * 0.12);
+      let sort = 0;
+      for (const [m, list] of picked) if (meals.includes(m)) for (const [f, g] of list) entries.push({ id: randomUUID(), user_id: id.get(who), date, meal: m, sort: sort++, ...item(f, Math.max(5, Math.round((g * scale) / 5) * 5)), deleted: false, client_at: 1, updated_at: new Date().toISOString() });
+      const c = (lo, hi) => Math.round(lo + r() * (hi - lo));
+      days.push({ user_id: id.get(who), date, water_ml: n === 0 ? 750 : c(6, 13) * 250, day_type: null, checkin: n < 0 && r() > 0.3 ? { sleep_hours: c(12, 17) / 2, sleep: c(2, 5), energy: c(2, 5), hunger: c(2, 4), stress: c(1, 4), recovery: c(2, 5) } : {}, client_at: 1, updated_at: new Date().toISOString() });
+    }
+  };
+  const trains = (date) => [1, 3, 5].includes(wd(date));
+  eat("LENA", 21, (d) => (trains(d) ? 2200 : 1950), 84, (n, r) => { const x = r(); return x < 0.05 ? "none" : x < 0.1 ? "part" : "full"; });
+  eat("MILAN", 22, (d) => ([1, 3, 6].includes(wd(d)) ? 2550 : 2300), 70, (n, r) => (r() < 0.12 ? "none" : "full"));
+  eat("OSCAR", 23, () => 3000, 50, (n, r) => { const x = r(); return x < 0.35 ? "none" : x < 0.55 ? "part" : "full"; });
+  eat("YUNA", 24, () => 2000, 30, () => "full");
+  await put("nutri_entries", entries);
+  await put("nutri_days", days);
+
+  const rec = (who, kind, name, servings, items, steps = "") => ({ id: randomUUID(), user_id: id.get(who), kind, name, servings, items: items.map(([f, g]) => item(f, g)), steps, image: null, deleted: false, client_at: 1, updated_at: new Date().toISOString() });
+  await put("nutri_recipes", [
+    rec("LENA", "recipe", "Chicken rice bowl", 4, [["White rice, dry", 320], ["Chicken breast, raw", 700], ["Mixed stir-fry vegetables", 800], ["Olive oil", 30]], "Boil the rice.\nFry the chicken in the oil, add the vegetables for the last five minutes.\nSplit over four boxes: keeps three days in the fridge."),
+    rec("LENA", "meal", "My usual breakfast", 1, [["Rolled oats", 70], ["Semi-skimmed milk", 250], ["Banana", 120], ["Whey protein vanilla", 30]]),
+    rec("MILAN", "recipe", "Pasta with beef", 3, [["Pasta, dry", 270], ["Lean minced beef, raw", 450], ["Tomato sauce", 500]]),
+  ]);
+  const note = (who, author, name, from_athlete, kind, text, ago, seen) => ({ id: randomUUID(), user_id: id.get(who), author: id.get(author), author_name: name, from_athlete, kind, text, created_at: new Date(Date.now() - ago * 36e5).toISOString(), seen_at: seen ? new Date().toISOString() : null, deleted: false, client_at: 1, updated_at: new Date().toISOString() });
+  await put("nutri_notes", [
+    note("LENA", "HEAD", "Robin Head", false, "message", "Strong week. Keep the carbs before training as they are, and try to weigh in at the same time every morning.", 50, false),
+    note("LENA", "LENA", "Lena Prep", true, "message", "Will do! I'm away this weekend, so I'll estimate two dinners.", 46, true),
+    note("LENA", "HEAD", "Robin Head", false, "private", "Gets nervous about the scale: talk about the weekly average only.", 60, false),
+    note("OSCAR", "OSCAR", "Oscar Gain", true, "message", "I keep forgetting to log dinner. Any tips?", 20, false),
+  ]);
+  await put("nutri_settings", ["LENA", "MILAN", "OSCAR", "YUNA"].map((c) => ({ user_id: id.get(c), data: { startedAt: new Date().toISOString(), ...(c === "LENA" ? { favorites: [food("Rolled oats").id, food("Skyr plain").id] } : {}) }, client_at: 1, updated_at: new Date().toISOString() })));
+  return id;
+}
+const M_BRAND = "Sample Foods";

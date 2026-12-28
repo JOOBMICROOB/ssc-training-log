@@ -79,6 +79,8 @@ export type DashboardData = {
   bodyweight: { value: string; classLabel: string; note: string; tooltip: string; inputValue: string };
   bwRange: BwRange;
   bwEntries: BwEntry[];
+  // Weigh-ins taken out again (date → ms). Without it the union-merge would bring them back.
+  bwRemoved?: Record<string, number>;
   coach: { name: string; role: string };
   // Stamped onto the athlete by their nutritionist's console when they're a
   // nutrition client — drives the dashboard "Nutritionist" card (name + photo).
@@ -634,6 +636,23 @@ export function logBodyweight(athleteId: string, value: string, opts?: { overwri
     bodyweight: { ...data.bodyweight, value: `${fmtKg(kg)} kg`, tooltip: `${fmtKg(kg)} kg`, inputValue: String(value) },
   });
   return { status: overwrote ? "overwritten" : "added" };
+}
+
+/**
+ * A weigh-in on any day up to today, new or corrected (the Nutrition module). Same list
+ * as logBodyweight, so Training and Nutrition always show the same weight.
+ */
+export function saveWeighIn(athleteId: string, date: string, kg: number, at = Date.now()): boolean {
+  if (!isFinite(kg) || kg < 30 || kg > 300 || !/^\d{4}-\d\d-\d\d$/.test(date) || date > iso(new Date())) return false;
+  const data = getDashboard(athleteId);
+  const bwEntries = [...data.bwEntries.filter((e) => e.date !== date), { date, kg, at }].sort((a, b) => a.date.localeCompare(b.date));
+  const last = bwEntries[bwEntries.length - 1];
+  save(athleteId, { ...data, bwEntries, bodyweight: { ...data.bodyweight, value: `${fmtKg(last.kg)} kg`, tooltip: `${fmtKg(last.kg)} kg`, inputValue: fmtKg(last.kg) } });
+  return true;
+}
+export function removeWeighIn(athleteId: string, date: string) {
+  const data = getDashboard(athleteId);
+  save(athleteId, { ...data, bwEntries: data.bwEntries.filter((e) => e.date !== date), bwRemoved: { ...data.bwRemoved, [date]: Date.now() } });
 }
 
 /** Persist the selected graph range so the dashboard sparkline matches 6e. */
@@ -1648,6 +1667,15 @@ function mergeStamped<T extends { at: number }>(a: Record<string, T> | undefined
  * athlete just added); logs / weigh-ins / published weeks are unioned so nothing
  * logged is ever lost.
  */
+/** One weigh-in per day: the one typed last wins (without times: `incoming`, as always);
+ *  a removed one stays away unless it was typed again later. */
+function mergeWeighIns(server: Partial<DashboardData>, incoming: DashboardData): BwEntry[] {
+  const out = byKey(server.bwEntries, "date");
+  for (const e of incoming.bwEntries ?? []) { const was = out[e.date]; if (!was || !was.at || !e.at || e.at >= was.at) out[e.date] = e; }
+  const removed = mergeClears(server.bwRemoved, incoming.bwRemoved) ?? {};
+  return Object.values(out).filter((e) => !removed[e.date] || (e.at ?? 0) > removed[e.date]).sort((a, b) => a.date.localeCompare(b.date));
+}
+
 function mergeDashboard(server: Partial<DashboardData>, incoming: DashboardData): DashboardData {
   const obj = <K extends keyof DashboardData>(k: K) => ({ ...(server[k] as object), ...(incoming[k] as object) });
   // A blank/un-hydrated incoming (firstName still the "ATHLETE" placeholder) must
@@ -1683,9 +1711,8 @@ function mergeDashboard(server: Partial<DashboardData>, incoming: DashboardData)
       (server.programEpoch ?? 0) === (incoming.programEpoch ?? 0)
         ? { ...server.publishedWeeks, ...incoming.publishedWeeks }
         : ((incoming.programEpoch ?? 0) > (server.programEpoch ?? 0) ? incoming.publishedWeeks : server.publishedWeeks) ?? {},
-    bwEntries: Object.values({ ...byKey(server.bwEntries, "date"), ...byKey(incoming.bwEntries, "date") }).sort((a, b) =>
-      a.date.localeCompare(b.date),
-    ),
+    bwEntries: mergeWeighIns(server, incoming),
+    ...(server.bwRemoved || incoming.bwRemoved ? { bwRemoved: mergeClears(server.bwRemoved, incoming.bwRemoved) } : {}),
     adherenceHistory: Object.values({
       ...byKey(server.adherenceHistory, "weekStart"),
       ...byKey(incoming.adherenceHistory, "weekStart"),
