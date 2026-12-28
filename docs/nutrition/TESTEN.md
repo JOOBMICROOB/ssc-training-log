@@ -1,0 +1,81 @@
+# Nutrition lokaal testen
+
+Alles draait op deze Mac, met een eigen testdatabase. De echte app, de echte database en de
+echte atleten worden niet geraakt: er zijn geen echte sleutels nodig en niets gaat online.
+
+## Starten
+
+```bash
+cd ~/REMOTION/.claude/worktrees/nutrition
+```
+
+```bash
+npm run sandbox:reset
+```
+
+Dat maakt een verse testdatabase. Wil je de dag erna verder met wat je invoerde, start dan
+met `npm run sandbox`. Stoppen: `Ctrl + C`. Zegt hij dat poort 5174 bezet is, dan draait hij al.
+
+- Atleet: http://localhost:5174/
+- Coach: http://localhost:5174/coach
+
+## Testaccounts
+
+Allemaal verzonnen mensen met hetzelfde wachtwoord. Dat staat in de terminal zodra de
+testversie start, en als `PASSWORD` bovenaan `sandbox/seed.mjs`.
+
+| Atleet-ID | Heeft | Om te bekijken |
+|---|---|---|
+| LENA | Training + Nutrition | Meet prep, net boven de klasse, logt goed |
+| MILAN | alleen Nutrition | Valt af, geen programma |
+| TESS | alleen Training | Ziet de app zoals die vandaag is |
+| OSCAR | Training + Nutrition | Offseason, logt de helft, stuurde een bericht |
+| NOOR | Training + Nutrition | Helemaal nieuw, nog geen plan |
+| YUNA | Training + Nutrition | Atleet van een andere coach |
+
+| Coach | Heeft |
+|---|---|
+| head@sandbox.test | Training + Nutrition, en beheert de toegang |
+| trainer@sandbox.test | alleen Training |
+| food@sandbox.test | alleen Nutrition, met Lena en Milan gedeeld |
+| nutritionist@sandbox.test | nutritionist: iedereen met Nutrition, programma's enkel lezen |
+
+Wisselen: de knop **Training / Nutrition** staat bovenaan het atletendashboard en links
+bovenaan bij de coach. Wie maar een module heeft, ziet geen knop.
+
+Atleet en coach tegelijk open kan in een venster: ze hebben elk hun eigen login. Voor twee
+atleten tegelijk gebruik je een prive-venster.
+
+## Rondje van tien minuten
+
+1. LENA: log een ontbijt, tik op de streepjescode, typ `2000000000121`.
+2. Kopieer de dag (de drie puntjes naast Today) naar morgen.
+3. Log een gewicht en ga naar Training: hetzelfde getal staat op het dashboard.
+4. head@: open Nutrition, kijk wie bovenaan staat, open NOOR en maak een eerste plan.
+5. NOOR: het plan staat er na verversen.
+6. head@: Food database, voeg een product toe, probeer een import.
+7. TESS en trainer@: nergens iets van Nutrition te zien.
+
+## Barcode scannen
+
+- Op de Mac mag de browser de camera op `localhost` gebruiken. Met een echte camera is dit nog
+  niet getest, wel met beelden van streepjescodes.
+- Op je telefoon werkt de camera pas op een beveiligd adres (https), dus na publicatie op een
+  testadres. De regels van de browser laten dat lokaal niet toe.
+- Een foto kiezen en de cijfers typen werkt altijd.
+
+## Zonder internet testen
+
+```bash
+npm run sandbox:pwa
+```
+
+Dat is de gebouwde app op http://localhost:5175/. Stop eerst de gewone testversie: ze delen
+de testdatabase. Open de app, stop hem daarna met `Ctrl + C` en log iets: er verschijnt
+"Offline, 1 to send". Start hem opnieuw en het wordt verstuurd.
+
+## Automatische tests
+
+```bash
+npx vitest run
+```

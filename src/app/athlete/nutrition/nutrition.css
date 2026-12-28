@@ -39,7 +39,7 @@
 .nu-num { display: block; min-width: 0; } .nu-num .n-label { margin-top: 12px; }
 .nu-numbox { position: relative; display: block; } .nu-numbox .u { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: var(--n-ink3); pointer-events: none; } .nu-numbox .n-field { padding-right: 44px; } .nu-numbox.bad .n-field { box-shadow: inset 0 0 0 1.5px var(--n-warn); }
 :is(.n, .n-shade) .nu-num.big .n-field { height: 76px; font-size: 36px; font-weight: 700; letter-spacing: -.02em; text-align: center; padding: 0 54px; border-radius: 20px; } .nu-num.big .u { font-size: 18px; }
-.nu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.nu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; align-items: end; }
 .nu-facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 16px 0; text-align: center; } .nu-facts > div { padding: 12px 4px; border-radius: 16px; background: var(--n-soft); } .nu-facts b { display: block; font-size: 18px; font-weight: 700; }
 .nu-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; } :is(.n, .n-shade) .nu-chips button { min-height: 44px; padding: 0 14px; border-radius: 14px; background: var(--n-soft); font-weight: 500; } :is(.n, .n-shade) .nu-chips .on { background: var(--n-btn); color: var(--n-on-btn); }
 .nu-table { width: 100%; border-collapse: collapse; } .nu-table th { font-weight: 400; font-size: 13px; color: var(--n-ink3); text-align: right; padding: 6px 0; } .nu-table td { padding: 11px 0; border-top: 1px solid var(--n-line); text-align: right; } .nu-table :is(th, td):first-child { text-align: left; }
@@ -57,6 +57,7 @@
 :is(.n, .n-shade) .nu-torch { position: absolute; z-index: 1; right: 12px; bottom: 12px; min-height: 44px; padding: 0 14px; border-radius: 14px; background: rgba(255, 255, 255, .2); color: #fff; font-weight: 600; }
 
 /* charts */
+.nu-none { display: grid; place-items: center; height: 120px; margin-top: 10px; border-radius: 22px; background: var(--n-soft); color: var(--n-ink3); }
 .nu-chart { position: relative; margin-top: 8px; } .nu-chart svg { display: block; width: 100%; touch-action: pan-y; overflow: visible; }
 .nu-chart text { font: 12px var(--n-f); fill: var(--n-ink3); font-variant-numeric: tabular-nums; } .nu-chart .ml { fill: var(--n-ink2); font-weight: 600; paint-order: stroke; stroke: var(--n-bg); stroke-width: 4px; }
 .nu-chart .grid { stroke: var(--n-line); stroke-width: 1; } .nu-chart .mark { stroke: var(--n-ink3); stroke-width: 1.5; stroke-dasharray: 2 4; stroke-linecap: round; } .nu-chart .mark.s { stroke: var(--n-ink); }

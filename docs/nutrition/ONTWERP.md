@@ -1,0 +1,85 @@
+# Nutrition: hoe het in elkaar zit
+
+## Database (`supabase/migrations/0021_nutrition.sql`)
+
+Alleen toevoegingen: niets wordt verwijderd en geen bestaande rij met trainingsdata verandert.
+Zolang dit bestand niet is uitgevoerd, toont de app niets van Nutrition.
+
+| Tabel | Wat |
+|---|---|
+| `nutri_foods` | Producten: gedeeld (`owner` leeg) of van een atleet |
+| `nutri_entries` | Dagboekregels, met een kopie van de voedingswaarden op dat moment |
+| `nutri_days` | Per dag: water, dagtype, check-in |
+| `nutri_plans` | Plannen met fase, doelen per dagtype en startdatum |
+| `nutri_recipes` | Recepten en bewaarde maaltijden |
+| `nutri_settings` | Maaltijdindeling, favorieten, voorkeuren |
+| `nutri_notes` | Berichten en notities die alleen coaches zien |
+
+Nieuwe kolommen op `app_profiles`: `training`, `nutrition_coach`, `admin`. De bestaande kolom
+`nutrition` betekent nu: de atleet heeft de module.
+
+Functies: `app_set_access` (rechten wijzigen), `nutri_day_totals` (dagtotalen voor de coach in
+een aanvraag), `nutri_delete_my_data` (atleet wist alles van zichzelf).
+
+Een coach ziet voeding alleen als de coach het Nutrition-recht heeft, de atleet de module heeft
+en de atleet van die coach is of gedeeld werd. De database dwingt dat af, niet het scherm.
+
+## Code
+
+- `src/lib/nutrition/`: rekenen, gewicht, inzichten, opslag en synchronisatie. Zonder schermen,
+  dus testbaar.
+- `src/app/athlete/nutrition/`: de atletenschermen. Eigen download: wie alleen Training heeft,
+  haalt ze nooit op.
+- `src/app/coach/nutrition/`: de coachschermen, ook een eigen download.
+- `sandbox/`: de lokale testdatabase. Komt nooit in de gebouwde app.
+
+Opslag: elke wijziging staat eerst op het toestel en gaat dan naar de database. Elke regel is een
+eigen rij met een tijdstip; verwijderen is een markering. Zo kan een oud toestel niets overschrijven.
+
+## Keuzes
+
+- **Gewicht** blijft in het bestaande veld `bwEntries`. Training en Nutrition tonen dus altijd
+  hetzelfde getal.
+- **Calorieen** komen van het etiket, nooit uit 4/4/9 berekend. 4/4/9 dient alleen om in een plan
+  de koolhydraten als rest in te vullen.
+- **Dagboek bewaart een kopie** van de waarden. Een product aanpassen verandert geen oude dagen.
+- **Gemiddelden** tellen alleen dagen met minstens de helft van het doel gelogd, en nooit vandaag.
+- **Dagtype** (training, rust, zwaar, wedstrijd) volgt het programma; de atleet kan het wijzigen.
+- **Verbruik schatten** gebeurt pas met 21 gelogde dagen en 12 wegingen in 4 weken.
+- **Geen advies over water- of zoutmanipulatie** voor de weging. Meer dan 1% per week afvallen
+  krijgt een aandachtspunt.
+- **Producten** staan op het toestel, zodat zoeken geen databaseverkeer kost.
+
+## Waar het op steunt
+
+Onderzoek:
+
+- Trager afvallen (0,7% tegenover 1,4% per week) behield meer spiermassa bij atleten (Garthe 2011).
+- Eiwit: ongeveer 1,6 g/kg, tot 2,2 g/kg als bovengrens; in een tekort eerder hoger
+  ([GSSI](https://www.gssiweb.org/en/sports-science-exchange/article/sse-159-protein-and-exercise-in-weight-loss-considerations-for-athletes)).
+- Verbruik afleiden uit gewicht en inname vraagt meer dan 28 dagen voor een goede schatting
+  ([PMC4515869](https://pmc.ncbi.nlm.nih.gov/articles/PMC4515869/)).
+- Koolhydraten en krachttraining: het effect is klein bij gelijke calorieen
+  ([PMC8878406](https://pmc.ncbi.nlm.nih.gov/articles/PMC8878406/)).
+- Calorieen tellen kan eetproblemen verergeren bij wie er gevoelig voor is
+  ([PMC11587730](https://pmc.ncbi.nlm.nih.gov/articles/PMC11587730/)).
+
+Praktijk van coaches: weekgemiddelden in plaats van losse dagen, en eerst kijken of er gelogd wordt.
+
+Eigen ontwerpkeuzes: de grens van 50% voor een gelogde dag, de volgorde van aandachtspunten,
+2 g eiwit en minstens 0,8 g vet per kg in een planvoorstel, en 21 + 12 metingen voor het verbruik.
+
+## Later mogelijk
+
+Apple Health en Health Connect vragen een echte app-schil; een webapp kan er niet bij. Een wearable,
+foto-herkenning of een AI-samenvatting kan een extra bron van `nutri_entries` of `nutri_days` worden
+zonder dat de tabellen veranderen. Export bestaat nu als CSV (producten) en als download van de
+eigen gegevens (atleet).
+
+## Online zetten (nog niet gedaan)
+
+1. Voer `0021_nutrition.sql` uit in de Supabase SQL editor en lees de lijst onderaan na: daar staat
+   wie wat mag. De coach met de naam die met "noa" begint wordt beheerder.
+2. Voeg de branch `worktree-nutrition` samen met `main`, verhoog `CACHE` in `public/sw.js`, push.
+3. Let op: atleten bij wie Nutrition nu al aangevinkt staat, krijgen de module meteen.
+4. Herstelpunt van voor dit werk: tag `backup-v135-voor-nutrition`.

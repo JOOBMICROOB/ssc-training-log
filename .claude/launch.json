@@ -18,6 +18,15 @@
         "sandbox"
       ],
       "port": 5174
+    },
+    {
+      "name": "sandbox-pwa",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "sandbox:pwa"
+      ],
+      "port": 5175
     }
   ]
 }

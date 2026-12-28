@@ -50,6 +50,7 @@
 .cn-foods td { vertical-align: middle; } .cn-foods :is(th, td):nth-child(-n+4) { text-align: left; } .cn-foods td:last-child { width: 44px; } .cn button.cn-name { padding: 0; border: 0; background: none; color: inherit; text-align: left; font: inherit; } .cn-name:hover b { color: var(--n-accent); }
 .cn-access { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 22px; align-items: start; } .cn-access .cn-card { border: 0; padding: 0; } .cn-access .cn-table :is(th, td):nth-child(n+2) { text-align: center; width: 90px; }
 
+.cn-u { display: none; font-weight: 500; color: var(--n-ink3); }
 @media (max-width: 1180px) {
   .cn-page { grid-template-columns: 1fr; } .cn-wide { display: none; }
   .cn-row { grid-template-columns: minmax(190px, 1.4fr) 100px 1fr 1fr .8fr 1.2fr; gap: 14px; }
@@ -57,5 +58,5 @@
 @media (max-width: 860px) {
   .cn-row { grid-template-columns: 1fr 1fr; gap: 10px 16px; } .cn-head { display: none; } .cn-item .cc-person { grid-column: 1 / -1; }
   .cn-split, .cn-access { grid-template-columns: 1fr; } .cn-cols, .cn-cols.two, .cn-cols.four { grid-template-columns: 1fr 1fr; }
-  .cn .cc-bar { flex-wrap: wrap; }
+  .cn .cc-bar { flex-wrap: wrap; } .cn-u { display: inline; } .cn-head + .cn-item { margin-top: 16px; }
 }

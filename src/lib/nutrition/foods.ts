@@ -22,7 +22,7 @@ export function foodErrors(f: FoodDraft): string[] {
   if (f.protein + f.carbs + f.fat > 105) out.push(`Protein, carbs and fat add up to more than 100 ${f.unit}.`);
   for (const [k, label] of [["sat_fat", "Saturated fat"], ["sugars", "Sugars"], ["fiber", "Fibre"], ["salt", "Salt"]] as const) if (f[k] != null && (!(f[k]! >= 0) || f[k]! > 100)) out.push(`${label} has to be between 0 and 100.`);
   for (const [k, label] of [["package_size", "Pack size"], ["serving_size", "Serving size"]] as const) if (f[k] != null && !(f[k]! > 0)) out.push(`${label} has to be more than 0.`);
-  if (f.barcode && !normalizeEan(f.barcode)) out.push(eanProblem(f.barcode) ?? "The barcode isn't right.");
+  if (f.barcode && !normalizeEan(f.barcode)) out.push(`Barcode: ${eanProblem(f.barcode) ?? "not right."}`);
   return out;
 }
 /** Things that look odd but can be true. */

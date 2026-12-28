@@ -77,6 +77,16 @@ athletes are Dutch.
   publish through `toApp`, so the week's pain alternative goes along. `readOnly` = the
   nutritionist.
 
+## Nutrition module (docs/nutrition/)
+- A module next to Training, for athletes (`src/app/athlete/nutrition/`) and coaches
+  (`src/app/coach/nutrition/`), both lazy chunks; logic in `src/lib/nutrition/` (no UI, tested).
+  Rights: `app_profiles.training` / `nutrition` / `nutrition_coach` / `admin`, enforced by RLS
+  (migration 0021). Without 0021 in the database the app shows nothing of it.
+- Weigh-ins stay in `bwEntries`: never store weight in a `nutri_*` table.
+- Diary lines keep a copy of the food's values; calories come from the label, never from 4/4/9.
+- Local test version with its own database and fictional accounts: `npm run sandbox` (5174),
+  `sandbox:reset` (fresh data), `sandbox:pwa` (built app, 5175). Never real names in `sandbox/`.
+
 ## Testing
 `npx vitest run` (node env). Tests that `save()` need a stub `window`
 (`setTimeout`, `addEventListener`) and an in-memory `localStorage`; see

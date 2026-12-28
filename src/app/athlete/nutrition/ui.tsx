@@ -123,6 +123,7 @@ export function DayBars({ bars, fmt, unit, height = 150, onPick }: { bars: Bar[]
   const max = Math.max(1, ...bars.flatMap((b) => [b.value, b.target ?? 0])) * 1.06, slot = W / Math.max(1, bars.length), gap = slot > 20 ? 8 : 2, bw = Math.min(34, Math.max(2, slot - gap));
   const cx = (i: number) => L + slot * (i + 0.5), y = (v: number) => T + H - (v / max) * H, every = Math.ceil(bars.length / 7);
   const at = s.at == null ? null : Math.min(bars.length - 1, s.at), b = at != null ? bars[at] : null;
+  if (!bars.some((q) => q.value > 0 || q.target)) return <div ref={ref} className="nu-none">Nothing logged in this period.</div>;
   return (
     <div ref={ref} className="nu-chart">
       <div className="nu-tip n-num" aria-hidden={!b}>{b ? <><b>{b.title}</b><span>{b.value ? `${fmt(b.value)} ${unit}` : "Nothing logged"}</span>{b.target != null && <span>Target {fmt(b.target)}</span>}{b.note && <span>{b.note}</span>}</> : <><span className="k"><i className="br" />Logged</span>{bars.some((q) => q.target != null) && <span className="k"><i className="ln ink" />Target</span>}{bars.some((q) => q.pale) && <span className="k"><i className="br pale" />Half logged</span>}</>}</div>

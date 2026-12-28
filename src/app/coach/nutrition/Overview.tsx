@@ -41,8 +41,8 @@ export function Overview({ clients, onOpen }: { clients: ClientRow[]; onOpen: (a
           <div key={r.client.athleteId} className="cn-row cn-item" role="button" tabIndex={0} aria-label={`Open ${r.client.name}`} onClick={() => onOpen(r.client.athleteId)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(r.client.athleteId); } }}>
             <div className="cc-person"><Avatar src={r.client.avatar} name={r.client.name} size={42} /><div><b>{r.client.name}</b><span className="cc-cell-s">{r.plan ? phaseLabel(r.plan.phase) : "No plan"}{r.data.meet ? `, ${r.data.meet.name}, ${meetCountdown(r.data.meet, today)}` : ""}</span></div></div>
             <div><span className="cn-dots" role="img" aria-label={`${r.dots.filter((d) => d === "full").length} of 7 days logged`}>{r.dots.map((d, i) => <i key={i} className={d} title={`${day(addDays(today, i - 7), { weekday: "short", day: "numeric", month: "short" })}: ${d === "full" ? "logged" : d === "part" ? "half logged" : "nothing"}`} />)}</span><span className="cc-cell-s">{r.dots.filter((d) => d === "full").length} of 7 logged</span></div>
-            <Cell v={r.r.kcal == null ? null : kcalText(r.r.kcal)} s={r.r.kcal == null ? "Too little logged" : r.r.target ? `of ${kcalText(r.r.target.kcal)}, on target ${r.r.kcalHit}/${r.r.withTarget}` : "No target"} />
-            <Cell v={r.r.protein == null ? null : `${Math.round(r.r.protein)} g`} s={r.r.protein == null ? "" : r.r.target ? `of ${Math.round(r.r.target.protein)} g, reached ${r.r.proteinHit}/${r.r.withTarget}` : ""} />
+            <Cell u="kcal" v={r.r.kcal == null ? null : kcalText(r.r.kcal)} s={r.r.kcal == null ? "Too little logged" : r.r.target ? `of ${kcalText(r.r.target.kcal)}, on target ${r.r.kcalHit}/${r.r.withTarget}` : "No target"} />
+            <Cell u="protein" v={r.r.protein == null ? null : `${Math.round(r.r.protein)} g`} s={r.r.protein == null ? "" : r.r.target ? `of ${Math.round(r.r.target.protein)} g, reached ${r.r.proteinHit}/${r.r.withTarget}` : ""} />
             <div className="cn-wide"><Cell v={r.r.water == null ? null : litres(Math.round(r.r.water / 50) * 50)} s={r.r.target?.water ? `of ${litres(Math.round(r.r.target.water / 50) * 50)}` : ""} /></div>
             <Cell v={r.weight == null ? null : `${kgText(r.weight)} kg`} s={r.pct == null ? "No trend yet" : `${signed(r.pct)}% a week`} />
             <div>{r.flags.length ? r.flags.slice(0, 2).map((f) => <span key={f.id} className={`cn-flag${f.weight >= 95 ? " hot" : f.weight >= 50 ? " mid" : ""}`}>{f.text}</span>) : <span className="cc-cell-s">Nothing, going well</span>}{r.flags.length > 2 && <span className="cc-cell-s">and {r.flags.length - 2} more</span>}</div>
@@ -53,4 +53,5 @@ export function Overview({ clients, onOpen }: { clients: ClientRow[]; onOpen: (a
     </div>
   );
 }
-const Cell = ({ v, s }: { v: string | null; s: string }) => <div className="n-num"><div className="cc-cell-k">{v ?? "—"}</div><div className="cc-cell-s">{s}</div></div>;
+/** `u`: said in words where the column headings are gone (phone). */
+const Cell = ({ v, s, u }: { v: string | null; s: string; u?: string }) => <div className="n-num"><div className="cc-cell-k">{v ?? "—"}{u && <span className="cn-u"> {u}</span>}</div><div className="cc-cell-s">{s}</div></div>;

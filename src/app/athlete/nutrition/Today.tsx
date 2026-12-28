@@ -103,7 +103,7 @@ function CopyTo({ from, meal, count, onCopy, onClose }: { from: string; meal?: M
   return (
     <Sheet label="Copy" onClose={onClose}>{(close) => <>
       <SheetHead title={meal ? `Copy ${meal.name.toLowerCase()}` : "Copy this day"} sub={`${count} item${count === 1 ? "" : "s"} from ${shortDate(from)}`} onClose={() => close()} />
-      <div className="nu-chips" style={{ marginTop: 16 }}>{[-1, 0, 1].map((d) => addDays(n.today, d)).map((d) => <button key={d} className={d === date ? "on" : ""} aria-pressed={d === date} onClick={() => setDate(d)}>{dayName(d, n.today)}</button>)}</div>
+      <div className="nu-chips" style={{ marginTop: 16 }}>{[-1, 0, 1].map((d) => addDays(n.today, d)).filter((d) => meal || d !== from).map((d) => <button key={d} className={d === date ? "on" : ""} aria-pressed={d === date} onClick={() => setDate(d)}>{dayName(d, n.today)}</button>)}</div>
       <label className="n-label" htmlFor="cp-date">Another day</label><input id="cp-date" type="date" className="n-field" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
       {meal && <><span className="n-label">Meal</span><div className="nu-chips" style={{ marginTop: 0 }}>{n.meals.map((m) => <button key={m.id} className={m.id === to ? "on" : ""} aria-pressed={m.id === to} onClick={() => setTo(m.id)}>{m.name}</button>)}</div></>}
       <button className="n-btn" style={{ marginTop: 18 }} onClick={() => close(() => onCopy(date, to))}>Copy to {dayName(date, n.today).toLowerCase()}</button>
