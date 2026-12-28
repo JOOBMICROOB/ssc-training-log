@@ -1,0 +1,81 @@
+import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { subscribeDashboard } from "../../../lib/data/athleteData";
+import { dayTypeOn, localIso, planOn, sum, targetsOf, totalsByDay, uid } from "../../../lib/nutrition/calc";
+import type { AthleteData } from "../../../lib/nutrition/insights";
+import type { Own } from "../../../lib/nutrition/own";
+import { trainingSide, type TrainingSide } from "../../../lib/nutrition/training";
+import { DEFAULT_CHECKIN, DEFAULT_MEALS, type DayType, type Entry, type Item, type MealSlot, type Plan, type SettingsData, type Targets } from "../../../lib/nutrition/types";
+import type { Undo } from "./ui";
+
+/** Everything the Nutrition screens share, worked out once per change. */
+export type Nutri = Own & {
+  athleteId: string; userId: string; today: string;
+  entries: Entry[]; byDay: Map<string, Entry[]>; data: AthleteData; side: TrainingSide;
+  settings: SettingsData; meals: MealSlot[];
+  say: (text: string, undo?: () => void) => void;
+  add: (items: Item[], date: string, meal: string, quiet?: boolean) => Entry[];
+  change: (e: Entry, patch: Partial<Entry>) => void;
+  remove: (list: Entry[], text?: string) => void;
+};
+const Ctx = createContext<Nutri | null>(null);
+export const NutriProvider = Ctx.Provider;
+export const useNutri = () => useContext(Ctx)!;
+
+const useToday = () => {
+  const [today, set] = useState(localIso());
+  useEffect(() => { const f = () => set(localIso()), t = setInterval(f, 60_000); document.addEventListener("visibilitychange", f); return () => { clearInterval(t); document.removeEventListener("visibilitychange", f); }; }, []);
+  return today;
+};
+
+export function useNutriState(own: Own, athleteId: string, userId: string): { nutri: Nutri; undo: Undo | null; clearUndo: () => void } {
+  const { store, foods } = own, today = useToday();
+  const v = useSyncExternalStore(store.subscribe, store.snapshot);
+  useSyncExternalStore(foods.subscribe, foods.snapshot);
+  const [dash, setDash] = useState(0), [undo, setUndo] = useState<Undo | null>(null);
+  useEffect(() => subscribeDashboard(() => setDash((n) => n + 1)), []);
+  const side = useMemo(() => trainingSide(athleteId, today), [athleteId, today, dash]);
+  const base = useMemo(() => {
+    const entries = store.all("nutri_entries").filter((e) => !e.deleted), byDay = new Map<string, Entry[]>();
+    for (const e of entries) { const l = byDay.get(e.date); if (l) l.push(e); else byDay.set(e.date, [e]); }
+    for (const l of byDay.values()) l.sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name));
+    return { entries, byDay, totals: totalsByDay(entries), days: new Map(store.all("nutri_days").map((d) => [d.date, d])), plans: store.all("nutri_plans").filter((p) => !p.deleted), settings: store.get("nutri_settings", userId)?.data ?? {} };
+  }, [store, v, userId]);
+  const nutri = useMemo((): Nutri => {
+    const say = (text: string, undo?: () => void) => setUndo({ text, undo, id: Date.now() + Math.random() });
+    const meals = base.settings.meals?.length ? base.settings.meals : DEFAULT_MEALS;
+    const remove = (list: Entry[], text?: string) => {
+      store.putAll("nutri_entries", list.map((e) => ({ ...e, deleted: true })));
+      if (text) say(text, () => store.putAll("nutri_entries", list.map((e) => ({ ...e, deleted: false }))));
+    };
+    return {
+      ...own, athleteId, userId, today, side, entries: base.entries, byDay: base.byDay, settings: base.settings, meals, say, remove,
+      data: { plans: base.plans, totals: base.totals, days: base.days, weights: side.weights, info: side.info, classLimit: side.classLimit, className: side.className, meet: side.meet },
+      add: (items, date, meal, quiet) => {
+        const at = Date.now(), rows = items.map((it, i): Entry => ({ ...it, id: uid(), user_id: userId, date, meal, sort: at + i, deleted: false, client_at: 0 }));
+        store.putAll("nutri_entries", rows);
+        if (!quiet) { const k = Math.round(sum(items).kcal); say(items.length === 1 ? `${items[0].name} added · ${k} kcal` : `${items.length} items added · ${k} kcal`, () => remove(rows)); }
+        return rows;
+      },
+      change: (e, patch) => store.put("nutri_entries", { ...e, ...patch }),
+    };
+  }, [own, athleteId, userId, today, side, base]);
+  return { nutri, undo, clearUndo: () => setUndo(null) };
+}
+
+export type DayFacts = { type: DayType | null; plan: Plan | null; target: Targets | null };
+export function dayFacts(n: Nutri, date: string): DayFacts {
+  const plan = planOn(n.data.plans, date), type = dayTypeOn(date, plan, n.data.days.get(date), n.data.info(date));
+  return { plan, type, target: targetsOf(plan, type) };
+}
+/** Meals to show: the athlete's own list, plus any older meal that still has lines on that day. */
+export function mealsOf(n: Nutri, list: Entry[]): MealSlot[] {
+  const gone = [...new Set(list.map((e) => e.meal))].filter((id) => !n.meals.some((m) => m.id === id));
+  return [...n.meals, ...gone.map((id) => ({ id, name: DEFAULT_MEALS.find((m) => m.id === id)?.name ?? "Other" }))];
+}
+export const checkinFields = (s: SettingsData) => s.checkin ?? DEFAULT_CHECKIN;
+export const dayName = (iso: string, today: string) => {
+  const diff = Math.round((Date.parse(iso) - Date.parse(today)) / 864e5);
+  return diff === 0 ? "Today" : diff === -1 ? "Yesterday" : diff === 1 ? "Tomorrow" : new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { weekday: "long" });
+};
+export const longDate = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: iso.slice(0, 4) === localIso().slice(0, 4) ? undefined : "numeric" });
+export const shortDate = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });

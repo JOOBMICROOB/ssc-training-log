@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import "./athlete/design.css";
 import "./athlete/look.css";
 import "./athlete/athlete-shell.css";
@@ -19,6 +19,7 @@ import { openBlockNotes } from "./athlete/blockNotesSheet";
 import { showToast } from "./athlete/toast";
 import { icon, type IconName } from "./athlete/icons";
 import { enablePressFeedback, screenIn } from "./athlete/motion";
+import { cachedModules, loadModules, type Modules } from "../lib/nutrition/access";
 
 // The screens' static markup; the wire* modules fill them with the athlete's data.
 import frame2a from "./athlete/frames/2a.html?raw";
@@ -27,6 +28,12 @@ import frame6a from "./athlete/frames/6a.html?raw";
 import frame6e from "./athlete/frames/6e.html?raw";
 import frame5b from "./athlete/frames/5b.html?raw";
 import frame5a from "./athlete/frames/5a.html?raw";
+
+// Nutrition is a download of its own: an athlete with only Training never fetches it.
+const loadNutrition = () => import("./athlete/nutrition/NutritionApp");
+const NutritionApp = lazy(loadNutrition);
+type Module = "training" | "nutrition";
+const MODULE_KEY = "ssc.athlete.module";
 
 type Screen = "login" | "dashboard" | "training" | "lift" | "bodyweight" | "shop" | "competitions";
 const FRAME: Record<Exclude<Screen, "login">, string> = {
@@ -76,6 +83,21 @@ export function AthleteApp() {
   // instead of an empty profile. With data on the phone this is never shown.
   const [waiting, setWaiting] = useState(() => { const s = getSession(); return !!s && isBlankDashboard(s.athleteId); });
 
+  // Which modules this athlete has. Unknown (offline, or a database without Nutrition) = Training.
+  const [modules, setModules] = useState<Modules | null>(() => { const s = getSession(); return s ? cachedModules(s.athleteId) : null; });
+  const [picked, setPicked] = useState<Module>(() => { try { return localStorage.getItem(MODULE_KEY) === "nutrition" ? "nutrition" : "training"; } catch { return "training"; } });
+  const module: Module = !modules?.nutrition ? "training" : !modules.training ? "nutrition" : picked;
+  const both = !!modules?.nutrition && modules.training;
+  const pickModule = (m: Module) => { setPicked(m); try { localStorage.setItem(MODULE_KEY, m); } catch { /* for this visit then */ } };
+  useEffect(() => {
+    if (!session) { setModules((m) => { if (m?.nutrition) void import("../lib/nutrition/own").then((o) => o.forgetOwn()); return null; }); return; }
+    let gone = false;
+    setModules(cachedModules(session.athleteId));
+    const read = () => void loadModules(session.athleteId).then((m) => { if (!gone) { setModules(m); if (m?.nutrition) void loadNutrition(); } }).catch(() => {});
+    read();
+    return () => { gone = true; };
+  }, [session?.athleteId]);
+
   useEffect(enablePressFeedback, []);
 
   // Apply the saved theme before paint — on <html> (so body-appended popups
@@ -122,6 +144,7 @@ export function AthleteApp() {
   // The login page (3a) and its signed-in state are real React (see below).
   // Every other screen is the captured design frame, injected as-is and wired.
   const showFrame = !!session && screen !== "login";
+  const inNutrition = showFrame && module === "nutrition" && !!modules;
 
   // While a full-bleed frame is showing, lock the document (html/body) so the page
   // itself can't scroll — the shell is pinned with position:fixed and only the
@@ -134,7 +157,7 @@ export function AthleteApp() {
   }, [showFrame]);
 
   useEffect(() => {
-    if (!showFrame) return;
+    if (!showFrame || inNutrition) return;
     const host = hostRef.current;
     if (!host) return;
     host.innerHTML = FRAME[screen as Exclude<Screen, "login">];
@@ -160,6 +183,13 @@ export function AthleteApp() {
     let ptrCleanup: (() => void) | undefined;
     if (session && screen !== "training" && view) ptrCleanup = wirePullToRefresh(view, () => hydrateFromServer(session.athleteId));
 
+    if (screen === "dashboard" && both && view) {
+      const seg = document.createElement("div");
+      seg.className = "n-seg"; seg.style.marginBottom = "18px"; seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "Module");
+      seg.innerHTML = '<button type="button" class="on" aria-pressed="true">Training</button><button type="button" aria-pressed="false">Nutrition</button>';
+      seg.lastElementChild!.addEventListener("click", () => pickModule("nutrition"));
+      view.prepend(seg);
+    }
     if (screen === "dashboard") {
       // Data-driven adherence + interactive weekly check-in, bodyweight log
       // (tap chart → 6e), next-session card → training, and each PR → progress.
@@ -236,7 +266,7 @@ export function AthleteApp() {
     }
 
     return () => { cleanup?.(); ptrCleanup?.(); };
-  }, [screen, showFrame, session, selectedLift]);
+  }, [screen, showFrame, inNutrition, both, session, selectedLift]);
 
   return (
     <div
@@ -251,6 +281,16 @@ export function AthleteApp() {
           onEnter={() => setScreen("dashboard")}
           onSignOut={() => void signOut()}
         />
+      ) : inNutrition ? (
+        <div className="n-phone">
+          <Suspense fallback={<div className="n-stage" />}>
+            <NutritionApp key={modules.userId} athleteId={session.athleteId} userId={modules.userId} top={both ? (
+              <div className="n-seg" role="group" aria-label="Module" style={{ marginBottom: 14 }}>
+                <button type="button" aria-pressed={false} onClick={() => { setScreen("dashboard"); pickModule("training"); }}>Training</button>
+                <button type="button" className="on" aria-pressed>Nutrition</button>
+              </div>) : undefined} />
+          </Suspense>
+        </div>
       ) : (
         <div className="n-phone">
           <div className="n-stage">

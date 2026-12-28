@@ -37,7 +37,7 @@ describe("amounts", () => {
     const e = { unit: "g" as const, serving_size: 35, serving_label: "slice" };
     expect(amountText({ ...e, amount: 70 })).toBe("2 × slice (70 g)"); expect(amountText({ ...e, amount: 60 })).toBe("60 g");
     expect(amountText({ unit: "serving", amount: 1.5, serving_size: null, serving_label: "" })).toBe("1,5 servings");
-    expect(litres(1750)).toBe("1,75 L"); expect(litres(2000)).toBe("2 L"); expect(kcalText(2150.4)).toBe("2,150");
+    expect(litres(1750)).toBe("1,75 L"); expect(litres(2000)).toBe("2 L"); expect(kcalText(2150.4)).toBe("2150");
     expect(signed(-0.34)).toBe("−0,3"); expect(signed(0.01)).toBe("0,0"); expect(signed(1.2)).toBe("+1,2");
   });
   it("reads comma and point", () => { expect([parseNum("12,5"), parseNum("12.5"), parseNum(" 80 "), parseNum(""), parseNum("abc"), parseNum("-5"), parseNum("1,2,3")]).toEqual([12.5, 12.5, 80, null, null, null, null]); });
@@ -151,6 +151,6 @@ describe("insights", () => {
   });
   it("writes the week in plain sentences", () => {
     const t = weekText(report(data({ totals: days(() => 2050), weights: line(14, (i) => 80 - i * 0.05) }), addDays(TODAY, -7), addDays(TODAY, -1), TODAY)).join(" ");
-    expect(t).toContain("7 of 7 days fully logged."); expect(t).toContain("target 2,000. On target 7 of 7"); expect(t).toContain("kg on the week before");
+    expect(t).toContain("7 of 7 days fully logged."); expect(t).toContain("target 2000. On target 7 of 7"); expect(t).toContain("kg on the week before");
   });
 });

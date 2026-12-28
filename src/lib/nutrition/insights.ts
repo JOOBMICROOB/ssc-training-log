@@ -1,4 +1,5 @@
 import { addDays, dayTypeOn, daysBetween, kcalText, kgText, planOn, range, signed, targetsOf, type DayInfo } from "./calc";
+import { meetCountdown } from "../data/meets";
 import type { Checkin, CheckinField, DayRow, DayTotals, DayType, Note, Plan, Targets } from "./types";
 import { avg7, classOutlook, weeklyRate, type Weigh } from "./weight";
 
@@ -103,7 +104,7 @@ export function flags(d: AthleteData, today: string): Flag[] {
   if (pct != null && pct < -1) add("fast", 95, `Losing ${kgText(-pct)}% a week`);
   if (d.meet && d.classLimit && daysBetween(today, d.meet.date) <= 112) {
     const o = classOutlook(d.weights, d.classLimit, d.meet.date, today);
-    if (o && o.over > 0.05) add("class", o.pace === "fast" ? 100 : o.pace === "steady" ? 60 : 30, `${kgText(o.over)} kg over ${d.className}, ${Math.max(0, Math.round(o.weeks))} weeks to go`);
+    if (o && o.over > 0.05) add("class", o.pace === "fast" ? 100 : o.pace === "steady" ? 60 : 30, `${kgText(o.over)} kg over ${d.className}, ${meetCountdown(d.meet, today)}`);
   }
   const dir = plan?.goal?.rate ?? (plan?.phase === "lose" ? -0.5 : plan?.phase === "gain" ? 0.25 : null);
   if (enough && pct != null && dir && daysBetween(plan!.valid_from, today) >= 14) {

@@ -33,6 +33,12 @@ export const ICONS = {
   bin: '<path d="M5 7h14M10 4h4M7 7l.8 11.5A1.5 1.5 0 0 0 9.3 20h5.4a1.5 1.5 0 0 0 1.5-1.5L17 7"/>',
   note: '<path d="M6.5 4h11A1.5 1.5 0 0 1 19 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 18.5v-13A1.5 1.5 0 0 1 6.5 4zM9 9h6M9 13h4"/>',
   care: '<path d="M12 20s-7.5-4.5-7.5-10A4.2 4.2 0 0 1 12 7.5 4.2 4.2 0 0 1 19.5 10c0 5.5-7.5 10-7.5 10z"/>',
+  scan: '<path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16M8 8.5v7M11 8.5v7M13.5 8.5v7M16 8.5v7"/>',
+  food: '<path d="M7 3.5V9M4.5 3.5V8A2.5 2.5 0 0 0 7 10.5 2.5 2.5 0 0 0 9.5 8V3.5M7 10.5v10M17 13.5v7M17 3.5c-2 .8-3 3-3 6v4h3z"/>',
+  scale: '<rect x="4" y="4" width="16" height="16" rx="4.5"/><path d="M8 10.5a5.5 5.5 0 0 1 8 0l-2.2 2H10.2zM12 12.5l1-2.5"/>',
+  up2: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+  chart: '<path d="M5 20V11M12 20V5M19 20v-6"/>',
+  gear: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
 } as const;
 export type IconName = keyof typeof ICONS;
 export const icon = (n: IconName, cls = "") => `<svg class="n-i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;

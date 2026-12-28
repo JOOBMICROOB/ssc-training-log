@@ -71,6 +71,7 @@ export type Outlook = {
   over: number; // kg above (+) or below (−) the limit
   neededRate: number | null; // % of bodyweight a week to be on the limit at the meet; null when already under
   atMeet: number | null; // where today's trend would end up
+  reach: number | null; // weeks until the limit at today's trend, when that is before the meet
   pace: "in" | "ontrack" | "steady" | "fast"; // fast = needs more than 1% a week
 };
 /** How the athlete stands towards their class for a meet. Gradual change only: the app
@@ -83,5 +84,6 @@ export function classOutlook(w: Weigh[], limit: number, meetDate: string, today:
   const atMeet = rate != null && weeks <= 12 ? now + rate * weeks : null;
   const neededRate = over > 0 ? (-over / Math.max(weeks, 0.5) / now) * 100 : null;
   const pace = over <= 0 ? "in" : neededRate! < -1 ? "fast" : atMeet != null && atMeet <= limit ? "ontrack" : "steady";
-  return { weeks, now, over, neededRate, atMeet, pace };
+  const reach = over > 0 && rate != null && rate < 0 && -over / rate <= weeks ? -over / rate : null;
+  return { weeks, now, over, neededRate, atMeet, reach, pace };
 }

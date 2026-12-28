@@ -1,0 +1,48 @@
+import { useEffect, useMemo, useState } from "react";
+import { addDays, kcalText, kgText, litres, range, signed, weekStart } from "../../../lib/nutrition/calc";
+import { logState, maintenance, report, targetOn } from "../../../lib/nutrition/insights";
+import { changeOver } from "../../../lib/nutrition/weight";
+import type { CheckinField } from "../../../lib/nutrition/types";
+import { CHECKIN } from "./DaySheets";
+import { longDate, shortDate, useNutri } from "./state";
+import { DayBars, Empty, I, Seg, type Bar } from "./ui";
+
+type Span = "week" | "month" | "block";
+type What = "kcal" | "protein" | "water";
+/** Averages over a period, next to what was planned. Only days that were really logged count. */
+export function Trends({ onDay }: { onDay: (d: string) => void }) {
+  const n = useNutri(), { today, side } = n, [span, setSpan] = useState<Span>("week"), [back, setBack] = useState(0), [what, setWhat] = useState<What>("kcal"), [table, setTable] = useState(false);
+  const blocks = side.blocks.filter((b) => b.from <= today).reverse();
+  const [from, to, name] = useMemo((): [string, string, string] => {
+    if (span === "week") { const s = addDays(weekStart(today, side.startsOn), -7 * back); return [s, addDays(s, 6), back === 0 ? "This week" : back === 1 ? "Last week" : `${longDate(s)} – ${longDate(addDays(s, 6))}`]; }
+    if (span === "block" && blocks.length) { const b = blocks[Math.min(back, blocks.length - 1)]; return [b.from, b.to, b.name ? b.name[0] + b.name.slice(1).toLowerCase() : "Block"]; }
+    const d = new Date(`${today.slice(0, 7)}-01T12:00`); d.setMonth(d.getMonth() - back); const s = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`; d.setMonth(d.getMonth() + 1);
+    return [s, addDays(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`, -1), new Date(`${s}T12:00`).toLocaleDateString("en-GB", { month: "long", year: "numeric" })];
+  }, [span, back, today, blocks.length]);
+  useEffect(() => { void n.store.ensureFrom(from); }, [from]);
+  const r = useMemo(() => report(n.data, from, to, today), [n.data, from, to, today]), days = range(from, to);
+  const val = (d: string) => (what === "water" ? n.data.days.get(d)?.water_ml ?? 0 : n.data.totals.get(d)?.[what] ?? 0);
+  const bars: Bar[] = days.map((d) => { const t = targetOn(n.data, d), s = logState(n.data.totals.get(d), t); return { key: d, label: span === "week" ? new Date(`${d}T12:00`).toLocaleDateString("en-GB", { weekday: "short" }).slice(0, 2) : String(+d.slice(8)), title: shortDate(d), value: val(d), target: t ? (what === "water" ? t.water || null : t[what]) : null, pale: what !== "water" && (s === "part" || d === today), note: what !== "water" && d === today ? "Still going" : what !== "water" && s === "part" ? "Half logged, left out of averages" : undefined }; });
+  const fmt = (v: number) => (what === "water" ? (v / 1000).toFixed(1).replace(".", ",") : kcalText(v)), unit = what === "kcal" ? "kcal" : what === "protein" ? "g" : "L", dW = span === "week" ? r.weightChange : changeOver(n.data.weights, from, to < today ? to : today), m = maintenance(n.data, today);
+  const checks = Object.entries(r.checkin) as [CheckinField, number][];
+  if (!n.entries.length && !n.data.days.size) return <><h1>Trends</h1><Empty ic="chart" title="Nothing to show yet"><p>Log a few days and your averages appear here.</p></Empty></>;
+  return <>
+    <h1>Trends</h1>
+    <Seg label="Period" value={span} options={[["week", "Week"], ["month", "Month"], ...(blocks.length ? [["block", "Block"] as [Span, string]] : [])]} onPick={(s) => { setSpan(s); setBack(0); }} style={{ margin: "16px 0 6px" }} />
+    <div className="n-between"><button className="n-round" style={{ background: "none" }} aria-label="Earlier" disabled={span === "block" && back >= blocks.length - 1} onClick={() => setBack(back + 1)}><I n="back" /></button><b className="n-sub">{name}</b><button className="n-round" style={{ background: "none", opacity: back ? 1 : 0.3 }} aria-label="Later" disabled={!back} onClick={() => setBack(back - 1)}><I n="go" /></button></div>
+    <Seg label="Show" value={what} options={[["kcal", "Calories"], ["protein", "Protein"], ["water", "Water"]]} onPick={setWhat} style={{ margin: "8px 0 12px" }} />
+    {table ? <table className="nu-table n-num"><thead><tr><th>Day</th><th>{unit}</th><th>Target</th></tr></thead><tbody>{bars.map((b) => <tr key={b.key}><td>{b.title}{b.note && <span className="n-s"> {b.note.toLowerCase()}</span>}</td><td>{b.value ? fmt(b.value) : "—"}</td><td className="n-2">{b.target ? fmt(b.target) : "—"}</td></tr>)}</tbody></table> : <DayBars bars={bars} fmt={fmt} unit={unit} onPick={span === "week" ? onDay : undefined} />}
+    <button className="n-link" onClick={() => setTable(!table)}>{table ? "Show the graph" : "Show as a table"}</button>
+
+    <div className="n-sec" style={{ marginTop: 18 }}><div className="n-head"><h2>On average</h2><span className="n-s n-num">{r.counted} of {r.days} days logged</span></div>
+      {r.counted ? <table className="nu-table n-num"><thead><tr><th /><th>Eaten</th><th>Target</th></tr></thead><tbody>{([["Calories", r.kcal, r.target?.kcal, "kcal"], ["Protein", r.protein, r.target?.protein, "g"], ["Carbs", r.carbs, r.target?.carbs, "g"], ["Fat", r.fat, r.target?.fat, "g"]] as const).map(([k, a, t, u]) => <tr key={k}><td>{k}</td><td><b style={{ fontWeight: 600 }}>{kcalText(a!)}</b> <span className="n-s">{u}</span></td><td className="n-2">{t ? kcalText(t) : "—"}</td></tr>)}<tr><td>Water</td><td><b style={{ fontWeight: 600 }}>{r.water ? litres(Math.round(r.water / 50) * 50) : "—"}</b></td><td className="n-2">{r.target?.water ? litres(Math.round(r.target.water / 50) * 50) : "—"}</td></tr></tbody></table> : <p className="n-lead">No finished days in this period yet. Today counts once it is over.</p>}
+      {r.withTarget > 0 && <div className="n-two n-num" style={{ marginTop: 16 }}><div className="n-tot"><span className="n-s">Calories on target</span><b>{r.kcalHit} <small>of {r.withTarget} days</small></b></div><div className="n-tot"><span className="n-s">Protein reached</span><b>{r.proteinHit} <small>of {r.withTarget} days</small></b></div></div>}
+      {r.withTarget > 0 && <p className="n-s" style={{ marginTop: 10 }}>On target is within 10% of your calories. Protein counts from 90%.</p>}
+    </div>
+    {r.training && r.rest && <div className="n-sec"><div className="n-head"><h2>Training and rest days</h2></div><table className="nu-table n-num"><thead><tr><th /><th>Calories</th><th>Carbs</th></tr></thead><tbody><tr><td>Training days<br /><span className="n-s">{r.training.n}</span></td><td>{kcalText(r.training.kcal)}</td><td>{Math.round(r.training.carbs)} g</td></tr><tr><td>Rest days<br /><span className="n-s">{r.rest.n}</span></td><td>{kcalText(r.rest.kcal)}</td><td>{Math.round(r.rest.carbs)} g</td></tr></tbody></table></div>}
+    {(r.weight != null || checks.length > 0) && <div className="n-sec"><div className="n-head"><h2>Next to it</h2></div>
+      {r.weight != null && <div className="n-row n-num"><span className="t"><b>Weight</b><span className="n-s">{r.weighIns} weigh-in{r.weighIns === 1 ? "" : "s"}{dW != null ? `, ${signed(dW)} kg ${span === "week" ? "on the week before" : "over this period"}` : ""}</span></span><span className="v">{kgText(r.weight)} kg</span></div>}
+      {checks.map(([k, v]) => <div key={k} className="n-row n-num"><span className="t"><b>{CHECKIN[k]?.name ?? k}</b></span><span className="v">{CHECKIN[k]?.low ? `${kgText(v)} / 5` : `${v > 999 ? kcalText(v) : kgText(v)} ${CHECKIN[k]?.unit ?? ""}`}</span></div>)}</div>}
+    <div className="n-sec"><div className="n-head"><h2>What you burn, roughly</h2></div>{"kcal" in m ? <><div className="n-big n-num">± {kcalText(m.kcal)} <small style={{ fontSize: 15, fontWeight: 500 }}>kcal a day</small></div><p className="n-s">An estimate from what you ate and what your weight did over {m.days} logged days. Water and salt make it move, so read it as a range of a few hundred.</p></> : <p className="n-lead">This needs four steady weeks. Now: {m.missing}.</p>}</div>
+  </>;
+}

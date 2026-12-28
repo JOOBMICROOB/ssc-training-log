@@ -69,7 +69,8 @@ export function recipeItem(r: { id: string; name: string; servings: number; item
 }
 
 /* ---------------------------------------------------------------- showing numbers --- */
-export const kcalText = (n: number) => Math.round(n).toLocaleString("en-US");
+/** "2150": no separator, because the app writes 69,4 kg with a comma. From 10 000 a thin space. */
+export const kcalText = (n: number) => { const t = String(Math.round(n)); return t.length > 4 ? t.replace(/\B(?=(\d{3})+$)/g, "\u202f") : t; };
 export const gText = (n: number) => String(Math.round(n));
 /** One decimal where it matters: 0,4 g salt, 7,5 g fat. */
 export const fineText = (n: number) => (Math.abs(n) >= 100 ? String(Math.round(n)) : String(Math.round(n * 10) / 10).replace(".", ","));

@@ -1,0 +1,93 @@
+import { useMemo, useRef, useState } from "react";
+import { foodItem, kcalText, recipeItem, sum } from "../../../lib/nutrition/calc";
+import { searchFoods } from "../../../lib/nutrition/foods";
+import { foodCounts, itemKey, recentItems } from "../../../lib/nutrition/suggest";
+import type { Food, Item, MealSlot, Recipe } from "../../../lib/nutrition/types";
+import { AmountSheet, FoodForm, ItemRow } from "./FoodSheets";
+import { Scanner } from "./Scanner";
+import { mealsOf, useNutri } from "./state";
+import { I, Num, Seg, Sheet, SheetHead } from "./ui";
+import type { FoodDraft } from "../../../lib/nutrition/foods";
+
+type Tab = "recent" | "fav" | "meals";
+/** Find something and add it. In a diary meal it is added at once; for a recipe it is handed back. */
+export function AddFood({ date, meal: slot, onPick, onClose }: { date?: string; meal?: MealSlot; onPick?: (it: Item) => void; onClose: () => void }) {
+  const n = useNutri(), { store, foods, entries, today, settings } = n;
+  const [q, setQ] = useState(""), [tab, setTab] = useState<Tab>("recent"), [open, setOpen] = useState<Item | null>(null), [mealId, setMealId] = useState(slot?.id ?? "");
+  const [scan, setScan] = useState(false), [form, setForm] = useState<Partial<FoodDraft> | null>(null), [quick, setQuick] = useState(false), [added, setAdded] = useState<string[]>([]), [miss, setMiss] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  const meal = n.meals.find((m) => m.id === mealId) ?? slot;
+  const counts = useMemo(() => foodCounts(entries, today), [entries]);
+  const recent = useMemo(() => recentItems(entries, mealId, today), [entries, mealId]);
+  const last = useMemo(() => new Map(recentItems(entries, mealId, today, 400).map((i) => [itemKey(i), i])), [entries, mealId]);
+  const mine = store.all("nutri_foods").filter((f) => !f.archived), all = useMemo(() => [...mine, ...foods.list()], [foods.snapshot(), store.snapshot()]);
+  const own = store.all("nutri_recipes").filter((r) => !r.deleted).sort((a, b) => a.name.localeCompare(b.name));
+  const asItem = (f: Food) => ({ ...foodItem(f), ...(last.get(f.id) ? { amount: last.get(f.id)!.amount } : {}) }); // the amount of last time, today's label
+  const hits = q.trim() ? searchFoods(all, q, counts) : [], recipeHits = q.trim() ? own.filter((r) => r.name.toLowerCase().includes(q.trim().toLowerCase())) : [];
+  const favs = (settings.favorites ?? []).map((id) => foods.get(id) ?? store.get("nutri_foods", id)).filter((f): f is Food => !!f && !f.archived);
+
+  const put = (items: Item[], to = mealId) => {
+    if (onPick) { items.forEach(onPick); n.say(items.length === 1 ? `${items[0].name} added` : `${items.length} items added`); setAdded((a) => [...a, ...items.map((i) => i.name)]); return; }
+    const rows = n.add(items, date!, to); setAdded((a) => [...a, ...rows.map((r) => r.id)]);
+  };
+  const isTest = (i: Item) => !!i.food_id && !!foods.get(i.food_id)?.is_test;
+  const row = (i: Item) => <ItemRow key={itemKey(i)} item={i} test={isTest(i)} onOpen={() => setOpen(i)} onAdd={() => put([i])} />;
+  const recipeRow = (r: Recipe) => {
+    const it = recipeItem(r), whole = sum(r.items);
+    return r.kind === "meal"
+      ? <div key={r.id} className="n-row sm" style={{ gap: 8 }}><button className="t" style={{ textAlign: "left" }} onClick={() => put(r.items)}><b>{r.name}</b><span className="n-s n-num">{r.items.length} items · {kcalText(whole.kcal)} kcal</span></button><button className="n-round sm" aria-label={`Add ${r.name}`} onClick={() => put(r.items)}><I n="plus" /></button></div>
+      : <ItemRow key={r.id} item={it} sub={`Recipe · 1 serving · ${kcalText(it.nutrients.kcal)} kcal`} onOpen={() => setOpen(it)} onAdd={() => put([it])} />;
+  };
+  const code = (ean: string) => {
+    const f = foods.byBarcode(ean) ?? mine.find((x) => x.barcode === ean);
+    if (f) { setMiss(""); setOpen(asItem(f)); } else setMiss(ean);
+  };
+  const addedNow = entries.filter((e) => added.includes(e.id)), kcal = sum(addedNow).kcal;
+  return (
+    <Sheet full label="Add food" onClose={onClose}>{(close) => <>
+      <div className="nu-top"><h2>{onPick ? "Add an ingredient" : `Add to ${meal?.name.toLowerCase() ?? "meal"}`}</h2><button className="n-round" aria-label="Close" onClick={() => close()}><I n="x" /></button></div>
+      <div className="nu-search">
+        <input ref={input} className="n-field" type="search" enterKeyHint="search" autoComplete="off" placeholder="Search product or brand" aria-label="Search product or brand" value={q} onChange={(e) => { setQ(e.target.value); setMiss(""); }} />
+        <button className="n-round" aria-label="Scan a barcode" onClick={() => setScan(true)}><I n="scan" /></button>
+      </div>
+      <div className="n-view">
+        {miss && <div className="n-note" style={{ marginBottom: 14 }}><b className="n-sub">Barcode {miss} isn't in the list yet</b><p className="n-s" style={{ margin: "4px 0 12px" }}>Add it once from the label and it is there the next time you scan it.</p><button className="n-btn q" onClick={() => setForm({ barcode: miss, source: "Scanned label" })}>Add this product</button></div>}
+        {q.trim() ? <>
+          {recipeHits.map(recipeRow)}{hits.map((f) => row(asItem(f)))}
+          {!hits.length && !recipeHits.length && <p className="n-lead" style={{ padding: "18px 0" }}>Nothing found for “{q.trim()}”.{!foods.list().length && " The product list hasn't loaded yet: check your connection."}</p>}
+          <button className="nu-copy" onClick={() => setForm({ name: q.trim() })}><I n="plus" />Make “{q.trim()}” as a new food</button>
+        </> : <>
+          <Seg label="Show" value={tab} options={[["recent", "Recent"], ["fav", "Favourites"], ["meals", "Meals"]]} onPick={setTab} style={{ marginBottom: 8 }} />
+          {tab === "recent" && (recent.length ? recent.map(row) : <p className="n-lead" style={{ padding: "14px 0" }}>What you eat often shows up here, with the amount you had last time. Search or scan to start.</p>)}
+          {tab === "fav" && (favs.length ? favs.map((f) => row(asItem(f))) : <p className="n-lead" style={{ padding: "14px 0" }}>No favourites yet. Open a food and tap “Add to favourites”.</p>)}
+          {tab === "meals" && (own.filter((r) => !onPick || r.kind === "recipe").length ? own.filter((r) => !onPick || r.kind === "recipe").map(recipeRow) : <p className="n-lead" style={{ padding: "14px 0" }}>No meals or recipes yet. Save a meal from your diary, or make a recipe under Meals.</p>)}
+          <div style={{ marginTop: 10 }}>
+            <button className="nu-copy" onClick={() => setForm({})}><I n="edit" />New food from a label</button>
+            <button className="nu-copy" onClick={() => setQuick(true)}><I n="plus" />Only calories, no product</button>
+          </div>
+        </>}
+      </div>
+      {added.length > 0 && <div className="nu-dock"><button className="n-btn" onClick={() => close()}>{onPick ? "Done" : addedNow.length ? `Done · ${addedNow.length} added, ${kcalText(kcal)} kcal` : "Done"}</button></div>}
+      {open && <AmountSheet key={itemKey(open)} item={open} cta={onPick ? "Add" : `Add to ${meal?.name.toLowerCase() ?? "meal"}`} meals={onPick ? undefined : mealsOf(n, [])} meal={mealId} onMeal={setMealId} onSave={(it) => { put([it]); setQ(""); }} onClose={() => setOpen(null)} />}
+      {scan && <Scanner onCode={code} onClose={() => setScan(false)} />}
+      {form && <FoodForm start={form} onSaved={(f) => { setMiss(""); setQ(""); setOpen(foodItem(f)); }} onClose={() => setForm(null)} />}
+      {quick && <QuickAdd onSave={(it) => put([it])} onClose={() => setQuick(false)} />}
+    </>}</Sheet>
+  );
+}
+
+function QuickAdd({ onSave, onClose }: { onSave: (it: Item) => void; onClose: () => void }) {
+  const [name, setName] = useState(""), [v, setV] = useState<Record<"kcal" | "protein" | "carbs" | "fat", number | null>>({ kcal: null, protein: null, carbs: null, fat: null });
+  const f = (k: keyof typeof v, label: string, unit: string, opt = true) => <Num label={label} unit={unit} optional={opt} value={v[k]} onValue={(x) => setV((o) => ({ ...o, [k]: x }))} />;
+  const ok = v.kcal != null && v.kcal > 0 && v.kcal <= 10000;
+  return (
+    <Sheet label="Only calories" onClose={onClose}>{(close) => <>
+      <SheetHead title="Only calories" sub="For a meal out or a rough estimate. An estimate beats an empty day." onClose={() => close()} />
+      <form onSubmit={(e) => { e.preventDefault(); if (ok) close(() => onSave({ food_id: null, recipe_id: null, name: name.trim() || "Estimate", brand: "", amount: 1, unit: "serving", basis: 1, serving_size: null, serving_label: "", nutrients: { kcal: v.kcal!, protein: v.protein ?? 0, carbs: v.carbs ?? 0, fat: v.fat ?? 0 } })); }}>
+        <label className="n-label" htmlFor="qa-name">What was it <span className="n-s">optional</span></label><input id="qa-name" className="n-field" placeholder="Dinner out" value={name} maxLength={120} autoComplete="off" onChange={(e) => setName(e.target.value)} />
+        <div className="nu-grid">{f("kcal", "Calories", "kcal", false)}{f("protein", "Protein", "g")}{f("carbs", "Carbs", "g")}{f("fat", "Fat", "g")}</div>
+        <button className="n-btn" style={{ marginTop: 18 }} disabled={!ok}>Add</button>
+      </form>
+    </>}</Sheet>
+  );
+}
