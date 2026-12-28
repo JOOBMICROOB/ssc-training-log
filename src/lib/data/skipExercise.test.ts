@@ -53,4 +53,15 @@ describe("exercise marked as not done", () => {
     A.setExerciseSkipped("S", DATE, "1", true, "time");
     expect(A.getDashboard("S").programLogs[DATE].remindAt).toBeUndefined();
   });
+
+  it("a session with a skipped exercise can be finished", async () => {
+    const A = await import("./athleteData");
+    const { openWork } = await import("../program/program");
+    seed();
+    A.logSet("S", DATE, "0_0", { weightKg: 40 });
+    A.logSet("S", DATE, "0_1", { weightKg: 40 });
+    expect(openWork(A.getSessionFor("S", DATE))).toEqual({ sets: 4, setsLeft: 2, rpeLeft: 0 });
+    A.setExerciseSkipped("S", DATE, "1", true);
+    expect(openWork(A.getSessionFor("S", DATE))).toEqual({ sets: 2, setsLeft: 0, rpeLeft: 0 });
+  });
 });

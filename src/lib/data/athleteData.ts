@@ -24,6 +24,7 @@ import {
   type MainLift,
   fmtLastSet,
   summarizeLastSets,
+  openWork,
   type SessionOption,
   type ExerciseTemplate,
 } from "../program/program";
@@ -1242,12 +1243,8 @@ function sessionComplete(data: DashboardData, logs: ProgramLogs, date: string): 
   const s = getSession(templateForDate(data, date), logs, date, data.sessionChoice?.[date] ?? "A", undefined, undefined, data.loggedDays, todayISO());
   // An exercise marked "not done" is accounted for — it doesn't keep the session
   // "incomplete" (no reminder push for it).
-  const open = s.exercises.filter((e) => !e.skipped);
-  const sets = open.flatMap((e) => e.sets);
-  const logged = sets.filter((st) => (st.weightKg != null && !st.prefill) || st.failed || st.done || st.repsDone != null).length;
-  const rpeNeed = sets.filter((st) => st.requiresRpe).length;
-  const rpeHave = sets.filter((st) => st.requiresRpe && st.rpe != null).length;
-  return !s.rest && open.length > 0 && logged >= sets.length && rpeHave >= rpeNeed;
+  const { sets, setsLeft, rpeLeft } = openWork(s);
+  return !s.rest && sets > 0 && setsLeft === 0 && rpeLeft === 0;
 }
 /** Set/clear the "remind me at startedAt+1h if still incomplete" marker the server reads. */
 function stampReminder(day: DayLog, complete: boolean): void {
