@@ -10,6 +10,7 @@ import { addDays, looseLift } from "../../lib/program/program";
 export { looseLift };
 import { getSharedData, setSharedData, getDashboard } from "../../lib/data/athleteData";
 import { inferLift } from "../../lib/program/deriveRecords";
+import { stepRow } from "./progression";
 import type { ExerciseTemplate, MainLift, WeekTemplate, CardioItem } from "../../lib/program/program";
 export type { CardioItem, CardioKind } from "../../lib/program/program";
 export { CARDIO_DISCIPLINES } from "../../lib/program/program";
@@ -327,7 +328,7 @@ export function newMesocycle(name: string, startDate?: string): Mesocycle {
 }
 
 function seedProgram(athleteId: string): Program {
-  // Renée's / Lieze's real backfilled blocks are coded seeds.
+  // A few athletes' first blocks are coded seeds.
   if (athleteId === "RS1203") return structuredClone(reneeProgram) as Program;
   if (athleteId === "LV222") return structuredClone(liezeProgram) as Program;
   if (athleteId === "SB428") return structuredClone(stefProgram) as Program;
@@ -546,7 +547,7 @@ export function peekProgram(athleteId: string): Program | null {
   } catch {
     /* ignore */
   }
-  // Renée's / Lieze's real blocks show on the board / grid before the builder opens.
+  // The coded first blocks show on the board / grid before the builder opens.
   if (athleteId === "RS1203") return structuredClone(reneeProgram) as Program;
   if (athleteId === "LV222") return structuredClone(liezeProgram) as Program;
   if (athleteId === "SB428") return structuredClone(stefProgram) as Program;
@@ -642,20 +643,6 @@ export function cloneShared(src: Mesocycle): Mesocycle {
 }
 
 // --- copy-week-forward progression ------------------------------------------
-function bump(v: string, delta: number, cap?: number): string {
-  const n = parseFloat(v.replace(",", "."));
-  if (!isFinite(n)) return v;
-  let out = n + delta;
-  if (cap != null) out = Math.min(out, cap);
-  return String(Math.round(out * 10) / 10);
-}
-function scale(v: string, pct: number): string {
-  const n = parseFloat(v.replace(",", "."));
-  if (!isFinite(n)) return v;
-  // round to nearest 2.5 (kg-friendly) for loads / percentages
-  return String(Math.round((n * (1 + pct / 100)) / 2.5) * 2.5);
-}
-
 /**
  * Back-off deload: duplicate the week but drop volume by one set on the
  * back-downs — every exercise except each day's opening (top) movement, floored
@@ -665,6 +652,9 @@ function scale(v: string, pct: number): string {
 function copyPain(src: Week): Pick<Week, "pain" | "painNote"> {
   return src.pain ? { pain: src.pain.map((ex) => ({ ...ex, id: uid("ex") })), painNote: src.painNote } : {};
 }
+
+/** Option B goes along to a new week, with ids of its own. */
+const copyAlt = (d: Day, each: (e: ExRow) => ExRow = (e) => e): Pick<Day, "alt"> => (d.alt ? { alt: d.alt.map((ex) => ({ ...each(ex), id: uid("ex") })) } : {});
 
 export function deloadWeek(src: Week, name: string): Week {
   return {
@@ -677,29 +667,30 @@ export function deloadWeek(src: Week, name: string): Week {
       ...d,
       id: uid("day"),
       exercises: d.exercises.map((ex, i) => ({
-        ...ex,
+        ...stepRow(ex, { rpe: -1 }),
         id: uid("ex"),
         sets: i === 0 ? ex.sets : Math.max(1, ex.sets - 1), // keep the top lift, cut the back-downs
-        value: ex.intensity === "rpe" ? bump(ex.value, -1, 10) : ex.value,
       })),
+      ...copyAlt(d),
     })),
   };
 }
 
 export type ProgressOpts = {
   rpeDelta?: number; // +RPE on RPE-prescribed rows
-  loadPct?: number; // +% on load/percent rows
+  loadPct?: number; // +points on % of 1RM rows
   fixedDelta?: number; // +kg on fixed-load rows
   compoundsOnly?: boolean; // only progress the main lifts, hold accessories
 };
 
 /**
- * Duplicate a week and progress it. RPE rows move by rpeDelta, load/percent rows
- * by loadPct, fixed-load rows by fixedDelta (kg). With compoundsOnly, accessories
- * (no main lift) are held at last week's numbers.
+ * Duplicate a week and progress it (see progression.ts for the rules). RPE rows move by
+ * rpeDelta, % of 1RM rows by loadPct points, fixed loads by fixedDelta kg. With
+ * compoundsOnly, accessories (no main lift) are held at last week's numbers.
  */
 export function progressWeek(src: Week, name: string, opts: ProgressOpts = {}): Week {
   const { rpeDelta = 0, loadPct = 0, fixedDelta = 0, compoundsOnly = false } = opts;
+  const step = (ex: ExRow) => (compoundsOnly && (ex.mainLift ?? looseLift(ex.name)) == null ? ex : stepRow(ex, { rpe: rpeDelta, points: loadPct, kg: isAmrapReps(ex.reps) || ex.intensity === "fixed" || ex.intensity === "load" ? fixedDelta : 0 }));
   return {
     id: uid("wk"),
     name,
@@ -709,17 +700,8 @@ export function progressWeek(src: Week, name: string, opts: ProgressOpts = {}): 
     days: src.days.map((d) => ({
       ...d,
       id: uid("day"),
-      exercises: d.exercises.map((ex) => {
-        const hold = compoundsOnly && ex.mainLift == null;
-        const value = hold
-          ? ex.value
-          : ex.intensity === "rpe"
-            ? bump(ex.value, rpeDelta, 10)
-            : ex.intensity === "fixed"
-              ? bump(ex.value, fixedDelta)
-              : scale(ex.value, loadPct);
-        return { ...ex, id: uid("ex"), value };
-      }),
+      exercises: d.exercises.map((ex) => ({ ...step(ex), id: uid("ex") })),
+      ...copyAlt(d, step),
     })),
   };
 }

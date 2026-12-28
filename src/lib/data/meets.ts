@@ -79,7 +79,8 @@ const int = (id: string, name: string, date: string, end: string | undefined, lo
   ({ id: `${id}-27`, name, date, ...(end ? { end } : {}), location, level: "international", events, going: 0, ...extra });
 
 /**
- * The 2027 season. National: the Belgian calendar. International: only the open and
+ * The 2027 season. Names are the federations' own (VPF, EPF, IPF): never translate or
+ * shorten them. National: the Belgian calendar. International: only the open and
  * junior championships a Belgian lifter can go to, bench press only worlds and
  * Europeans — no courses, masters-only, university or other continents' meets.
  */
@@ -96,14 +97,32 @@ export const CALENDAR_2027: Meet[] = [
   nat("bk-equipped", "BK Equipped", "2027-12-05", undefined, "TBD (organised by VPF)", "Equipped powerlifting", MINIMUMS),
   nat("bk-bench", "BK Bench", "2027-12-05", undefined, "TBD (organised by VPF)", "Classic and equipped bench press", MINIMUMS),
 
-  int("ek-open", "EK Open Classic", "2027-03-08", "2027-03-14", "Malmö, Sweden", "Classic powerlifting"),
-  int("ek-equipped", "EK Equipped, all ages", "2027-04-30", "2027-05-09", "Haugesund, Norway", "Equipped powerlifting"),
-  int("wk-bench", "WK Bench Classic & Equipped", "2027-05-13", "2027-05-23", "Istanbul, Türkiye", "Classic and equipped bench press"),
-  int("wk-open", "WK Open Classic", "2027-06-04", "2027-06-12", "Sun City, South Africa", "Classic powerlifting"),
-  int("european-cup", "European Cup Classic & Equipped", "2027-08-26", "2027-08-29", "Mérignac, France", "Classic and equipped powerlifting"),
-  int("wk-jun", "WK Subjunioren & Junioren Classic", "2027-09-02", "2027-09-11", "Druskininkai, Lithuania", "Classic powerlifting"),
-  int("ek-bench", "EK Bench Classic & Equipped", "2027-09-18", "2027-09-26", "Batumi, Georgia", "Classic and equipped bench press"),
-  int("wk-equipped", "WK Equipped Subjunioren, Junioren & Open", "2027-11-04", "2027-11-13", "Kitakyushu, Japan", "Equipped powerlifting"),
-  int("sheffield", "SBD Sheffield", "2027-11-20", undefined, "Sheffield, United Kingdom", "Classic powerlifting", { dateLabel: "20 November 2027, to be confirmed" }),
-  int("ek-jun", "EK Junioren Classic", "2027-12-06", "2027-12-12", "Druskininkai, Lithuania", "Classic powerlifting"),
+  int("ek-open", "European Open Classic Powerlifting Championships", "2027-03-08", "2027-03-14", "Malmö, Sweden", "Classic powerlifting"),
+  int("ek-equipped", "European Sub-Junior, Junior, Open & Masters Equipped Powerlifting Championships", "2027-04-30", "2027-05-09", "Haugesund, Norway", "Equipped powerlifting"),
+  int("wk-bench", "World Classic & Equipped Bench Press Championship", "2027-05-13", "2027-05-23", "Istanbul, Turkiye", "Classic and equipped bench press"),
+  int("wk-open", "World Classic Open Powerlifting Championships", "2027-06-04", "2027-06-12", "Sun City, South Africa", "Classic powerlifting"),
+  int("european-cup", "European Classic & Equipped Powerlifting Cup", "2027-08-26", "2027-08-29", "Merignac, France", "Classic and equipped powerlifting"),
+  int("wk-jun", "World Classic Sub-Junior & Junior Powerlifting Championships", "2027-09-02", "2027-09-11", "Druskininkai, Lithuania", "Classic powerlifting"),
+  int("ek-bench", "European Sub-Junior, Junior, Open, Masters, and SOI Equipped and Classic Bench Press Championships", "2027-09-18", "2027-09-26", "Batumi, Georgia", "Classic and equipped bench press"),
+  int("wk-equipped", "World Sub-Junior & Junior & Open Equipped Powerlifting Championships", "2027-11-04", "2027-11-13", "Kitakyushu, Japan", "Equipped powerlifting"),
+  int("sheffield", "SBD Sheffield - Classic Powerlifting", "2027-11-20", undefined, "Sheffield, United Kingdom", "Classic powerlifting", { dateLabel: "20 November 2027, to be confirmed" }),
+  int("ek-jun", "European Junior Classic Powerlifting Championships", "2027-12-06", "2027-12-12", "Druskininkai, Lithuania", "Classic powerlifting"),
 ];
+
+/** Names an earlier version gave these meets; a calendar that already has them gets the official one. */
+const EARLIER_NAMES: Record<string, string> = {
+  "ek-open-27": "EK Open Classic", "ek-equipped-27": "EK Equipped, all ages", "wk-bench-27": "WK Bench Classic & Equipped", "wk-open-27": "WK Open Classic",
+  "european-cup-27": "European Cup Classic & Equipped", "wk-jun-27": "WK Subjunioren & Junioren Classic", "ek-bench-27": "EK Bench Classic & Equipped",
+  "wk-equipped-27": "WK Equipped Subjunioren, Junioren & Open", "sheffield-27": "SBD Sheffield", "ek-jun-27": "EK Junioren Classic",
+};
+/** The same list when nothing has to change. A name the coach typed is never touched. */
+export function officialNames(list: Meet[]): Meet[] {
+  let changed = false;
+  const out = list.map((m) => {
+    const official = EARLIER_NAMES[m.id] === m.name && CALENDAR_2027.find((x) => x.id === m.id)?.name;
+    if (!official) return m;
+    changed = true;
+    return { ...m, name: official };
+  });
+  return changed ? out : list;
+}

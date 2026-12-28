@@ -34,7 +34,7 @@
 }
 
 /* ---- login ---- */
-.n-login { position: relative; display: flex; flex-direction: column; justify-content: flex-end; width: 390px; min-height: min(820px, calc(100vh - 40px)); padding: 80px 26px calc(40px + env(safe-area-inset-bottom)); border-radius: 30px; background: linear-gradient(rgba(12, 24, 36, .5), rgba(12, 24, 36, .34) 42%, rgba(12, 24, 36, .9)), url(/assets/login-bg.png) center / cover no-repeat #0c1824; color: #fff; font: 400 15px/1.45 var(--n-f); }
+.n-login { position: relative; display: flex; flex-direction: column; justify-content: flex-end; width: 390px; min-height: min(820px, calc(100vh - 40px)); padding: 80px 26px calc(40px + env(safe-area-inset-bottom)); border-radius: 30px; background: linear-gradient(rgba(12, 24, 36, .5), rgba(12, 24, 36, .34) 42%, rgba(12, 24, 36, .9)), url(/assets/login-bg.jpg) center / cover no-repeat #0c1824; color: #fff; font: 400 15px/1.45 var(--n-f); }
 .n-login > img { width: 252px; height: auto; margin: 0 auto auto; }
 .n-login h1 { font: 700 28px/1.15 var(--n-f); letter-spacing: -.02em; margin: 0 0 4px; }
 .n-login label { display: block; margin-top: 14px; font-size: 14px; font-weight: 500; color: rgba(255, 255, 255, .85); }

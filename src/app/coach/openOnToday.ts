@@ -13,3 +13,12 @@ export function openOnToday(weekSelector: string, todaySelector: string) {
   if (weekSelector) place(document.querySelector(weekSelector));
   place(document.querySelector(todaySelector));
 }
+
+/** One week on screen: the page stays at the top, only the row of days slides to today. */
+export function slideToToday(todaySelector: string) {
+  window.scrollTo(0, 0);
+  const day = document.querySelector<HTMLElement>(todaySelector), row = day?.parentElement;
+  if (!day || !row) return;
+  const d = day.getBoundingClientRect(), r = row.getBoundingClientRect();
+  if (d.right > r.right || d.left < r.left) row.scrollLeft += d.left - r.left - 16;
+}

@@ -195,7 +195,7 @@ function FullProfile({ client, coachUserId, onRosterChange }: { client: ClientRo
             <div className="cc-cell-s" style={{ marginTop: 4 }}>{client.competing ? "Competing" : "Not competing"}, block {client.block}</div>
             <button className="cc-mini" style={{ marginTop: 9 }} onClick={() => pickPhoto(athleteId)}>Change photo</button>
           </div>
-          {live ? <span className="cc-pr-badge" style={{ borderColor: "var(--good)", color: "var(--good)" }}>Live</span> : <span className="cc-cell-s">demo — not a real account yet</span>}
+          {live && <span className="cc-pr-badge" style={{ borderColor: "var(--good)", color: "var(--good)" }}>Live</span>}
         </div>
 
         {live && (
@@ -260,7 +260,6 @@ function FullProfile({ client, coachUserId, onRosterChange }: { client: ClientRo
         <StreakFreeze athleteId={athleteId} firstName={a.firstName} />
         <LoginAccess athleteId={athleteId} firstName={a.firstName} live={live} />
         {live && <SharePanel client={client} coachUserId={coachUserId} onRosterChange={onRosterChange} />}
-        {!live && <p className="cc-cell-s" style={{ marginTop: 12 }}>This is a demo entry — the training panels below fill in once they’re a real synced account (create one with “+ New athlete”).</p>}
       </div>
 
       <AthletePanels client={client} />
@@ -611,7 +610,7 @@ function NewAthlete({ coachUserId, onCreated }: { coachUserId: string; onCreated
     setMsg(null);
     const name = `${first.trim()} ${last.trim()}`.trim();
     // Fully blank slate — explicit empty values so nothing inherits the seed
-    // (Renée's) defaults. Block name, bodyweight, PRs and totals all start empty
+    // defaults. Block name, bodyweight, PRs and totals all start empty
     // until the coach or the athlete enters them.
     const state = {
       athlete: { firstName: first.trim().toUpperCase(), sex, age: age.trim(), goalClass, bodyweightTile: "—", trainingAge: trainingAge.trim() || "0 YR", welcomeSub: "Welcome — your coach is setting up your program." },

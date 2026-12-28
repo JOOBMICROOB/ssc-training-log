@@ -51,35 +51,21 @@
   --a-accent-rgb: 89, 128, 166;
   --a-accent2-rgb: 65, 97, 128;
   --a-navy-rgb: 29, 45, 61;
-  --a-panel-bg: url(/assets/bg-frost-light2.png) center center / cover no-repeat rgb(251, 253, 255);
 }
 [data-theme="flower"] {
   --a-accent-rgb: 214, 96, 158;
   --a-accent2-rgb: 176, 74, 124;
   --a-navy-rgb: 74, 40, 92;
-  --a-panel-bg:
-    radial-gradient(circle at 12% 10%, rgba(240, 150, 200, 0.62), transparent 34%),
-    radial-gradient(circle at 88% 32%, rgba(238, 138, 194, 0.58), transparent 34%),
-    radial-gradient(circle at 22% 82%, rgba(240, 150, 200, 0.5), transparent 32%),
-    radial-gradient(circle at 80% 92%, rgba(238, 138, 194, 0.48), transparent 34%), #ffffff;
 }
 [data-theme="flame"] {
   --a-accent-rgb: 224, 101, 74;
   --a-accent2-rgb: 184, 74, 48;
   --a-navy-rgb: 118, 34, 52;
-  --a-panel-bg:
-    radial-gradient(circle at 16% 12%, rgba(244, 150, 120, 0.6), transparent 42%),
-    radial-gradient(circle at 84% 66%, rgba(244, 138, 108, 0.55), transparent 44%),
-    linear-gradient(150deg, rgba(252, 224, 208, 0.7), rgba(255, 255, 255, 0.92) 55%, rgba(250, 210, 195, 0.6));
 }
 [data-theme="nature"] {
   --a-accent-rgb: 112, 176, 70;
   --a-accent2-rgb: 86, 142, 50;
   --a-navy-rgb: 38, 84, 46;
-  --a-panel-bg:
-    radial-gradient(circle at 14% 10%, rgba(160, 215, 95, 0.58), transparent 34%),
-    radial-gradient(circle at 82% 58%, rgba(150, 205, 90, 0.5), transparent 36%),
-    radial-gradient(circle at 30% 90%, rgba(165, 220, 100, 0.5), transparent 32%), #ffffff;
 }
 
 /* ---- Neon — a dark theme (same structure, colours pulled back to charcoal +
@@ -91,35 +77,6 @@
   --a-ink-rgb: 236, 234, 242;      /* text that tracked navy → now light */
   --a-text-rgb: 236, 234, 242;     /* body text → light */
   --a-glass-rgb: 54, 54, 61;       /* frosted / white panels → dark grey */
-  --a-panel-bg: linear-gradient(150deg, #2d2d33, #212125);
-}
-[data-theme="neon"] .a-root {
-  --bg: #1b1b1f;                   /* dark grey, not black */
-  --card: #26262c;                 /* grey card base */
-  --line: rgba(255, 255, 255, .07);
-  --text: #ecebf2;
-  --muted: #a7a4b4;                /* lighter grey — stays readable on grey */
-  --navy-deep: #141418;
-}
-/* Widgets / info cards: a soft grey gradient + neumorphic depth (like the ref). */
-[data-theme="neon"] .a-root .a-card,
-[data-theme="neon"] .a-root .a-stat,
-[data-theme="neon"] .a-root .a-btn,
-[data-theme="neon"] .a-root .a-seg {
-  background: linear-gradient(150deg, #2e2e35, #202026);
-  border-color: rgba(255, 255, 255, .05);
-  box-shadow: 6px 6px 16px rgba(0, 0, 0, .5), -5px -5px 14px rgba(255, 255, 255, .03);
-}
-/* Accent buttons keep their colour + get a glow (not the grey gradient). */
-[data-theme="neon"] .a-root .a-btn.primary,
-[data-theme="neon"] .a-root .a-btn.navy {
-  background: var(--accent);
-  box-shadow: 0 0 18px rgba(176, 108, 255, .45);
-}
-[data-theme="neon"] .a-root .a-btn.navy { background: linear-gradient(150deg, #34343c, #26262c); box-shadow: 6px 6px 16px rgba(0,0,0,.5); }
-[data-theme="neon"] .a-root .a-card.navy {
-  background: linear-gradient(150deg, #313139, #22222a);
-  box-shadow: 6px 6px 18px rgba(0, 0, 0, .55), -4px -4px 12px rgba(255, 255, 255, .025);
 }
 
 * { box-sizing: border-box; }
@@ -142,75 +99,5 @@ h1, h2, h3, h4, h5 {
   font-family: var(--font-heading); font-weight: 600; line-height: 1.1;
   letter-spacing: -.01em; margin: 0;
 }
-.kicker {
-  font: 600 11px/1 var(--font-heading); letter-spacing: .16em;
-  text-transform: uppercase; color: var(--muted);
-}
-.muted { color: var(--muted); }
 button { font-family: inherit; cursor: pointer; }
 input, textarea, select { font-family: inherit; }
-
-/* buttons */
-.btn {
-  display: inline-flex; align-items: center; gap: 7px; justify-content: center;
-  font: 600 13px/1 var(--font-heading); letter-spacing: .06em; text-transform: uppercase;
-  padding: 9px 15px; border-radius: var(--radius); border: 1px solid var(--divider);
-  background: transparent; color: var(--text); transition: background .12s, border-color .12s;
-}
-.btn:hover { border-color: var(--accent); }
-.btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-.btn-primary:hover { background: var(--accent-700); }
-.btn-sm { padding: 6px 10px; font-size: 11px; }
-.btn-ghost { border-color: transparent; color: var(--accent); }
-
-/* tags */
-.tag {
-  display: inline-flex; align-items: center; gap: 5px; font: 600 10.5px/1 var(--font-heading);
-  letter-spacing: .1em; text-transform: uppercase; padding: 4px 8px; border-radius: var(--radius);
-  border: 1px solid var(--divider); color: var(--muted); white-space: nowrap;
-}
-.tag-accent { color: var(--accent-700); border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
-.tag-good { color: var(--good); border-color: color-mix(in srgb, var(--good) 45%, transparent); background: color-mix(in srgb, var(--good) 10%, transparent); }
-.tag-warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, transparent); background: color-mix(in srgb, var(--warn) 12%, transparent); }
-
-/* blueprint card */
-.card {
-  border: 1px solid var(--divider); border-radius: var(--radius);
-  background: color-mix(in srgb, #fff 55%, transparent); padding: 16px;
-}
-.field label { display:block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
-.input {
-  width: 100%; min-height: 34px; padding: 6px 10px; font: inherit; font-size: 14px;
-  color: var(--text); background: var(--surface); border: 1px solid var(--divider); border-radius: var(--radius);
-}
-.input:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
-
-/* app frame */
-.appbar {
-  display: flex; align-items: center; gap: 20px; padding: 14px 24px;
-  background: linear-gradient(180deg, var(--navy) 0%, var(--navy-2) 100%); color: #f2f2f3;
-}
-.appbar .sep { width: 1px; height: 24px; background: rgba(242,242,243,.22); }
-.navbtn {
-  padding: 8px 14px; border: 1px solid transparent; border-radius: var(--radius);
-  background: transparent; color: rgba(242,242,243,.72);
-  font: 600 11.5px/1 var(--font-heading); letter-spacing: .12em; text-transform: uppercase;
-}
-.navbtn:hover { color: #fff; border-color: rgba(89,128,166,.5); }
-.navbtn[aria-current="true"] { color: #fff; background: rgba(89,128,166,.22); border-color: var(--accent); }
-
-.bell { position: relative; }
-.bell .dot { position: absolute; top: -3px; right: -3px; min-width: 15px; height: 15px; padding: 0 3px;
-  display:grid; place-items:center; border-radius: 999px; background: var(--bad); color:#fff; font: 700 9px/1 var(--font-body); }
-
-/* athlete (dark) */
-.dark { background: var(--navy-2); color: #eef2f6; }
-.dark .card { background: rgba(255,255,255,.04); border-color: rgba(255,255,255,.1); }
-.dark .input { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.14); color: #eef2f6; }
-.dark .muted { color: rgba(238,242,246,.55); }
-.dark .kicker { color: rgba(238,242,246,.5); }
-
-/* Dev-only role switcher: hide it on phones (the phone app is athlete-only). */
-@media (max-width: 520px) {
-  .dev-role-switch { display: none !important; }
-}

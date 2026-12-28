@@ -1,4 +1,3 @@
-import { ROSTER } from "./roster";
 import { supabase } from "../supabase";
 import { hydrateFromServer, stopSync } from "../data/athleteData";
 
@@ -8,12 +7,6 @@ import { hydrateFromServer, stopSync } from "../data/athleteData";
  * The design's rule: the coach issues credentials, there is no sign-up and no
  * email — just an ATHLETE ID + ACCESS CODE. The session persists on the device
  * so athletes don't re-enter it each visit.
- *
- * Backend seam: this validates against the local `ROSTER` today. When the coach
- * dashboard lands it provisions athletes into Supabase Auth (athlete id -> a
- * synthetic email, access code -> password), and only `signIn` below changes to
- * call `supabase.auth.signInWithPassword`. Everything else — the screen, the
- * session shape, sign-out — stays the same.
  */
 
 export type AthleteSession = {
@@ -79,15 +72,8 @@ export async function signIn(athleteId: string, accessCode: string): Promise<Sig
     return { ok: false, error: "That ID and code don't match. Check both and try again." };
   }
 
-  // Display metadata (name, coach) still comes from the roster; identity is Supabase's.
-  const match = ROSTER.find((a) => normalizeId(a.athleteId) === id);
-  const session: AthleteSession = {
-    athleteId: id,
-    name: match?.name ?? id,
-    coachName: match?.coachName ?? "your coach",
-    coachWhatsapp: match?.coachWhatsapp,
-    signedInAt: new Date().toISOString(),
-  };
+  // Who they are comes from their own dashboard; the session only remembers the ID.
+  const session: AthleteSession = { athleteId: id, name: id, coachName: "your coach", signedInAt: new Date().toISOString() };
   // Pull the athlete's cloud data (or seed it) before the app renders.
   try {
     await hydrateFromServer(id);

@@ -29,7 +29,7 @@ import {
   type ExerciseTemplate,
   prescribedKg,
 } from "../program/program";
-import { addSeason, CALENDAR_2027, meetAhead, meetIsOver, type Meet } from "./meets";
+import { addSeason, CALENDAR_2027, meetAhead, meetIsOver, type Meet, officialNames } from "./meets";
 import { epleyE1rm } from "../calc/epley";
 import { mergeBlockNotes, type BlockNote } from "../program/blockNotes";
 import { mergeGyms, liveGyms, mainGymId, isGymSpecific, type Gym, type GymState, type GymType } from "../program/gyms";
@@ -38,7 +38,7 @@ import { mergeGyms, liveGyms, mainGymId, isGymSpecific, type Gym, type GymState,
  * Athlete dashboard data.
  *
  * This is the single source the dashboard renders from. Today it's stored per
- * athlete in localStorage (seeded with the demo values). When the coach
+ * athlete in localStorage (seeded blank). When the coach
  * dashboard exists it writes the same shape into Supabase — profile, program,
  * PRs, totals, coach note — and the athlete sees it here. Athlete-side inputs
  * (bodyweight logs, the weekly check-in) are written back the same way.
@@ -188,11 +188,9 @@ export type LogResult =
 const SEED = seed as unknown as DashboardData;
 const DEFAULT_MEETS: Meet[] = [...SEED.competitions, ...CALENDAR_2027];
 
-// The per-athlete DEFAULT. The seed JSON is Renée's real data, so using it as a
-// fallback leaked her PRs / bodyweight / block into any athlete who hadn't loaded
-// their own data yet. BLANK keeps only the generic structure (shop, coach, tiles,
-// check-in defaults) and zeroes everything athlete-specific, so every account
-// starts — and stays — private.
+// The per-athlete DEFAULT: the generic structure (shop, coach, check-in defaults) with
+// everything athlete-specific empty. The seed JSON holds no real person's numbers, so
+// nothing can leak into an athlete whose own data hasn't loaded yet.
 const BLANK: DashboardData = {
   ...SEED,
   program: { blockName: "" },
@@ -300,7 +298,7 @@ export function getDashboard(athleteId: string): DashboardData {
     if (raw) {
       const s = JSON.parse(raw) as Partial<DashboardData>;
       // Deep-merge nested objects onto the BLANK default so missing fields fill
-      // with generic (not Renée's) values, keeping every account private.
+      // with generic values, keeping every account private.
       return {
         ...BLANK,
         ...s,
@@ -1960,7 +1958,10 @@ export async function hydrateShared(seedIfEmpty = false): Promise<void> {
       const list = data.find((r) => r.key === "competitions")?.data as Meet[] | undefined;
       const seasons = (data.find((r) => r.key === "calendarSeasons")?.data as string[] | undefined) ?? [];
       if (!list) setSharedCompetitions(DEFAULT_MEETS);
-      else if (!seasons.includes("2027")) setSharedCompetitions(addSeason(list, CALENDAR_2027));
+      else {
+        const next = officialNames(seasons.includes("2027") ? list : addSeason(list, CALENDAR_2027));
+        if (next !== list) setSharedCompetitions(next);
+      }
       if (!seasons.includes("2027")) setSharedData("calendarSeasons", [...seasons, "2027"]);
     }
   }

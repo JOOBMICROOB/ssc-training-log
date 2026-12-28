@@ -53,7 +53,7 @@ function SignInForm({ onSignedIn }: { onSignedIn: (s: AthleteSession) => void })
         <label>
           Athlete ID
           <input
-            placeholder="RS1203"
+            placeholder="From your coach"
             value={athleteId}
             onChange={(e) => setAthleteId(e.target.value)}
             autoCapitalize="characters"

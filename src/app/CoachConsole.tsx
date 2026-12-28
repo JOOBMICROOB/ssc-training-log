@@ -352,7 +352,7 @@ function ConsoleShell({ session, onSignOut }: { session: CoachSession; onSignOut
         </button>
         <div className="cc-athlete-switch">
           <button className="cc-athlete-chip" aria-label={`${session.name}, account`} aria-expanded={accountOpen} onClick={() => setAccountOpen((o) => !o)}>
-            <Avatar src={/^noa/i.test(session.name) ? "/assets/coach-noa.png" : undefined} name={session.name} size={44} />
+            <Avatar src={/^noa/i.test(session.name) ? "/assets/coach-noa.jpg" : undefined} name={session.name} size={44} />
           </button>
           {accountOpen && (
             <>
@@ -475,7 +475,7 @@ function TeamView({ onSeeCoach }: { onSeeCoach: (coachId: string) => void }) {
         {summary.map(({ coach, count, competing, avgAdherence, dueSoon, flagged, names, avatars }) => (
           <div key={coach.id} className="cc-team-card">
             <div className="cc-person">
-              <Avatar src={/^noa/i.test(coach.name) ? "/assets/coach-noa.png" : undefined} name={coach.name} size={48} />
+              <Avatar src={/^noa/i.test(coach.name) ? "/assets/coach-noa.jpg" : undefined} name={coach.name} size={48} />
               <div>
                 <b>{coach.name}</b>
                 <span className="cc-cell-s">{count ? `${count} athlete${count === 1 ? "" : "s"}, ${competing} competing` : "No athletes yet"}</span>

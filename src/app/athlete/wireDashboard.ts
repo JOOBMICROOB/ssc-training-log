@@ -102,7 +102,7 @@ function applyModel(host: HTMLElement, model: DashboardModel) {
   const coachPic = host.querySelector<HTMLElement>("#coachPic");
   if (coachPic) {
     if (/^noa/i.test(coachName)) {
-      coachPic.innerHTML = `<img src="/assets/coach-noa.png" alt="" style="object-position:50% 22%;">`;
+      coachPic.innerHTML = `<img src="/assets/coach-noa.jpg" alt="" style="object-position:50% 22%;">`;
     } else {
       const initials = coachName.split(/\s+/).map((w) => w[0]).filter(Boolean).slice(0, 2).join("").toUpperCase() || "C";
       coachPic.textContent = initials;
@@ -177,10 +177,10 @@ function applyModel(host: HTMLElement, model: DashboardModel) {
     setText(host, "compTileSub", nextMeet ? `Next ${nextMeet.monthOnly ? "in" : "on"} ${new Date(`${nextMeet.date}T00:00:00`).toLocaleDateString("en-GB", { ...(nextMeet.monthOnly ? {} : { day: "numeric" }), month: "long" })}` : mine.length ? `${mine.length} opted in` : "Find a meet");
   }
 
-  setText(host, "tileAgeVal", model.athlete.age);
-  setText(host, "tileGoalVal", model.athlete.goalClass);
+  setText(host, "tileAgeVal", model.athlete.age || "—");
+  setText(host, "tileGoalVal", model.athlete.goalClass || "—");
   setText(host, "tileBwVal", model.bodyweightAvg4w); // 4-week average, not editable
-  setText(host, "tileTaVal", model.athlete.trainingAge);
+  setText(host, "tileTaVal", model.athlete.trainingAge || "—");
 
   // Records derived from the training log.
   setText(host, "gymTotalVal", model.totals.gym);

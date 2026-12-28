@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addSeason, CALENDAR_2027, meetCountdown, meetDays, meetIsOver, meetWhen } from "./meets";
+import { addSeason, officialNames, CALENDAR_2027, meetCountdown, meetDays, meetIsOver, meetWhen } from "./meets";
 
 describe("a meet that is over", () => {
   it("stays on the day itself and the day after, then goes", () => {
@@ -54,5 +54,13 @@ describe("putting the 2027 season on the shared calendar", () => {
   it("has unique ids and sound dates", () => {
     expect(new Set(CALENDAR_2027.map((m) => m.id)).size).toBe(CALENDAR_2027.length);
     for (const m of CALENDAR_2027) { expect(m.date).toMatch(/^2027-\d\d-\d\d$/); if (m.end) expect(m.end > m.date).toBe(true); }
+  });
+});
+
+describe("official names", () => {
+  it("replaces the names an earlier version made up, never the coach's own", () => {
+    const list = [{ ...CALENDAR_2027.find((m) => m.id === "ek-open-27")!, name: "EK Open Classic" }, { ...CALENDAR_2027.find((m) => m.id === "wk-open-27")!, name: "Worlds!" }];
+    expect(officialNames(list).map((m) => m.name)).toEqual(["European Open Classic Powerlifting Championships", "Worlds!"]);
+    expect(officialNames(CALENDAR_2027)).toBe(CALENDAR_2027);
   });
 });

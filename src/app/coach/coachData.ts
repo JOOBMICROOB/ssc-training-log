@@ -1,11 +1,9 @@
 /**
  * Coach-console data layer.
  *
- * Every athlete surfaces as a uniform `ClientRow`. The REAL athlete (Renée, the
- * one in the auth roster whose phone app writes to `athleteData`) resolves live
- * — her adherence, current session, bodyweight, PRs, check-in and meet opt-ins
- * are the same values the athlete app shows, so edits flow both ways. The rest
- * of the roster is static demo data so the board looks like a real gym.
+ * Every athlete surfaces as a uniform `ClientRow`, built from the same data their phone
+ * app reads and writes: adherence, current session, bodyweight, PRs, check-in and meet
+ * opt-ins. The roster is whatever the coach's account can see; nobody is hardcoded.
  *
  * A thin coach-side overlay (private note, program-due, city/competing flag)
  * persists in localStorage — that's the coach's own planning metadata, not the
@@ -83,12 +81,9 @@ export type ClientRow = {
   shared?: boolean; // in this coach's roster because another coach shared them (not owned)
   owned?: boolean; // this coach owns the athlete (can edit their program)
   nutrition?: boolean; // athlete also does nutrition → followed by the nutritionist
-  streak: number; // athlete's current logging streak (0 = none / demo)
+  streak: number; // athlete's current logging streak (0 = none)
   opts: MeetOpt[];
 };
-
-// The one athlete wired to the live athlete app (auth roster RS1203 = Renée).
-export const LIVE_ATHLETE_ID = "RS1203";
 
 // Real, cloud-synced athletes the coach owns (from app_profiles). The console
 // fills this after startCoachSync so getClients can turn each into a live row —
@@ -181,18 +176,7 @@ export function setCoach(athleteId: string, coachId: string) {
 }
 /** Coach toggles an athlete's meet entry (the only way to withdraw one). */
 export function toggleOpt(athleteId: string, compId: string, opted: boolean) {
-  // Every REAL (cloud-synced) athlete writes to their own data so the opt-in
-  // actually reaches their app — not just Renée. Only demo placeholders use the
-  // local overlay.
-  const isReal = athleteId === LIVE_ATHLETE_ID || realAthletes.some((a) => a.athleteId === athleteId);
-  if (isReal) coachSetOptIn(athleteId, compId, opted);
-  else {
-    // Demo athletes: keep the toggle in the overlay so the UI reflects the change.
-    const o = readOverlay() as Record<string, Overlay & { opts?: Record<string, boolean> }>;
-    const cur = o[athleteId] ?? {};
-    o[athleteId] = { ...cur, opts: { ...(cur as { opts?: Record<string, boolean> }).opts, [compId]: opted } };
-    writeOverlay(o);
-  }
+  coachSetOptIn(athleteId, compId, opted); // their own data, so it reaches their app
   emit();
 }
 
@@ -209,112 +193,6 @@ export function subscribeCoach(cb: () => void): () => void {
     listeners.delete(cb);
     unsubData();
   };
-}
-
-// --- static demo roster ------------------------------------------------------
-type Seed = Partial<ClientRow> & { name: string; coachId: string };
-const A = (s: Seed): ClientRow => ({
-  athleteId: s.athleteId ?? s.name.split(" ").map((w) => w[0]).join("").toUpperCase() + "00",
-  city: "—",
-  competing: false,
-  live: false,
-  block: "B1 W1",
-  session: { title: "Squat & Bench · Tue", detail: "not started" },
-  lastLogged: { what: "—", when: "—" },
-  adherence: 0,
-  due: { label: "—", sub: "", days: null },
-  checked: false,
-  rank: 500,
-  note: "",
-  ping: false,
-  bodyweight: { value: "—", delta: "", bars: [] },
-  prs: [],
-  prsNote: "Nothing beaten yet this block.",
-  checkin: { sleep: 5, nutrition: 5, stress: 5, motivation: 5, pain: 3 },
-  sessionNotes: { last: "", prev: "", week: "" },
-  message: "",
-  notes: [],
-  hideMaxes: false,
-  disabled: false,
-  streak: 0,
-  opts: [],
-  ...s,
-} as ClientRow);
-
-// Set false for the real trial: the roster becomes just Renée + accounts you
-// create, so you enter every athlete's info yourself (no placeholder names).
-const SHOW_DEMO_ATHLETES = false;
-const DEMO: ClientRow[] = [
-  A({
-    name: "Bram Deckmyn", athleteId: "BD1203", coachId: "noa", city: "Kachtem", competing: false,
-    block: "B1 W1", session: { title: "Squat & Bench · Tue", detail: "in progress · 4 / 12 sets" },
-    lastLogged: { what: "Deadlift session", when: "Tue 28 Jul" }, adherence: 62,
-    due: { label: "OVERDUE", sub: "block ended", days: -1, flagged: true }, ping: true, note: "",
-    bodyweight: { value: "60,9 kg", delta: "-0,5 kg over 8 weigh-ins", bars: [58, 62, 55, 70, 60, 48, 64, 40] },
-    checkin: { sleep: 5, nutrition: 5, stress: 2, motivation: 6, pain: 0 },
-    sessionNotes: {
-      last: "Right hip a bit tight on the second squat set, backed off to RPE 7.",
-      prev: "Slept badly, still hit every rep. Bar speed felt slow on the top set.",
-      week: "Belt notch changed, feels much better on the deadlift setup.",
-    },
-    message: "Can we move the Thursday session to Friday this week?",
-  }),
-  A({
-    name: "Zita Depoorter", athleteId: "ZD", coachId: "noa", city: "Handzame", competing: true,
-    block: "B2 W2", session: { title: "Deadlift · Thu", detail: "not started" },
-    lastLogged: { what: "Upper session", when: "Sun 26 Jul" }, adherence: 75,
-    due: { label: "5 DAYS", sub: "write week 3", days: 5 },
-  }),
-  A({
-    name: "Brendon de Wit", athleteId: "BW", coachId: "noa", city: "Diksmuide", competing: true,
-    block: "B3 W3", session: { title: "Bench · Wed", detail: "logged 9 / 9 sets" },
-    lastLogged: { what: "Deload lower", when: "Sat 25 Jul" }, adherence: 88,
-    due: { label: "10 DAYS", sub: "write week 4", days: 10 }, note: "Shift work — never program Thursdays.",
-  }),
-  A({ name: "Jess Clarysse", coachId: "noa", city: "Kortrijk", competing: true, block: "B1 W4", adherence: 81, due: { label: "3 DAYS", sub: "write week 5", days: 3 }, lastLogged: { what: "Squat session", when: "Fri 24 Jul" } }),
-  A({ name: "Miel Loonis", coachId: "noa", city: "Roeselare", block: "B2 W1", adherence: 69, due: { label: "8 DAYS", sub: "write week 2", days: 8 }, lastLogged: { what: "Full body", when: "Thu 23 Jul" } }),
-  A({ name: "Jonas Depaepe", coachId: "noa", city: "Ingelmunster", block: "B1 W2", adherence: 90, due: { label: "6 DAYS", sub: "write week 3", days: 6 }, lastLogged: { what: "Bench session", when: "Wed 29 Jul" } }),
-  A({ name: "Gauthier Verkinderen", coachId: "noa", city: "Izegem", competing: true, block: "B4 W1", adherence: 84, due: { label: "12 DAYS", sub: "write week 2", days: 12 }, lastLogged: { what: "Deadlift", when: "Tue 28 Jul" } }),
-  A({ name: "Dante Leerberghe", coachId: "noa", city: "Ardooie", block: "B1 W3", adherence: 58, due: { label: "OVERDUE", sub: "block ended", days: -1, flagged: true }, ping: true, lastLogged: { what: "Squat session", when: "Mon 20 Jul" } }),
-  A({ name: "Jana Dutordoir", coachId: "noa", city: "Wevelgem", competing: true, block: "B3 W2", adherence: 92, due: { label: "4 DAYS", sub: "write week 3", days: 4 }, lastLogged: { what: "Bench session", when: "Wed 29 Jul" } }),
-  A({ name: "Maxim Stepman", coachId: "noa", city: "Roeselare", block: "B2 W3", adherence: 77, due: { label: "9 DAYS", sub: "write week 4", days: 9 }, lastLogged: { what: "Upper session", when: "Sun 26 Jul" } }),
-  A({ name: "Wout Vanoutryve", coachId: "noa", city: "Menen", competing: true, block: "B1 W1", adherence: 71, due: { label: "7 DAYS", sub: "write week 2", days: 7 }, lastLogged: { what: "Full body", when: "Thu 23 Jul" } }),
-  A({ name: "Louis De Gruyter", coachId: "noa", city: "Torhout", block: "B2 W2", adherence: 66, due: { label: "OVERDUE", sub: "block ended", days: -1, flagged: true }, ping: true, lastLogged: { what: "Deadlift", when: "Fri 24 Jul" } }),
-  A({ name: "Alessie De Baets", coachId: "noa", city: "Lichtervelde", competing: true, block: "B3 W1", adherence: 85, due: { label: "11 DAYS", sub: "write week 2", days: 11 }, lastLogged: { what: "Squat session", when: "Tue 28 Jul" } }),
-  A({ name: "Phébe Verhamme", coachId: "noa", city: "Zonnebeke", block: "B1 W2", adherence: 73, due: { label: "5 DAYS", sub: "write week 3", days: 5 }, lastLogged: { what: "Bench session", when: "Wed 29 Jul" } }),
-  A({ name: "Dylan Vandenabeel", coachId: "noa", city: "Staden", block: "B2 W1", adherence: 60, due: { label: "OVERDUE", sub: "block ended", days: -1, flagged: true }, ping: true, lastLogged: { what: "Upper session", when: "Sat 25 Jul" } }),
-  A({ name: "Manon Geldof", coachId: "noa", city: "Hooglede", block: "B1 W3", adherence: 79, due: { label: "6 DAYS", sub: "write week 4", days: 6 }, lastLogged: { what: "Full body", when: "Thu 23 Jul" } }),
-  A({ name: "Emmanuel Debackere", coachId: "noa", city: "Moorslede", block: "B4 W2", adherence: 82, due: { label: "13 DAYS", sub: "write week 3", days: 13 }, lastLogged: { what: "Deadlift", when: "Mon 27 Jul" } }),
-  A({ name: "Jeroen Goethals", coachId: "noa", city: "Gits", block: "B2 W2", adherence: 68, due: { label: "OVERDUE", sub: "block ended", days: -1, flagged: true }, ping: true, lastLogged: { what: "Squat session", when: "Sun 19 Jul" } }),
-
-  // Mika Vankerckhove's athletes (from his hand-off list — not yet real accounts).
-  A({ name: "Brecht Colemont", coachId: "mika", city: "—", block: "—", adherence: 0, due: { label: "NEW", sub: "set up program", days: null } }),
-  A({ name: "Brent Vandeburie", coachId: "mika", city: "—", block: "—", adherence: 0, due: { label: "NEW", sub: "set up program", days: null } }),
-  A({ name: "Emmy Fonteyne", coachId: "mika", city: "—", block: "—", adherence: 0, due: { label: "NEW", sub: "set up program", days: null } }),
-  A({ name: "Guliano Pottier", coachId: "mika", city: "—", block: "—", adherence: 0, due: { label: "NEW", sub: "set up program", days: null } }),
-  A({ name: "Tim Heyrick", coachId: "mika", city: "—", block: "—", adherence: 0, due: { label: "NEW", sub: "set up program", days: null } }),
-  A({ name: "Charlotte Staelen", coachId: "mika", city: "—", block: "—", adherence: 0, due: { label: "NEW", sub: "set up program", days: null } }),
-];
-
-// Which meets each demo athlete is opted into (real athletes use their own data).
-const DEMO_OPTS: Record<string, string[]> = {
-  ZD: ["vk-subj-jun"], // Zita Depoorter
-  BW: ["vk-open"], // Brendon de Wit
-  JC00: ["vk-subj-jun", "vk-open"], // Jess Clarysse
-  GV00: ["wk-jun"], // Gauthier Verkinderen
-  JD00: ["wec", "vk-open"], // Jana Dutordoir
-  WV00: ["vk-subj-jun"], // Wout Vanoutryve
-  ADB00: ["vk-subj-jun", "bk-classic"], // Alessie De Baets
-};
-
-/** Build a demo athlete's opt list from the catalogue + seed + overlay changes. */
-function demoOpts(athleteId: string, overlayOpts?: Record<string, boolean>): MeetOpt[] {
-  const set = new Set(DEMO_OPTS[athleteId] ?? []);
-  if (overlayOpts) for (const [cid, on] of Object.entries(overlayOpts)) (on ? set.add(cid) : set.delete(cid));
-  return getSharedCompetitions()
-    .slice()
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .map((c) => ({ id: c.id, name: c.name, date: c.date, over: meetIsOver(c), level: c.level, opted: set.has(c.id) }));
 }
 
 // --- live athlete row --------------------------------------------------------
@@ -340,7 +218,7 @@ const hasRealLog = (day: DayLog | undefined) =>
   Object.values(day?.cardio ?? {}).some((c) => c.done || !!c.time || !!c.distance);
 
 /** Build a live ClientRow for any real, cloud-synced athlete from their model. */
-function liveRow(model: DashboardModel, overlay: Overlay, opt: { athleteId?: string; name?: string; city?: string; coachId?: string } = {}): ClientRow {
+function liveRow(model: DashboardModel, overlay: Overlay, opt: { athleteId: string; name: string; coachId: string }): ClientRow {
   const opts: MeetOpt[] = model.competitions
     .slice()
     .sort((a, b) => a.date.localeCompare(b.date))
@@ -348,18 +226,17 @@ function liveRow(model: DashboardModel, overlay: Overlay, opt: { athleteId?: str
   const lastMsg = model.notes.sent[0];
   const scores = model.checkin.scores;
   const bwBars = model.bwEntries.slice(-8).map((e) => e.kg);
-  const nameFromModel = model.athlete.firstName ? `${model.athlete.firstName[0]}${model.athlete.firstName.slice(1).toLowerCase()}` : "Athlete";
   return {
-    athleteId: opt.athleteId ?? LIVE_ATHLETE_ID,
-    name: opt.name ?? `${nameFromModel} Strauwen`,
+    athleteId: opt.athleteId,
+    name: opt.name,
     avatar: model.athlete.avatar,
-    city: opt.city ?? "—",
+    city: "—",
     competing: opts.some((o) => o.opted && !o.over), // a meet that is over no longer counts
-    coachId: opt.coachId ?? "noa",
+    coachId: opt.coachId,
     live: true,
     block: abbrevBlock(model.blockLabel),
     session: { title: model.todayCard.title, detail: soft(model.blockLabel).replace(" · ", ", ") },
-    lastLogged: lastLoggedOf(opt.athleteId ?? LIVE_ATHLETE_ID),
+    lastLogged: lastLoggedOf(opt.athleteId),
     adherence: parseInt(model.adherence.percent, 10) || 0,
     due: { label: "No program", sub: "write the first week", days: 0 }, // until withPlan() finds written weeks
     checked: false,
@@ -402,7 +279,7 @@ function isoToday(): string {
 
 /**
  * Overlay each row with real programming status from the coach's written weeks.
- * Athletes with no written program keep their authored due (demo filler) but
+ * Athletes with no written program keep "No program" but
  * still get a sensible sort key so the board can order by "needs a week".
  */
 function withPlan(r: ClientRow, today: string): ClientRow {
@@ -436,7 +313,7 @@ export function getClients(coachId?: string, opts?: { includeDisabled?: boolean 
 
   // Every real account this coach OWNS or has SHARED to them (cloud-synced live
   // rows from startCoachSync). This is the whole roster — no hardcoded athletes,
-  // so each coach sees only their own people (Renée included, via her coach link).
+  // so each coach sees only their own people.
   for (const a of realAthletes) {
     if (seen.has(a.athleteId)) continue;
     seen.add(a.athleteId);
@@ -453,14 +330,6 @@ export function getClients(coachId?: string, opts?: { includeDisabled?: boolean 
       owned: a.owned,
       nutrition: a.nutrition,
     });
-  }
-
-  // Demo placeholders (skip any that are now real accounts).
-  for (const d of SHOW_DEMO_ATHLETES ? DEMO : []) {
-    if (seen.has(d.athleteId)) continue;
-    const o = overlay[d.athleteId] as (Overlay & { opts?: Record<string, boolean> }) | undefined;
-    const opts = demoOpts(d.athleteId, o?.opts);
-    rows.push({ ...d, note: o?.note ?? d.note, hideMaxes: o?.hideMaxes ?? d.hideMaxes, disabled: o?.disabled ?? false, coachId: o?.coachId ?? d.coachId, opts, competing: d.competing || opts.some((x) => x.opted) });
   }
 
   const withPlans = rows.map((r) => withPlan(r, today));

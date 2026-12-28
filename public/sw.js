@@ -8,13 +8,22 @@
 
    Navigations + the app's HTML are network-first (a new deploy always wins);
    content-hashed assets are cache-first (immutable). Supabase is never cached. */
-const CACHE = "ssc-shell-v134";
-const SHELL = ["/", "/index.html", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png"];
+const CACHE = "ssc-shell-v135";
+const SHELL = ["/manifest.webmanifest", "/icon-192.png", "/icon-512.png"];
 
+// The page plus the exact JS/CSS it was built with, stored together: an update
+// either lands whole or not at all (then the previous version keeps working and
+// the browser tries again later), also on a bad connection in the gym.
 self.addEventListener("install", (e) => {
-  e.waitUntil(
-    caches.open(CACHE).then((c) => c.addAll(SHELL)).catch(() => {}).then(() => self.skipWaiting()),
-  );
+  e.waitUntil((async () => {
+    const page = await fetch("/index.html", { cache: "reload" });
+    if (!page.ok) throw new Error("no page");
+    const files = [...(await page.clone().text()).matchAll(/(?:src|href)="(\/assets\/[^"]+\.(?:js|css))"/g)].map((m) => m[1]);
+    const cache = await caches.open(CACHE);
+    await cache.addAll([...SHELL, ...files]);
+    await cache.put("/index.html", page);
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener("activate", (e) => {
@@ -61,28 +70,25 @@ self.addEventListener("fetch", (e) => {
   if (url.hostname.endsWith(".supabase.co")) return;
 
   // App navigations + HTML → network-first so a fresh deploy is picked up the
-  // moment the phone is online; fall back to the cached shell offline.
+  // moment the phone is online; offline, the page that was stored with its files.
   if (req.mode === "navigate" || (url.origin === self.location.origin && url.pathname.endsWith(".html"))) {
-    e.respondWith(
-      fetch(req)
-        .then((res) => {
-          const copy = res.clone();
-          if (res.ok) caches.open(CACHE).then((c) => c.put("/index.html", copy));
-          return res;
-        })
-        .catch(() => caches.match(req).then((hit) => hit || caches.match("/index.html"))),
-    );
+    e.respondWith(fetch(req).catch(() => caches.match("/index.html")));
     return;
   }
 
+  // Fonts: kept too, so the app looks the same offline.
+  const font = url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com";
+  if (url.origin !== self.location.origin && !font) return;
+
   // Content-hashed assets (JS/CSS/images/fonts) → cache-first; a new build has
-  // new filenames, so this never serves stale code.
+  // new filenames, so this never serves stale code. A file that is gone comes
+  // back as the page itself (see _redirects): never keep that.
   e.respondWith(
     caches.match(req).then((hit) =>
       hit ||
-      fetch(req).then((res) => {
+      (font ? fetch(req.url, { mode: "cors", credentials: "omit" }) : fetch(req)).then((res) => {
         const copy = res.clone();
-        if (res.ok && url.origin === self.location.origin) caches.open(CACHE).then((c) => c.put(req, copy));
+        if (res.ok && !(res.headers.get("content-type") || "").includes("text/html")) caches.open(CACHE).then((c) => c.put(req, copy));
         return res;
       }),
     ),

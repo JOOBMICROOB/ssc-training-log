@@ -1,106 +1,50 @@
 {
   "weekStartsOn": 1,
   "program": {
-    "blockName": "Base · GPP"
+    "blockName": ""
   },
   "athlete": {
-    "firstName": "RENÉE",
-    "welcomeSub": "Block 1 · week 1 — your next session is ready.",
+    "firstName": "ATHLETE",
+    "welcomeSub": "",
     "sex": "female",
-    "age": "24",
-    "goalClass": "69 KG",
-    "bodyweightTile": "68",
-    "trainingAge": "4 YR",
+    "age": "",
+    "goalClass": "",
+    "bodyweightTile": "—",
+    "trainingAge": "",
     "freeTeeUsed": false
   },
   "nextSession": {
-    "status": "Unfinished: Mon, Thu",
-    "title": "DEADLIFT & BENCH SESSION · FRIDAY"
+    "status": "",
+    "title": ""
   },
   "metrics": {
-    "setsDone": 44,
-    "setsTotal": 65,
-    "rpeDone": 29,
-    "rpeTotal": 42
+    "setsDone": 0,
+    "setsTotal": 0,
+    "rpeDone": 0,
+    "rpeTotal": 0
   },
-  "blockStart": "2026-08-03",
+  "blockStart": null,
   "bwRange": "all",
-  "bwEntries": [
-    {
-      "date": "2026-06-10",
-      "kg": 66.4
-    },
-    {
-      "date": "2026-06-17",
-      "kg": 67.0
-    },
-    {
-      "date": "2026-06-24",
-      "kg": 66.8
-    },
-    {
-      "date": "2026-07-01",
-      "kg": 67.6
-    },
-    {
-      "date": "2026-07-08",
-      "kg": 68.2
-    },
-    {
-      "date": "2026-07-15",
-      "kg": 67.4
-    },
-    {
-      "date": "2026-07-22",
-      "kg": 68.8
-    },
-    {
-      "date": "2026-07-29",
-      "kg": 68.2
-    },
-    {
-      "date": "2026-08-02",
-      "kg": 68.0
-    }
-  ],
+  "bwEntries": [],
   "totals": {
-    "gym": "330",
-    "gymDelta": "+12,5 kg since starting",
+    "gym": "—",
+    "gymDelta": "",
     "comp": "—",
     "compNote": "First competition still to come"
   },
-  "prs": [
-    {
-      "lift": "SQUAT",
-      "value": "105",
-      "date": "Jun 2026",
-      "delta": "+5"
-    },
-    {
-      "lift": "BENCH PRESS",
-      "value": "80",
-      "date": "Jul 2026",
-      "delta": "+2,5"
-    },
-    {
-      "lift": "DEADLIFT",
-      "value": "145",
-      "date": "Jul 2026",
-      "delta": "+5"
-    }
-  ],
+  "prs": [],
   "gl": {
-    "current": "68,2",
-    "best": "68,9",
-    "goal": "75,0",
-    "note": "GL points from 330 kg at 68 kg bodyweight. Best set at the May meet."
+    "current": "—",
+    "best": "—",
+    "goal": "",
+    "note": ""
   },
   "bodyweight": {
-    "value": "68 kg",
-    "classLabel": "−69 kg class",
-    "note": "1 kg under the limit",
-    "tooltip": "68 kg",
-    "inputValue": "68"
+    "value": "",
+    "classLabel": "",
+    "note": "",
+    "tooltip": "",
+    "inputValue": ""
   },
   "coach": {
     "name": "NOA DEPAEPE",

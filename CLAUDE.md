@@ -58,8 +58,15 @@ athletes are Dutch.
 - Gyms: machine / cable / dumbbell work is tracked per gym (`lib/program/gyms.ts`);
   barbell work never. Placeholders stay generic ("Gym name", "City").
 - Builder RPE helper: `lib/calc/rpeChart.ts` (Noa's chart, ±4%, rounded to 2.5).
-- The coach's program is ONE page (viewer + builder): `src/app/coach/ProgramPage.tsx`
-  (saving, undo, publishing), `ProgramWeek.tsx` (week/day/exercise, edited in place),
+- Everything that makes training heavier (Progress button, "+ Week", copy, deload, RPE per
+  week) goes through `src/app/coach/progression.ts` (pure, tested): RPE stops at 10, loads
+  round to 2.5, ranges stay ranges, an AMRAP's `value` is a LOAD, logged days are skipped.
+- Meet names are the official ones: never translate or shorten them (`lib/data/meets.ts`).
+- Roles: only the SQL editor can make a coach / nutritionist (migration 0020).
+- The coach console is a lazy chunk (`App.tsx`); `public/sw.js` stores the page together
+  with its JS/CSS, so an update lands whole or not at all.
+- The coach's program is ONE page (viewer + builder): `src/app/coach/ProgramPage.tsx` (opens on
+  the running week, one week at a time; saving, undo, publishing), `ProgramWeek.tsx` (week/day/exercise, edited in place),
   `ProgramModals.tsx`. What an edit does lives in `programOps.ts` as pure, tested
   functions; what is shown (sync status, logged numbers) in `programView.ts`. Always
   publish through `toApp`, so the week's pain alternative goes along. `readOnly` = the

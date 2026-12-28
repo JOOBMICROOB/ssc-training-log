@@ -12,8 +12,7 @@ import {
 import { weekState, WEEK_STATE_LABEL } from "./coachStats";
 import { bestLabel, loggedDatesForWeek, type ExBest } from "../../lib/data/athleteData";
 import { fmtKg } from "../../lib/calc/records";
-import { rpeLoadRange } from "../../lib/calc/rpeChart";
-import { inferLift, nameInLiftFamily } from "../../lib/program/deriveRecords";
+import { chartFor, liftOf, mapNumbers, type Step } from "./progression";
 import { soft } from "../athlete/softText";
 import { DiffLine } from "./DiffLine";
 import { ExDetail } from "./ExDetail";
@@ -22,7 +21,7 @@ import { Menu, MenuItem, MenuLine } from "./Menu";
 
 /** One week of the program page: the review view, and (for a coach) every edit in the same place. */
 
-export type Layout = "rows" | "cols"; // rows = weeks stacked, days across · cols = weeks across, days stacked
+export type Layout = "one" | "rows" | "cols"; // one week at a time · rows = weeks stacked, days across · cols = weeks across, days stacked
 export type Drop = { weekId: string; loc: Loc; before: string | null };
 export const DRAG = "application/x-ssc";
 
@@ -31,7 +30,8 @@ export type Api = {
   open: (r: RowRef | null) => void;
   patch: (r: RowRef, patch: Partial<ExRow>) => void;
   named: (r: RowRef) => void;
-  ramped: (r: RowRef, field: "value" | "suggest") => void;
+  /** A field was left with another value: let what depends on it follow (chart load, auto-ramp). */
+  settled: (r: RowRef, before: ExRow, field: "reps" | "value" | "suggest") => void;
   suggest: (r: RowRef, value: string) => void;
   rpeMode: (r: RowRef, name: string, mode: RpeMode) => void;
   across: (r: RowRef) => void;
@@ -61,18 +61,19 @@ export type Api = {
   clearLogs: (weekId: string) => void;
   removeWeek: (weekId: string) => void;
   publish: (weekId: string) => void;
+  step: (weekId: string, step: Step) => void;
+  progress: (weekId: string, tab: "step" | "weeks") => void;
+  autoRamp: () => void;
 };
 export type ProgramCtx = {
   api: Api | null; // null = read-only (the nutritionist)
   athleteId: string; athleteName: string; live: boolean;
   bests: Map<string, ExBest> | null;
   oneRm: Record<string, number>;
-  diffs: boolean; maxes: boolean; ranges: boolean; suggest: boolean;
+  diffs: boolean; maxes: boolean; suggest: boolean; ramp: boolean;
 };
 export const ProgramContext = createContext<ProgramCtx>(null!);
 const useProgram = () => useContext(ProgramContext);
-
-export const REP_RANGES = ["2-4", "4-6", "6-8", "8-10", "8-12", "10-12", "12-15", "15-20"];
 
 /* ------------------------------------------------------------------- fields --- */
 function Field({ label, wide, children }: { label: string; wide?: boolean; children: ReactNode }) {
@@ -91,117 +92,181 @@ function Txt({ value, onChange, onDone, ...rest }: { value: string; onChange: (v
   );
 }
 
-/* ---------------------------------------------------------- editing one exercise --- */
-function RowEditor({ at, row, rows, full, done, lastWeek }: { at: RowRef; row: ExRow; rows: ExRow[]; full: boolean; done: boolean; lastWeek: string | null }) {
-  const { api, athleteName, bests, live, oneRm, ranges } = useProgram();
+/* ------------------------------------------- sets, reps, load: always in reach --- */
+/** Shows a short word, opens the full list. */
+function Pick({ value, text, label, className = "", onChange, children }: { value: string; text: string; label: string; className?: string; onChange: (v: string) => void; children: ReactNode }) {
+  return <span className={`cc-pick ${className}`}>{text}<select aria-label={label} title={label} value={value} onChange={(e) => onChange(e.target.value)}>{children}</select></span>;
+}
+const UNIT: Record<string, string> = { rpe: "RPE", percent: "%", fixed: "kg", failure: "to failure", seconds: "sec", backoff: "% off top", linkpct: "% off", amrap: "kg" };
+const UNIT_STEP: Record<string, number> = { rpe: 0.5, percent: 2.5, fixed: 2.5, seconds: 5, backoff: 2.5, linkpct: 2.5, amrap: 2.5 };
+const kindOf = (r: ExRow) => (isAmrapReps(r.reps) ? "amrap" : r.intensity === "load" ? "fixed" : r.intensity);
+
+/**
+ * The prescription itself is the form: type over a number, ↑ ↓ to step it, Tab to the
+ * next number, Enter to the same number of the next exercise.
+ */
+function Quick({ at, row, full }: { at: RowRef; row: ExRow; full: boolean }) {
+  const a = useProgram().api!;
+  const before = useRef(row);
   const box = useRef<HTMLDivElement>(null);
+  const kind = kindOf(row);
+  const set = (patch: Partial<ExRow>) => a.patch(at, patch);
+  // An AMRAP's number is a load: an RPE that was there becomes the goal RPE instead.
+  const toAmrap = () => { if (kind !== "amrap") set({ reps: AMRAP_REPS, intensity: "rpe", value: kind === "fixed" ? row.value : "", goalRpe: kind === "rpe" ? row.value : row.goalRpe }); };
+  const fromAmrap = (intensity: IntensityType, reps: string) => set({ reps, intensity, value: intensity === "fixed" ? row.value : intensity === "rpe" ? row.goalRpe ?? "" : "", goalRpe: undefined });
+  const step = (field: "sets" | "reps" | "value", up: number) => {
+    if (field === "sets") return set({ sets: Math.max(1, row.sets + up) });
+    if (field === "reps") return kind === "amrap" ? undefined : set({ reps: mapNumbers(row.reps, (n) => Math.max(1, n + up)) });
+    set({ value: mapNumbers(row.value, (n) => Math.max(0, Math.min(kind === "rpe" ? 10 : Infinity, n + up * UNIT_STEP[kind]))) });
+  };
+  const field = (name: "sets" | "reps" | "value", label: string, value: string, change: (v: string) => void) => (
+    <input
+      data-q={name} aria-label={label} title={`${label} (↑ ↓ to change, Enter for the next exercise)`} autoComplete="off" inputMode={name === "reps" ? "text" : "decimal"}
+      value={value} placeholder="–" style={{ width: `calc(${Math.max(1, value.length)}ch + 16px)` }}
+      onChange={(e) => change(e.target.value)}
+      onFocus={(e) => { before.current = row; e.target.select(); }}
+      onBlur={() => { if (name !== "sets" && before.current[name] !== row[name]) a.settled(at, before.current, name); }}
+      onKeyDown={(e) => {
+        const el = e.currentTarget;
+        if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); step(name, e.key === "ArrowUp" ? 1 : -1); requestAnimationFrame(() => el.select()); }
+        else if (e.key === "Escape") el.blur();
+        else if (e.key === "Enter") {
+          e.preventDefault();
+          e.stopPropagation(); // not "done" with the opened exercise
+          const all = [...(el.closest(".cc-wk-block")?.querySelectorAll<HTMLElement>(`[data-q="${name}"]`) ?? [])];
+          const next = all[all.indexOf(el) + (e.shiftKey ? -1 : 1)];
+          if (next) next.focus(); else el.blur();
+        }
+      }}
+    />
+  );
+  return (
+    <div ref={box} className="cc-q" data-kind={kind} onClick={(e) => e.stopPropagation()}>
+      {field("sets", "Sets", String(row.sets), (v) => set({ sets: Math.max(1, Math.round(Number(v)) || 1) }))}
+      {kind !== "seconds" && <><i>×</i>{field("reps", "Reps", row.reps, (v) => (/^\s*a/i.test(v) ? toAmrap() : kind === "amrap" ? fromAmrap("rpe", v.replace(/[a-z]/gi, "")) : set({ reps: v })))}</>}
+      <span className="cc-q-load">
+        {kind !== "failure" && field("value", kind === "rpe" ? "RPE" : kind === "percent" ? "% of 1RM" : kind === "seconds" ? "Seconds" : kind === "backoff" || kind === "linkpct" ? "% lighter" : "Load in kg", row.value, (v) => set({ value: v }))}
+        <Pick
+          className="cc-q-unit" label="Work by" value={kind} text={UNIT[kind]}
+          onChange={(k) => {
+            if (k === "amrap") toAmrap();
+            else if (kind === "amrap") fromAmrap(k as IntensityType, "5");
+            else set({ intensity: k as IntensityType, value: "" }); // an RPE is no load and a load no RPE
+            if (k === "linkpct") a.open(at);
+            else requestAnimationFrame(() => box.current?.querySelector<HTMLInputElement>('[data-q="value"]')?.focus());
+          }}
+        >
+          <option value="rpe">RPE</option><option value="fixed">Load in kg</option><option value="percent">% of 1RM</option><option value="failure">To failure</option><option value="amrap">AMRAP with a load</option><option value="seconds">Seconds</option>
+          {(full || kind === "backoff" || kind === "linkpct") && <><option value="backoff">% off the top set</option><option value="linkpct">% off another exercise</option></>}
+        </Pick>
+      </span>
+      {kind === "amrap" && row.goalRpe && <span className="cc-q-more">goal RPE {row.goalRpe}</span>}
+      {row.suggest?.trim() && <span className="cc-q-more">~{row.suggest.trim()} kg</span>}
+    </div>
+  );
+}
+function SchemePick({ at, row, full }: { at: RowRef; row: ExRow; full: boolean }) {
+  const a = useProgram().api!;
+  return (
+    <span onClick={(e) => e.stopPropagation()}>
+      <Pick
+        className="cc-view-ex-scheme" label="Type of set" value={row.scheme} text={row.scheme || "Type"}
+        onChange={(scheme) => a.patch(at, {
+          scheme,
+          ...(scheme === "Timed" ? { intensity: "seconds" as IntensityType, value: row.intensity === "seconds" ? row.value : "" }
+            : full && scheme === "Auto backdown" ? { intensity: "backoff" as IntensityType, value: row.intensity === "backoff" ? row.value : "10" } : {}),
+        })}
+      >
+        {!SCHEMES.includes(row.scheme as (typeof SCHEMES)[number]) && <option value={row.scheme}>{row.scheme || "—"}</option>}
+        {SCHEMES.map((x) => <option key={x} value={x}>{x}</option>)}
+      </Pick>
+    </span>
+  );
+}
+
+/* ---------------------------------------------- the rest of an exercise, on a click --- */
+const MORE_KEY = "ssc.coach.exerciseMore";
+function RowEditor({ at, row, rows, full, done, lastWeek, children }: { at: RowRef; row: ExRow; rows: ExRow[]; full: boolean; done: boolean; lastWeek: string | null; children: ReactNode }) {
+  const { api, athleteName, bests, live, oneRm } = useProgram();
+  const box = useRef<HTMLDivElement>(null);
+  const before = useRef(row);
+  const [more, setMore] = useState(() => localStorage.getItem(MORE_KEY) === "1");
   const a = api!;
   const set = (patch: Partial<ExRow>) => a.patch(at, patch);
   const i = rows.indexOf(row);
-  const amrap = isAmrapReps(row.reps);
-  const type = row.intensity === "load" ? "fixed" : row.intensity;
+  const kind = kindOf(row);
 
   useEffect(() => {
-    const first = box.current?.querySelector<HTMLInputElement>(row.name && row.name !== "NEW EXERCISE" ? "[data-value]" : "[data-name]") ?? box.current?.querySelector<HTMLInputElement>("[data-sets]");
-    first?.focus({ preventScroll: true });
+    const blank = !row.name || row.name === "NEW EXERCISE";
+    (blank ? box.current?.querySelector<HTMLElement>("[data-name]") : box.current)?.focus({ preventScroll: true });
     box.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  // Leave the field first, so what depends on a finished value (database, ramp) still runs.
+  // Leave the field first, so what depends on a finished value (database, chart, ramp) still runs.
   const close = () => { (document.activeElement as HTMLElement | null)?.blur(); a.open(null); };
 
-  // Squat / bench / deadlift by name, variations included: they run off that lift's 1RM.
-  const lift = inferLift(row.name) ?? (["squat", "bench", "deadlift"] as const).find((l) => nameInLiftFamily(row.name, l)) ?? null;
+  const lift = liftOf(row.name);
   const rm = lift ? oneRm[lift] || 0 : 0;
-  const chart = type === "rpe" && !amrap && rm ? rpeLoadRange(rm, row.reps, row.value) : null;
+  const chart = chartFor(row, oneRm);
   const chartWhy = !lift
     ? "Only for squat, bench and deadlift (it needs their 1RM)"
     : !rm ? `No ${lift} 1RM on ${athleteName}'s profile yet. Set it under Current PRs`
     : !chart ? "Not on the RPE chart (1–12 reps, RPE 6–10)"
     : `1RM ${String(rm).replace(".", ",")} kg × ${String(Math.round(chart.pct * 10) / 10).replace(".", ",")}%, −4% / +4%, rounded to 2.5`;
   const pct = parseFloat(row.value.replace(",", "."));
-  const pctKg = type === "percent" && row.mainLift && oneRm[row.mainLift] && isFinite(pct) ? `${Math.round((pct / 100) * oneRm[row.mainLift] / 2.5) * 2.5} kg` : "";
-
-  const valueLabel = amrap ? "Load (kg)" : { rpe: "RPE", percent: "% of 1RM", fixed: "Load (kg)", load: "Load (kg)", seconds: "Seconds", backoff: "% off top set", linkpct: "% off", failure: "" }[type];
-  const canSuggest = !amrap && (type === "rpe" || type === "percent" || type === "failure");
+  const pctKg = kind === "percent" && rm && isFinite(pct) ? `${Math.round((pct / 100) * rm / 2.5) * 2.5} kg` : "";
 
   return (
     <div
-      ref={box} className="cc-edit"
-      onKeyDown={(e) => { const t = (e.target as HTMLElement).tagName; if (e.key === "Escape" || (e.key === "Enter" && t === "INPUT")) { e.preventDefault(); close(); } }}
+      ref={box} className="cc-edit" tabIndex={-1}
+      onKeyDown={(e) => {
+        const t = e.target as HTMLElement;
+        if (e.key === "Enter" && t.hasAttribute("data-name")) { // named: on to the sets
+          e.preventDefault(); t.blur();
+          box.current?.closest(".cc-view-ex")?.querySelector<HTMLElement>('[data-q="sets"]')?.focus();
+        } else if (e.key === "Escape" || (e.key === "Enter" && t.tagName === "INPUT")) { e.preventDefault(); close(); }
+      }}
     >
       <Txt className="cc-in cc-edit-name" data-name aria-label="Exercise name" placeholder="Exercise name" list="ex-db" value={row.name} onChange={(v) => set({ name: v.toUpperCase() })} onDone={() => a.named(at)} />
+      {children}
       {done && <p className="cc-edit-note">Already logged: a change here only reaches {athleteName}'s app if you overwrite the week.</p>}
-      <div className="cc-edit-grid">
-        <Field label="Sets"><Txt data-sets type="number" min={1} value={String(row.sets)} onChange={(v) => set({ sets: Math.max(1, Math.round(Number(v)) || 1) })} /></Field>
-        <Field label="Reps">
-          {ranges || amrap || row.scheme === "Accessory" ? (
-            <select className="cc-in" value={row.reps} onChange={(e) => set({ reps: e.target.value, ...(e.target.value === AMRAP_REPS ? { intensity: "rpe" as IntensityType } : {}) })}>
-              {!REP_RANGES.includes(row.reps) && !amrap && <option value={row.reps}>{row.reps || "—"}</option>}
-              {REP_RANGES.map((r) => <option key={r} value={r}>{r}</option>)}
-              <option value={AMRAP_REPS}>AMRAP</option>
-            </select>
-          ) : <Txt list="reps-opts" value={row.reps} onChange={(v) => set({ reps: v })} />}
-        </Field>
-        {!amrap && (
-          <Field label="Work by">
-            <select className="cc-in" value={type} onChange={(e) => set({ intensity: e.target.value as IntensityType, ...(e.target.value === "failure" ? { value: "" } : {}) })}>
-              <option value="rpe">RPE</option><option value="percent">% 1RM</option><option value="fixed">Load</option><option value="failure">To failure</option><option value="seconds">Seconds</option>
-              {full && <><option value="backoff">Back-off %</option><option value="linkpct">Linked %</option></>}
-            </select>
-          </Field>
-        )}
-        {valueLabel && <Field label={valueLabel}><Txt data-value list={type === "rpe" && !amrap ? "rpe-opts" : undefined} inputMode="decimal" value={row.value} onChange={(v) => set({ value: v })} onDone={() => full && a.ramped(at, "value")} /></Field>}
-        {amrap && <Field label="Goal RPE"><Txt list="rpe-opts" value={row.goalRpe ?? ""} onChange={(v) => set({ goalRpe: v })} /></Field>}
-      </div>
-      {type === "linkpct" && (
-        <Field label="Comes off the top set of" wide>
+      {kind === "linkpct" && (
+        <Field label="Lighter than" wide>
           <select className="cc-in" value={row.linkEi ?? ""} onChange={(e) => set({ linkEi: e.target.value === "" ? undefined : Number(e.target.value) })}>
             <option value="">Choose an exercise</option>
             {rows.slice(0, i).map((o, oi) => <option key={o.id} value={oi}>{soft(o.name) || `Exercise ${oi + 1}`}</option>)}
           </select>
         </Field>
       )}
-      {canSuggest && (
+      {kind === "amrap" && <Field label="Goal RPE" wide><Txt className="cc-in cc-in-left" inputMode="decimal" placeholder="Optional" value={row.goalRpe ?? ""} onChange={(v) => set({ goalRpe: v })} /></Field>}
+      {(kind === "rpe" || kind === "percent" || kind === "failure") && (
         <Field label="Suggested load (kg)" wide>
           <span className="cc-edit-sug">
-            <Txt value={row.suggest ?? ""} placeholder={pctKg || "Optional"} onChange={(v) => set({ suggest: v })} onDone={() => full && a.ramped(at, "suggest")} />
-            {type === "rpe" && <button type="button" className="cc-xbtn" disabled={!chart} title={chartWhy} onClick={() => chart && set({ suggest: chart.text })}>{chart ? `Use ${chart.text}` : "RPE chart"}</button>}
+            <Txt value={row.suggest ?? ""} placeholder={pctKg || "Optional"} onFocus={() => { before.current = row; }} onChange={(v) => set({ suggest: v })} onDone={() => a.settled(at, before.current, "suggest")} />
+            {kind === "rpe" && <button type="button" className="cc-xbtn" disabled={!chart} title={chartWhy} onClick={() => chart && set({ suggest: chart.text })}>{chart ? `Use ${chart.text}` : "RPE chart"}</button>}
           </span>
         </Field>
       )}
+      <Field label="Cue" wide><Txt className="cc-in cc-in-left" placeholder="Optional" value={row.cue} onChange={(v) => set({ cue: v })} /></Field>
       {lastWeek && <p className="cc-edit-last"><span>Last week</span>{lastWeek}</p>}
-      <div className="cc-edit-grid cc-edit-two">
-        <Field label="Type of set">
-          <select
-            className="cc-in" value={row.scheme}
-            onChange={(e) => set({
-              scheme: e.target.value,
-              ...(e.target.value === "Timed" ? { intensity: "seconds" as IntensityType, value: row.intensity === "seconds" ? row.value : "" }
-                : full && e.target.value === "Auto backdown" ? { intensity: "backoff" as IntensityType, value: row.intensity === "backoff" ? row.value : "10" } : {}),
-            })}
-          >
-            {!SCHEMES.includes(row.scheme as (typeof SCHEMES)[number]) && <option value={row.scheme}>{row.scheme || "—"}</option>}
-            {SCHEMES.map((s) => <option key={s} value={s}>{s}</option>)}
-          </select>
-        </Field>
-        <Field label="Athlete logs RPE">
-          <select className="cc-in" value={row.rpeMode ?? "auto"} onChange={(e) => a.rpeMode(at, row.name, e.target.value as RpeMode)}>
+      {more && <>
+        <Field label="Video link" wide><Txt className="cc-in cc-in-left" placeholder="Optional" value={row.video} onChange={(v) => set({ video: v })} /></Field>
+        <Field label="Athlete logs RPE" wide>
+          <select className="cc-in cc-in-left" value={row.rpeMode ?? "auto"} onChange={(e) => a.rpeMode(at, row.name, e.target.value as RpeMode)}>
             {RPE_MODES.map((m) => <option key={m} value={m}>{m === "auto" ? `Auto (${rpeSummary(row)})` : RPE_MODE_LABEL[m]}</option>)}
           </select>
         </Field>
-      </div>
-      <Field label="Cue" wide><Txt className="cc-in cc-in-left" placeholder="Optional" value={row.cue} onChange={(v) => set({ cue: v })} /></Field>
-      <Field label="Video link" wide><Txt className="cc-in cc-in-left" placeholder="Optional" value={row.video} onChange={(v) => set({ video: v })} /></Field>
-      {live && bests && <ExDetail name={row.name} bests={bests} />}
+        {live && bests && <ExDetail name={row.name} bests={bests} />}
+      </>}
       <div className="cc-edit-foot">
         <button type="button" title="Move up" aria-label="Move up" disabled={i === 0} onClick={() => a.nudge(at, -1)}><Icon name="down" className="sm cc-flip" /></button>
         <button type="button" title="Move down" aria-label="Move down" disabled={i === rows.length - 1} onClick={() => a.nudge(at, 1)}><Icon name="down" className="sm" /></button>
         <button type="button" title="Duplicate" aria-label="Duplicate" onClick={() => a.dup(at)}><Icon name="copy" className="sm" /></button>
+        {full && <button type="button" title="Change this exercise in other weeks" aria-label="Change in other weeks" onClick={() => a.across(at)}><Icon name="cal" className="sm" /></button>}
         <button type="button" title="Remove" aria-label="Remove" className="cc-edit-bin" onClick={() => a.remove(at)}><Icon name="bin" className="sm" /></button>
+        <button type="button" title="Video, RPE logging and rep maxes" aria-label="More" aria-expanded={more} onClick={() => { try { localStorage.setItem(MORE_KEY, more ? "0" : "1"); } catch { /* ignore */ } setMore(!more); }}><Icon name="more" className="sm" /></button>
         <button type="button" className="cc-mini cc-mini-solid" onClick={close}>Done</button>
       </div>
-      {full && <button type="button" className="cc-xbtn cc-edit-across" title="Ramp this number from the first to the last week, or copy this exercise to every later week" onClick={() => a.across(at)}>Change in other weeks</button>}
     </div>
   );
 }
@@ -218,12 +283,18 @@ function ExItem({ ex, at, rows, editing, before, showDiff, diff, prevName, done,
   const mark = showDiff && diff ? (diff.isNew ? " cc-diff-new" : diff.changed ? " cc-diff-changed" : "") : "";
   const best = maxes && bests ? bestLabel(ex.name, ex.mainLift, bests) : "";
   const open = () => api!.open(at);
+  const full = !!at && !("pain" in at.loc) && !at.loc.alt;
+  // While a number is being edited the card must not start dragging under the mouse.
+  const [typing, setTyping] = useState(false);
+  // The quick line already says what is planned, so the sets are only worth a line once logged.
+  const showSets = ex.sets.length > 0 && (!canEdit || ex.sets.some((x) => x.loggedKg != null || x.repsDone != null || x.note));
 
   return (
     <div
       data-mg={ex.colorGroup}
       className={`cc-view-ex${mark}${canEdit && !editing ? " cc-can-edit" : ""}${editing ? " cc-editing" : ""}${dragging ? " cc-dragging" : ""}${before ? " cc-drop-line" : ""}`}
-      draggable={canEdit && !editing}
+      draggable={canEdit && !editing && !typing}
+      onFocus={(e) => setTyping(/^(INPUT|SELECT)$/.test((e.target as HTMLElement).tagName))} onBlur={() => setTyping(false)}
       onDragStart={(e) => { e.dataTransfer.setData(DRAG, JSON.stringify({ row: at })); e.dataTransfer.effectAllowed = "copyMove"; setDragging(true); }}
       onDragEnd={() => { setDragging(false); api?.hover(null); }}
       onDragOver={canEdit ? (e) => {
@@ -233,19 +304,23 @@ function ExItem({ ex, at, rows, editing, before, showDiff, diff, prevName, done,
       } : undefined}
       onClick={canEdit && !editing ? open : undefined}
     >
-      {editing && at && ex.row ? (
-        <RowEditor at={at} row={ex.row} rows={rows} full={!("pain" in at.loc) && !at.loc.alt} done={!!done} lastWeek={lastWeek?.() ?? null} />
-      ) : (
+      {!(editing && canEdit) && (
         <div className="cc-view-ex-head">
           {canEdit ? (
-            <button type="button" className="cc-view-ex-name cc-view-ex-toggle" title="Edit this exercise" onClick={(e) => { e.stopPropagation(); open(); }}>{soft(ex.name) || "Unnamed exercise"}</button>
+            <button type="button" className="cc-view-ex-name cc-view-ex-toggle" title="More about this exercise" onClick={(e) => { e.stopPropagation(); open(); }}>{soft(ex.name) || "Unnamed exercise"}</button>
           ) : live && bests ? (
             <button type="button" className="cc-view-ex-name cc-view-ex-toggle" aria-expanded={history} onClick={() => setHistory((v) => !v)} title="Show rep maxes and the last session logged">
               <span className="cc-exd-caret">{history ? "▾" : "▸"}</span>{soft(ex.name)}
             </button>
           ) : <span className="cc-view-ex-name">{soft(ex.name)}</span>}
-          <span className="cc-view-ex-scheme">{ex.scheme}</span>
+          {canEdit ? <SchemePick at={at!} row={ex.row!} full={full} /> : <span className="cc-view-ex-scheme">{ex.scheme}</span>}
         </div>
+      )}
+      {canEdit && !editing && <Quick at={at!} row={ex.row!} full={full} />}
+      {canEdit && editing && (
+        <RowEditor at={at!} row={ex.row!} rows={rows} full={full} done={!!done} lastWeek={lastWeek?.() ?? null}>
+          <div className="cc-q-row"><Quick at={at!} row={ex.row!} full={full} /><SchemePick at={at!} row={ex.row!} full={full} /></div>
+        </RowEditor>
       )}
       {!editing && ex.row?.cue && <div className="cc-view-cue">{ex.row.cue}</div>}
       {ex.skipped != null && <div className="cc-skip-badge" title="The athlete marked this exercise as not done">Not done{ex.skipped ? `, ${SKIP_LABEL[ex.skipped] ?? ex.skipped}` : ""}</div>}
@@ -263,7 +338,7 @@ function ExItem({ ex, at, rows, editing, before, showDiff, diff, prevName, done,
       )}
       {history && bests && !editing && <ExDetail name={ex.name} bests={bests} />}
       {showDiff && diff && <DiffLine d={diff} prevName={prevName} />}
-      {ex.sets.length > 0 ? (
+      {showSets && (
         <div className="cc-view-sets">
           {ex.sets.map((s, si) => (
             <div key={si}>
@@ -280,9 +355,8 @@ function ExItem({ ex, at, rows, editing, before, showDiff, diff, prevName, done,
             </div>
           ))}
         </div>
-      ) : ex.row && !editing && (
-        <div className="cc-vs-target cc-view-line">{ex.row.sets} × {setLine(ex.row.intensity === "seconds" || isAmrapReps(ex.row.reps) ? "" : ex.row.reps, rowTarget(ex.row))}</div>
       )}
+      {!ex.sets.length && ex.row && !canEdit && <div className="cc-vs-target cc-view-line">{ex.row.sets} × {setLine(ex.row.intensity === "seconds" || isAmrapReps(ex.row.reps) ? "" : ex.row.reps, rowTarget(ex.row))}</div>}
     </div>
   );
 }
@@ -452,10 +526,34 @@ function DayCard({ dv, week, prevWeek, editing, drop, onPlan }: { dv: ViewDay; w
 }
 
 /* ----------------------------------------------------------------- one week --- */
+/** Make the whole week heavier in one click; everything finer is one step further. */
+function ProgressMenu({ week }: { week: Week }) {
+  const { api, ramp } = useProgram();
+  const a = api!;
+  const quick: [string, Step][] = [["+0.5 RPE", { rpe: 0.5 }], ["+1 RPE", { rpe: 1 }], ["+2.5 kg", { kg: 2.5 }], ["+3% load", { pct: 3 }]];
+  return (
+    <Menu className="cc-xbtn cc-wk-prog" title="Progress this week" button={<><Icon name="up" className="sm" />Progress</>}>
+      {(close) => {
+        const go = (fn: () => void) => () => { close(); fn(); };
+        return <>
+          <div className="cc-menu-quick">
+            <span>Everything in {soft(week.name).toLowerCase()}</span>
+            <div>{quick.map(([text, step]) => <button key={text} type="button" onClick={go(() => a.step(week.id, step))}>{text}</button>)}</div>
+            <small>Loads round to 2.5 kg, an RPE stops at 10.</small>
+          </div>
+          <MenuLine />
+          <MenuItem icon="edit" hint="Any amount, per lift, for this week or the ones after it" onClick={go(() => a.progress(week.id, "step"))}>Fine-tune</MenuItem>
+          <MenuItem icon="cal" hint="Set the RPE of every week at once" onClick={go(() => a.progress(week.id, "weeks"))}>RPE for the whole block</MenuItem>
+          <MenuItem checked={ramp} hint="Change a later week and the ones before it fill in" onClick={go(() => a.autoRamp())}>Auto-ramp while editing</MenuItem>
+        </>;
+      }}
+    </Menu>
+  );
+}
 export const WeekBlock = memo(function WeekBlock({ week, prevWeek, current, layout, open, editing, drop, rev }: {
   week: Week; prevWeek: Week | null; current: boolean; layout: Layout; open: boolean; editing: RowRef | null; drop: Drop | null; rev: number;
 }) {
-  const { api, athleteId, athleteName, live, diffs } = useProgram();
+  const { api, athleteId, live, diffs } = useProgram();
   const cols = layout === "cols";
   const [planOnly, setPlanOnly] = useState<Set<number>>(new Set());
   const [renaming, setRenaming] = useState(false);
@@ -507,13 +605,14 @@ export const WeekBlock = memo(function WeekBlock({ week, prevWeek, current, layo
           </div>
         </div>
         <div className="cc-wk-act">
-          {api && sync !== "synced" && training.length > 0 && <button type="button" className={`cc-mini${sync === "stale" ? " cc-mini-solid" : ""}`} onClick={() => api.publish(week.id)}>Publish</button>}
+          {api && training.length > 0 && <ProgressMenu week={week} />}
+          {api && sync !== "synced" && sync !== "stale" && training.length > 0 && <button type="button" className="cc-mini cc-mini-solid" onClick={() => api.publish(week.id)}>Publish</button>}
           {api && (
             <Menu title={`${soft(week.name)} options`} button={<Icon name="more" />}>
               {(close) => {
                 const go = (fn: () => void) => () => { close(); fn(); };
                 return <>
-                  {(sync === "synced" || !training.length) && <MenuItem icon="share" onClick={go(() => api.publish(week.id))}>{sync === "synced" ? "Publish again" : "Publish"}</MenuItem>}
+                  {(sync === "synced" || sync === "stale" || !training.length) && <MenuItem icon="share" onClick={go(() => api.publish(week.id))}>{sync === "synced" ? "Publish again" : "Publish"}</MenuItem>}
                   <MenuItem icon="copy" hint="Same, progressed, linear or deload" onClick={go(() => api.addWeeks(week.id))}>Make more weeks from this one</MenuItem>
                   <MenuItem icon="down" onClick={go(() => api.copyFrom(week.id))}>Fill from another athlete</MenuItem>
                   {week.pain === undefined
@@ -530,13 +629,12 @@ export const WeekBlock = memo(function WeekBlock({ week, prevWeek, current, layo
               }}
             </Menu>
           )}
-          {!cols && api && <button type="button" className={`cc-more cc-wk-fold${open ? " cc-on" : ""}`} aria-expanded={open} aria-label={open ? "Hide the sessions" : "Show the sessions"} title={open ? "Hide the sessions" : "Show the sessions"} onClick={() => api.toggleWeek(week.id)}><Icon name="down" /></button>}
+          {layout === "rows" && api && <button type="button" className={`cc-more cc-wk-fold${open ? " cc-on" : ""}`} aria-expanded={open} aria-label={open ? "Hide the sessions" : "Show the sessions"} title={open ? "Hide the sessions" : "Show the sessions"} onClick={() => api.toggleWeek(week.id)}><Icon name="down" /></button>}
         </div>
       </div>
 
       {open && (
         <>
-          {!live && <div className="cc-cell-s cc-wk-hint">{athleteName} is a demo athlete: the plan only, no logged loads.</div>}
           <div className="cc-wk-days">
             {days.map((dv) => (
               <DayCard key={dv.dayId} dv={dv} week={week} prevWeek={prevWeek} editing={editing} drop={drop} onPlan={() => setPlanOnly((s) => new Set(s).add(dv.weekday))} />

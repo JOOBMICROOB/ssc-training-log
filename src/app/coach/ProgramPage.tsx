@@ -1,19 +1,20 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   loadProgram, saveProgram, loadExercises, saveExercises, toTemplate, toPainTemplate, blankRow, dbToRow, uid,
-  startWeekday, weekForToday, landingWeek, blockIsOver, mondayOf, shareProgram, cloneShared, setExerciseRpe, AMRAP_REPS,
+  startWeekday, weekForToday, landingWeek, blockIsOver, mondayOf, shareProgram, cloneShared, setExerciseRpe, dayDate,
   type DbExercise, type ExGroup, type ExRow, type Mesocycle, type Program, type RpeMode, type Week,
 } from "./coachProgram";
 import * as ops from "./programOps";
+import { changesBetween, followChart, progress, stepApplies, stepRow, type Locked, type Step } from "./progression";
 import type { Loc, RowRef } from "./programOps";
 import { fmtRange, localIso, weekSyncStatus } from "./programView";
-import { DRAG, ProgramContext, REP_RANGES, WeekBlock, type Api, type Drop, type Layout, type ProgramCtx } from "./ProgramWeek";
-import { AddWeeksModal, BlockModal, CopyWeekModal, LibraryModal, PublishModal, RpeScopeModal, WeekDatesModal, type AddWeeksChoice } from "./ProgramModals";
+import { DRAG, ProgramContext, WeekBlock, type Api, type Drop, type Layout, type ProgramCtx } from "./ProgramWeek";
+import { AddWeeksModal, BlockModal, CopyWeekModal, LibraryModal, ProgressModal, PublishModal, RpeScopeModal, WeekDatesModal, type AddWeeksChoice } from "./ProgramModals";
 import { BlockNotesEditor } from "./BlockNotesEditor";
 import { Menu, MenuItem, MenuLine } from "./Menu";
 import { Icon } from "./Icon";
 import { Avatar } from "./Avatar";
-import { openOnToday } from "./openOnToday";
+import { openOnToday, slideToToday } from "./openOnToday";
 import { subscribeCoach } from "./coachData";
 import { showToast } from "../athlete/toast";
 import { soft } from "../athlete/softText";
@@ -22,16 +23,16 @@ import { notifyAthletePublished } from "../../lib/auth/coachAuth";
 import { clearAthleteProgram, clearWeekLogs, exerciseBests, getDashboard, getDashboardModel, loggedDatesForWeek, publishProgramWeek, setProgramLabels } from "../../lib/data/athleteData";
 
 /**
- * The program page: a whole block, week by week, with the athlete's real numbers on
- * top — and every edit in the same place. Click an exercise to change it; a day, a week
- * and the block each have their own menu. Edits are saved as you type and only reach
+ * The program page: opens on the running week, with every other week one click away in
+ * the week bar. The athlete's real numbers are on top and every edit is in the same
+ * place: sets, reps and load are typed straight into the exercise, the rest is behind a
+ * click on its name; a day, a week and the block each have their own menu. Edits are saved as you type and only reach
  * the athlete when you publish. `readOnly` (the nutritionist) shows it, changes nothing.
  */
 
-const LAYOUT_KEY = "ssc.coach.viewLayout";
+const LAYOUT_KEY = "ssc.coach.programLayout";
 const COLORCODE_KEY = "ssc.coach.colorCode";
 const PANEL_KEY = "ssc.coach.exercisePanel";
-const RPE_OPTS = ["5", "5.5", "6", "6.5", "7", "7.5", "8", "8.5", "9", "9.5", "10"];
 const MG_LEGEND = [["squat", "Squat"], ["bench", "Bench"], ["deadlift", "Deadlift"], ["pull", "Back and pull"]] as const;
 const UNDO_STEPS = 60;
 
@@ -52,6 +53,7 @@ function groupFromName(name: string, mainLift: ExRow["mainLift"]): ExGroup {
 
 type Dialog =
   | { is: "dates" | "addWeeks" | "copyFrom"; weekId: string }
+  | { is: "progress"; weekId: string; tab: "step" | "weeks" }
   | { is: "publish"; weekId: string; dates: string[] }
   | { is: "across"; at: RowRef }
   | { is: "rpe"; at: RowRef; name: string; mode: RpeMode }
@@ -87,7 +89,11 @@ export function ProgramPage({ athleteId, athleteName, avatar, live, coachName = 
     if (!last) return;
     setUndoable(history.current.length > 0);
     setEditing(null);
+    // Untouched weeks keep their identity, so the one that differs is the one it was about.
+    const old = new Map(now.current.mesocycles.flatMap((m) => m.weeks).map((w) => [w.id, w]));
+    const hit = last.program.mesocycles.flatMap((m) => m.weeks.map((w) => ({ m, w }))).filter(({ w }) => old.get(w.id) !== w);
     write(last.program);
+    if (hit.length && !hit.some(({ w }) => w.id === shownId.current)) lookAt(hit[0].w.id);
   };
 
   // Saved somewhere else (a cloud pull, another page): show that. An undo step from
@@ -122,17 +128,42 @@ export function ProgramPage({ athleteId, athleteName, avatar, live, coachName = 
   const [openWeeks, setOpenWeeks] = useState<Set<string>>(() => new Set(currentId ? [currentId] : []));
   const showWeek = (id: string) => setOpenWeeks((s) => (s.has(id) ? s : new Set(s).add(id)));
   useEffect(() => { if (currentId) showWeek(currentId); }, [currentId]);
-  useLayoutEffect(() => openOnToday(".cc-wk-current", ".cc-view-today"), [currentId]);
-  const goToWeek = (id: string) => { showWeek(id); requestAnimationFrame(() => document.querySelector(`[data-week="${id}"]`)?.scrollIntoView({ block: "start", inline: "center", behavior: "smooth" })); };
-  const goToday = () => { setPickedId(null); if (currentId) showWeek(currentId); requestAnimationFrame(() => openOnToday(".cc-wk-current", ".cc-view-today")); };
+
+  // One week at a time: the running one, until another is picked in the week bar.
+  const [layout, setLayout] = useState<Layout>(() => { const v = readOnly ? null : localStorage.getItem(LAYOUT_KEY); return v === "rows" || v === "cols" ? v : "one"; });
+  const [weekId, setWeekId] = useState<string | null>(null);
+  const weeks = readOnly ? meso.weeks : meso.weeks.filter((w) => !w.hidden);
+  const shown = weeks.find((w) => w.id === weekId) ?? weeks.find((w) => w.id === currentId) ?? (blockIsOver(program, meso, today()) ? weeks[weeks.length - 1] : weeks[0]) ?? meso.weeks[0];
+  const shownId = useRef(shown.id);
+  shownId.current = shown.id;
+  // Every week you can step to, across the blocks.
+  const line = useMemo(() => program.mesocycles.filter((m) => !m.hidden || m.id === meso.id).flatMap((m) => m.weeks.filter((w) => readOnly || !w.hidden).map((w) => ({ m, w }))), [program, meso.id, readOnly]);
+  const at = line.findIndex((x) => x.w.id === shown.id);
+  const lookAt = (id: string) => {
+    const m = now.current.mesocycles.find((x) => x.weeks.some((w) => w.id === id));
+    if (!m) return;
+    setPickedId(m.id);
+    setWeekId(id);
+    showWeek(id);
+    if (layout !== "one") requestAnimationFrame(() => document.querySelector(`[data-week="${id}"]`)?.scrollIntoView({ block: "start", inline: "center", behavior: "smooth" }));
+  };
+  const goTo = (id: string) => { setEditing(null); lookAt(id); };
+  const land = () => (layout === "one" ? slideToToday(".cc-view-today") : openOnToday(".cc-wk-current", ".cc-view-today"));
+  const goToday = () => { setPickedId(null); setWeekId(null); setEditing(null); if (currentId) showWeek(currentId); requestAnimationFrame(land); };
+  const hop = useRef<(by: -1 | 1) => void>(() => {});
+  hop.current = (by) => { const to = line[at + by]; if (to) goTo(to.w.id); };
+  useLayoutEffect(land, [currentId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const bar = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { // the picked week stays in sight when a long block scrolls
+    const box = bar.current, on = box?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (box && on) box.scrollLeft = on.offsetLeft - (box.clientWidth - on.offsetWidth) / 2;
+  }, [shown.id, layout]);
 
   // ---- how it looks ----
-  const [layout, setLayout] = useState<Layout>(() => (!readOnly && localStorage.getItem(LAYOUT_KEY) === "cols" ? "cols" : "rows"));
   const [colorCode, setColorCode] = useState(() => localStorage.getItem(COLORCODE_KEY) === "1");
   const [panel, setPanel] = useState(() => !readOnly && localStorage.getItem(PANEL_KEY) === "1");
   const [diffs, setDiffs] = useState(true);
   const [maxes, setMaxes] = useState(false);
-  const [ranges, setRanges] = useState(false);
   const [suggest, setSuggest] = useState(false);
   const [ramp, setRamp] = useState(false);
   const rampRef = useRef(ramp);
@@ -188,7 +219,7 @@ export function ProgramPage({ athleteId, athleteName, avatar, live, coachName = 
     forgetHistory();
     if (live) void notifyAthletePublished(athleteId, hits[0].meso.name);
     const what = hits.length === 1 ? soft(hits[0].week.name) : `${hits.length} weeks`;
-    showToast(live ? `${what} published. It's in ${athleteName}'s app now.` : `${what} marked as published. ${athleteName} is a demo athlete, so nothing is sent.`);
+    showToast(`${what} published. It's in ${athleteName}'s app now.`);
   };
   const publishBlock = () => {
     const m = mesoRef.current;
@@ -196,6 +227,25 @@ export function ProgramPage({ athleteId, athleteName, avatar, live, coachName = 
     if (!weeks.length) { alert("No dated weeks with training in this block yet. Give each week a start date first."); return; }
     if (!confirm(`Publish all ${weeks.length} week(s) of ${m.name} to ${athleteName}?\n\nEach week goes live on its own start date. Days already logged stay as they are.`)) return;
     send(weeks.map((w) => w.id), true);
+  };
+
+  // ---- progression ----
+  /** What the athlete already trained stays as it was planned. */
+  const locked: Locked = (w, d) => { const date = live ? dayDate(w, d.weekday) : null; return !!date && !!w.startDate && loggedDatesForWeek(athleteId, w.startDate).includes(date); };
+  const stepWeek = (id: string, step: Step) => {
+    const w = weekOf(id)?.week;
+    if (!w) return;
+    const next = progress(now.current, id, { step, scope: "week" }, oneRm, locked);
+    const n = changesBetween(now.current, next).length;
+    const open = w.days.filter((d) => !locked(w, d)).flatMap((d) => [...d.exercises, ...(d.alt ?? [])]);
+    const could = open.filter((r) => stepApplies(r, step)), stuck = could.filter((r) => stepRow(r, step) === r).length;
+    const what = step.rpe ? `${step.rpe} RPE` : step.pct ? `${step.pct}% load` : `${String(step.kg)} kg`;
+    const why = step.rpe ? "already at RPE 10" : "too light for a 2.5 kg step";
+    const parts = n
+      ? [`${soft(w.name)}: ${n} exercise${n === 1 ? "" : "s"} +${what}`, stuck ? `${stuck} stayed the same (${why})` : ""]
+      : [could.length ? `Nothing changed: ${why}` : `Nothing in ${lower(w.name)} ${step.rpe ? "runs on an RPE" : "has a load"}${w.days.some((d) => locked(w, d)) ? " that isn't logged yet" : ""}`];
+    if (n) commit(next);
+    showToast(`${parts.filter(Boolean).join(". ")}.`, 4500);
   };
 
   // ---- every edit, once (see Api) ----
@@ -219,7 +269,13 @@ export function ProgramPage({ athleteId, athleteName, avatar, live, coachName = 
         const smart = "pain" in r.loc || r.loc.alt ? null : ops.smartScheme(ops.listOf(w, r.loc), r.exId);
         if (smart) edit(ops.patchRow(p(), r, smart), `${r.exId}:name`);
       },
-      ramped: (r, field) => { if (rampRef.current && !("pain" in r.loc)) edit(ops.autoRamp(p(), r.weekId, r.loc.dayId, r.exId, field), `${r.exId}:${field}`); },
+      settled: (r, before, field) => {
+        const row = rowAt(r);
+        if (!row) return;
+        const after = field === "suggest" ? row : followChart(before, row, oneRm);
+        if (after !== row) edit(ops.patchRow(p(), r, { suggest: after.suggest }), `${r.exId}:${field}`);
+        if (rampRef.current && field !== "reps" && !("pain" in r.loc) && !r.loc.alt) edit(ops.autoRamp(p(), r.weekId, r.loc.dayId, r.exId, field), `${r.exId}:${field}`);
+      },
       // A suggested load goes straight to the athlete, as long as the rest of the week is
       // what they already have. With other unsent edits it waits for the publish.
       suggest: (r, value) => {
@@ -302,6 +358,9 @@ export function ProgramPage({ athleteId, athleteName, avatar, live, coachName = 
         setEditing(null);
         if (last) setPickedId(null);
       },
+      step: (id, step) => stepWeek(id, step),
+      progress: (weekId, tab) => setDialog({ is: "progress", weekId, tab }),
+      autoRamp: () => setRamp((v) => !v),
       publish: (id) => {
         const at = weekOf(id);
         if (!at) return;
@@ -316,7 +375,16 @@ export function ProgramPage({ athleteId, athleteName, avatar, live, coachName = 
   // One object for the page's life that always calls the newest handlers.
   const api = useMemo(() => new Proxy({} as Api, { get: (_, k) => (...a: unknown[]) => (latest.current[k as keyof Api] as (...x: unknown[]) => void)(...a) }), []);
 
-  // ⌘Z / Ctrl+Z, except while typing: there it belongs to the field.
+  // ← → step through the weeks, and ⌘Z / Ctrl+Z undoes; while typing both belong to the field.
+  useEffect(() => {
+    const arrows = (e: KeyboardEvent) => {
+      if ((e.key !== "ArrowLeft" && e.key !== "ArrowRight") || e.metaKey || e.ctrlKey || e.altKey || document.querySelector(".cc-modal-scrim, .cc-menu") || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement).tagName)) return;
+      e.preventDefault();
+      hop.current(e.key === "ArrowLeft" ? -1 : 1);
+    };
+    window.addEventListener("keydown", arrows);
+    return () => window.removeEventListener("keydown", arrows);
+  }, []);
   useEffect(() => {
     if (readOnly) return;
     const key = (e: KeyboardEvent) => {
@@ -335,6 +403,7 @@ export function ProgramPage({ athleteId, athleteName, avatar, live, coachName = 
     const m = now.current.mesocycles.find((x) => x.id === id);
     if (!m) return;
     setPickedId(id);
+    setWeekId(null);
     setEditing(null);
     if (!m.weeks.some((w) => w.id === currentId)) setOpenWeeks((s) => new Set(s).add(m.weeks[m.weeks.length - 1].id));
   };
@@ -380,10 +449,9 @@ export function ProgramPage({ athleteId, athleteName, avatar, live, coachName = 
     commit(next);
     setDialog(null);
     if (c.kind === "linear") setRamp(true);
-    goToWeek(c.kind === "linear" ? ids[ids.length - 1] : ids[0]);
+    lookAt(c.kind === "linear" ? ids[ids.length - 1] : ids[0]);
   };
 
-  const weeks = readOnly ? meso.weeks : meso.weeks.filter((w) => !w.hidden);
   const hiddenWeeks = readOnly ? [] : meso.weeks.filter((w) => w.hidden);
   // Published weeks with edits the athlete doesn't have yet.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -392,13 +460,13 @@ export function ProgramPage({ athleteId, athleteName, avatar, live, coachName = 
   // Where a click in the database lands: the day last worked on, else this week's last session.
   const addTo = (() => {
     const at = target && ops.findWeek(program, target.weekId);
-    if (at && at.meso.id === meso.id && ("pain" in target.loc || at.week.days.some((d) => d.id === (target.loc as { dayId: string }).dayId))) return target;
-    const w = meso.weeks.find((x) => x.id === currentId) ?? weeks[weeks.length - 1];
+    if (at && at.meso.id === meso.id && (layout !== "one" || at.week.id === shown.id) && ("pain" in target.loc || at.week.days.some((d) => d.id === (target.loc as { dayId: string }).dayId))) return target;
+    const w = layout === "one" ? shown : meso.weeks.find((x) => x.id === currentId) ?? weeks[weeks.length - 1];
     const d = w?.days.filter((x) => !x.rest && x.exercises.length).pop();
     return w && d ? { weekId: w.id, loc: { dayId: d.id } as Loc } : null;
   })();
 
-  const ctx = useMemo<ProgramCtx>(() => ({ api: readOnly ? null : api, athleteId, athleteName, live, bests, oneRm, diffs, maxes, ranges, suggest }), [readOnly, api, athleteId, athleteName, live, bests, oneRm, diffs, maxes, ranges, suggest]);
+  const ctx = useMemo<ProgramCtx>(() => ({ api: readOnly ? null : api, athleteId, athleteName, live, bests, oneRm, diffs, maxes, suggest, ramp }), [readOnly, api, athleteId, athleteName, live, bests, oneRm, diffs, maxes, suggest, ramp]);
   const flip = (set: (f: (v: boolean) => boolean) => void) => () => set((v) => !v);
   const hasNotes = noteHasContent(getDashboard(athleteId).blockNotes?.[meso.id]);
   const opt = (m: Mesocycle) => <option key={m.id} value={m.id}>{soft(m.name)}, {m.weeks.length} wk</option>;
@@ -411,8 +479,6 @@ export function ProgramPage({ athleteId, athleteName, avatar, live, coachName = 
           <h1 className="cc-prog-h1"><Avatar src={avatar} name={athleteName} size={40} />{athleteName}</h1>
           {!readOnly && (
             <div className="cc-prog-act">
-              <button className="cc-xbtn" disabled={!undoable} onClick={undo} title="Undo the last change (⌘Z)"><Icon name="undo" className="sm" />Undo</button>
-              <button className="cc-xbtn" aria-pressed={panel} onClick={() => { keep(PANEL_KEY, panel ? "0" : "1"); setPanel(!panel); }}><Icon name="book" className="sm" />Exercises</button>
               <button className="cc-mini cc-mini-solid" onClick={publishBlock}>Publish block</button>
             </div>
           )}
@@ -447,40 +513,54 @@ export function ProgramPage({ athleteId, athleteName, avatar, live, coachName = 
               }}
             </Menu>
           )}
-          {currentId && <button className="cc-chip" onClick={goToday}>Today</button>}
-          <span className="cc-prog-gap" />
-          {!readOnly && <>
-            {live && <button className="cc-chip" aria-current={suggest} onClick={flip(setSuggest)} title="A field for a suggested load on every exercise. It goes to the athlete's app as soon as you fill it in.">Suggest loads</button>}
-            <button className="cc-chip" aria-current={ramp} onClick={flip(setRamp)} title="Change an RPE or load in a later week, and the weeks between week 1 and that one fill in evenly.">Auto-ramp</button>
-          </>}
           {readOnly
             ? <button className="cc-chip" aria-current={colorCode} onClick={() => { keep(COLORCODE_KEY, colorCode ? "0" : "1"); setColorCode(!colorCode); }}>Colour code</button>
             : (
               <Menu className="cc-chip" title="View options" button={<>View<Icon name="down" className="sm" /></>}>
                 {(close) => <>
-                  <MenuItem checked={layout === "rows"} onClick={() => { close(); keep(LAYOUT_KEY, "rows"); setLayout("rows"); }}>Weeks under each other</MenuItem>
-                  <MenuItem checked={layout === "cols"} onClick={() => { close(); keep(LAYOUT_KEY, "cols"); setLayout("cols"); }}>Weeks next to each other</MenuItem>
+                  {([["one", "One week at a time"], ["rows", "All weeks under each other"], ["cols", "All weeks next to each other"]] as const).map(([v, text]) => <MenuItem key={v} checked={layout === v} onClick={() => { close(); keep(LAYOUT_KEY, v); setLayout(v); }}>{text}</MenuItem>)}
                   <MenuLine />
                   <MenuItem checked={colorCode} onClick={() => { keep(COLORCODE_KEY, colorCode ? "0" : "1"); setColorCode(!colorCode); }}>Colour per lift</MenuItem>
                   <MenuItem checked={diffs} onClick={flip(setDiffs)}>Changes since last week</MenuItem>
                   {live && <MenuItem checked={maxes} onClick={flip(setMaxes)}>Best lifts per exercise</MenuItem>}
-                  <MenuItem checked={ranges} onClick={flip(setRanges)}>Reps as ranges</MenuItem>
+                  {live && <MenuItem checked={suggest} hint="A field on every exercise, sent to the app as you fill it in" onClick={flip(setSuggest)}>Suggest loads</MenuItem>}
                 </>}
               </Menu>
             )}
         </div>
+        <div className="cc-wkbar">
+          <button className="cc-more" aria-label="Previous week" title="Previous week (←)" disabled={at <= 0} onClick={() => hop.current(-1)}><Icon name="down" className="sm cc-left" /></button>
+          <div className="cc-wkbar-list" ref={bar}>
+            {weeks.map((w) => {
+              const state = readOnly || !live ? null : weekSyncStatus(athleteId, w);
+              return (
+                <button key={w.id} aria-current={w.id === shown.id && layout === "one"} className={w.id === currentId ? "cc-now" : undefined} title={state === "stale" ? "Changes the athlete doesn't see yet" : state === "unsent" ? "Not published yet" : undefined} onClick={() => goTo(w.id)} onDragEnter={readOnly ? undefined : () => { if (w.id !== shown.id) goTo(w.id); }}>
+                  <b>{soft(w.name)}{state && state !== "synced" && <i data-s={state} />}</b><small>{w.id === currentId ? "This week" : w.startDate ? fmtRange(w.startDate) : "No dates"}</small>
+                </button>
+              );
+            })}
+          </div>
+          <button className="cc-more" aria-label="Next week" title="Next week (→)" disabled={at < 0 || at >= line.length - 1} onClick={() => hop.current(1)}><Icon name="down" className="sm cc-right" /></button>
+          {currentId && (layout !== "one" || shown.id !== currentId) && <button className="cc-xbtn cc-wkbar-back" onClick={goToday}>Back to this week</button>}
+          {!readOnly && (
+            <div className="cc-wkbar-tools">
+              <button className="cc-xbtn" aria-label="Undo" disabled={!undoable} onClick={undo} title="Undo the last change (⌘Z)"><Icon name="undo" className="sm" /><span>Undo</span></button>
+              <button className="cc-xbtn" aria-label="Exercises" aria-pressed={panel} title="The exercise database, to drag from" onClick={() => { keep(PANEL_KEY, panel ? "0" : "1"); setPanel(!panel); }}><Icon name="book" className="sm" /><span>Exercises</span></button>
+            </div>
+          )}
+        </div>
         {colorCode && <div className="cc-mg-legend">{MG_LEGEND.map(([g, label]) => <span key={g} className="cc-mg-key" data-mg={g}><i />{label}</span>)}</div>}
-        {ramp && <p className="cc-prog-tip">Auto-ramp is on: change an RPE or load in a later week, and the weeks since week 1 fill in evenly.</p>}
+        {ramp && <p className="cc-prog-tip">Auto-ramp is on: change an RPE or load in a later week, and the weeks since week 1 fill in evenly. <button onClick={flip(setRamp)}>Turn off</button></p>}
 
         <div className={panel ? "cc-prog-grid" : undefined}>
           <div className="cc-prog-main">
-            <div className={`${layout === "cols" ? "cc-wk-cols" : "cc-wk-stack"}${colorCode ? " cc-colorcode" : ""}`}>
-              {weeks.map((w) => {
+            <div key={layout === "one" ? shown.id : layout} className={`${layout === "cols" ? "cc-wk-cols" : "cc-wk-stack"}${colorCode ? " cc-colorcode" : ""}`}>
+              {(layout === "one" ? [shown] : weeks).map((w) => {
                 const i = meso.weeks.indexOf(w);
                 return (
                   <WeekBlock
                     key={w.id} week={w} prevWeek={i > 0 ? meso.weeks[i - 1] : null} current={w.id === currentId} layout={layout} rev={rev}
-                    open={readOnly || layout === "cols" || openWeeks.has(w.id)} editing={editing?.weekId === w.id ? editing : null} drop={drop?.weekId === w.id ? drop : null}
+                    open={layout !== "rows" || openWeeks.has(w.id)} editing={editing?.weekId === w.id ? editing : null} drop={drop?.weekId === w.id ? drop : null}
                   />
                 );
               })}
@@ -505,8 +585,6 @@ export function ProgramPage({ athleteId, athleteName, avatar, live, coachName = 
 
         {!readOnly && <>
           <datalist id="ex-db">{exercises.map((x) => <option key={x.id} value={x.name} />)}</datalist>
-          <datalist id="rpe-opts">{RPE_OPTS.map((r) => <option key={r} value={r} />)}</datalist>
-          <datalist id="reps-opts">{REP_RANGES.map((r) => <option key={r} value={r} />)}<option value={AMRAP_REPS} /></datalist>
         </>}
       </div>
 
@@ -514,6 +592,12 @@ export function ProgramPage({ athleteId, athleteName, avatar, live, coachName = 
       {dialog?.is === "addWeeks" && dlgWeek && <AddWeeksModal weekName={lower(dlgWeek.name)} onAdd={(c) => addWeeks(dlgWeek.id, c)} onClose={() => setDialog(null)} />}
       {dialog?.is === "copyFrom" && dlgWeek && <CopyWeekModal currentAthleteId={athleteId} weekName={lower(dlgWeek.name)} onCopy={(days) => { commit(ops.fillWeek(now.current, dlgWeek.id, days)); setDialog(null); showWeek(dlgWeek.id); }} onClose={() => setDialog(null)} />}
       {dialog?.is === "publish" && dlgWeek && <PublishModal athleteName={athleteName} dates={dialog.dates} onPick={(v) => { setDialog(null); send([dlgWeek.id], v === "upcoming"); }} onClose={() => setDialog(null)} />}
+      {dialog?.is === "progress" && dlgWeek && (
+        <ProgressModal
+          program={program} meso={meso} week={dlgWeek} tab={dialog.tab} oneRm={oneRm} locked={locked} athleteName={athleteName}
+          onApply={(next, n) => { commit(next); setDialog(null); showToast(`${n} exercise${n === 1 ? "" : "s"} changed. Undo brings them back.`); }} onClose={() => setDialog(null)}
+        />
+      )}
       {dialog?.is === "library" && <LibraryModal onImport={(m) => { const c = cloneShared(m); commit({ ...now.current, mesocycles: [...now.current.mesocycles, c] }); setDialog(null); pickBlock(c.id); }} onClose={() => setDialog(null)} />}
       {dialog?.is === "notes" && <BlockNotesEditor athleteId={athleteId} athleteName={athleteName} meso={meso} onClose={() => { setDialog(null); setRev((n) => n + 1); }} />}
       {dialog?.is === "rpe" && (

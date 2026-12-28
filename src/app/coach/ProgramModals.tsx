@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { getSharedPrograms, peekProgram, startWeekday, RPE_MODE_LABEL, WEEKDAY_NAME, type Day, type ExRow, type Mesocycle, type ProgressOpts, type RpeMode, type Week } from "./coachProgram";
+import { getSharedPrograms, peekProgram, startWeekday, RPE_MODE_LABEL, WEEKDAY_NAME, type Day, type ExRow, type Mesocycle, type Program, type ProgressOpts, type RpeMode, type Week } from "./coachProgram";
 import { getClients } from "./coachData";
 import { intensityStep, rampable } from "./programOps";
+import { FAMILIES, changesBetween, evenly, familyOf, isDeload, progress, setBlockRpe, usualRpe, type Family, type Locked, type OneRms, type Pick, type Scope } from "./progression";
 import { fmtDay, localIso } from "./programView";
 import { soft } from "../athlete/softText";
 
@@ -50,6 +51,96 @@ export const PublishModal = ({ athleteName, dates, onPick, onClose }: { athleteN
     choices={[["upcoming", "Update the days still to come", "Recommended. What is already logged stays exactly as it was done."], ["all", "Overwrite the whole week", "The new plan goes on every day. Logged numbers are kept, but sessions already done are re-arranged to fit the new plan."]]}
   />
 );
+
+/* ------------------------------------------- progress a week, or the whole block --- */
+const SCOPES: [Scope, string][] = [
+  ["week", "Only this week"],
+  ["later", "This week and the ones after it"],
+  ["build", "Build up from this week, a step more each week"],
+];
+/** Any amount, any lifts, any weeks. The list below shows exactly what will change before it does. */
+export function ProgressModal({ program, meso, week, tab: first, oneRm, locked, athleteName, onApply, onClose }: {
+  program: Program; meso: Mesocycle; week: Week; tab: "step" | "weeks"; oneRm: OneRms; locked: Locked; athleteName: string; onApply: (next: Program, n: number) => void; onClose: () => void;
+}) {
+  const [tab, setTab] = useState(first);
+  const [what, setWhat] = useState<"rpe" | "pct" | "kg">("rpe");
+  const [amount, setAmount] = useState({ rpe: 1, pct: 3, kg: 2.5 });
+  const [scope, setScope] = useState<Scope>("week");
+  const [families, setFamilies] = useState<Family[]>(FAMILIES.map(([f]) => f));
+  const weeks = tab === "step" && scope === "week" ? [week] : meso.weeks;
+  const rows = weeks.flatMap((w) => w.days.flatMap((d) => d.exercises));
+  const schemes = [...new Set(rows.map((r) => r.scheme).filter(Boolean))];
+  const [off, setOff] = useState<string[]>([]); // types of set left out
+  const [deloads, setDeloads] = useState(true);
+  const pick = useMemo<Pick>(() => ({ families, ...(off.length ? { schemes: schemes.filter((x) => !off.includes(x)) } : {}) }), [families, off, schemes.join()]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [rpe, setRpe] = useState<string[]>(() => meso.weeks.map((w) => usualRpe(w)));
+  const spread = () => {
+    const n = (s: string) => parseFloat(s.replace(",", "."));
+    const use = meso.weeks.map((_, i) => i).filter((i) => !(deloads && isDeload(meso.weeks[i])));
+    const a = n(rpe[use[0]] ?? ""), b = n(rpe[use[use.length - 1]] ?? "");
+    if (!isFinite(a) || !isFinite(b)) return;
+    const v = evenly(a, b, use.length);
+    setRpe((old) => old.map((x, i) => (use.includes(i) ? String(v[use.indexOf(i)]) : x)));
+  };
+  const next = useMemo(() => (tab === "step"
+    ? progress(program, week.id, { step: { [what]: amount[what] }, pick, scope, skipDeloads: deloads }, oneRm, locked)
+    // A week still on its own usual RPE is left alone, so mixed weeks aren't flattened by opening this.
+    : setBlockRpe(program, meso.id, rpe.map((v, i) => { const x = parseFloat(v.replace(",", ".")); return v.trim() === usualRpe(meso.weeks[i]) || !(x >= 1 && x <= 10) || (deloads && isDeload(meso.weeks[i])) ? null : v.trim(); }), pick, oneRm, locked)
+  ), [tab, program, week.id, meso, what, amount, pick, scope, deloads, rpe, oneRm]); // eslint-disable-line react-hooks/exhaustive-deps
+  const changes = useMemo(() => changesBetween(program, next), [program, next]);
+  const by = { rpe: 0.5, pct: 1, kg: 2.5 }[what];
+  const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+  const present = FAMILIES.filter(([f]) => rows.some((r) => familyOf(r) === f));
+  const names = soft(week.name).toLowerCase();
+  const manyWeeks = tab === "weeks" || scope !== "week";
+
+  return (
+    <Modal title={tab === "step" ? `Progress ${names}` : `RPE for ${soft(meso.name)}`} onClose={onClose}>
+      <div className="cc-copy-seg cc-seg-main">
+        <button aria-current={tab === "step"} onClick={() => setTab("step")}>One step</button>
+        <button aria-current={tab === "weeks"} onClick={() => setTab("weeks")}>RPE per week</button>
+      </div>
+      {tab === "step" ? <>
+        <div className="cc-seg-row">
+          <div className="cc-copy-seg">{([["rpe", "RPE"], ["pct", "Load in %"], ["kg", "Load in kg"]] as const).map(([v, text]) => <button key={v} aria-current={what === v} onClick={() => setWhat(v)}>{text}</button>)}</div>
+          <div className="cc-stepper">
+            <button aria-label="Less" onClick={() => setAmount({ ...amount, [what]: amount[what] - by })}>−</button>
+            <output>{amount[what] > 0 ? "+" : amount[what] < 0 ? "−" : ""}{Math.abs(amount[what])}{what === "pct" ? "%" : what === "kg" ? " kg" : ""}</output>
+            <button aria-label="More" onClick={() => setAmount({ ...amount, [what]: amount[what] + by })}>+</button>
+          </div>
+        </div>
+        {meso.weeks[meso.weeks.length - 1].id !== week.id && <select className="cc-in cc-prog-scope" aria-label="Which weeks" value={scope} onChange={(e) => setScope(e.target.value as Scope)}>{SCOPES.map(([v, text]) => <option key={v} value={v}>{text}</option>)}</select>}
+      </> : <>
+        <div className="cc-rpe-weeks">
+          {meso.weeks.map((w, i) => (
+            <label key={w.id}><span>{soft(w.name)}</span><input className="cc-in" inputMode="decimal" placeholder="–" disabled={deloads && isDeload(w)} value={rpe[i]} onFocus={(e) => e.target.select()} onChange={(e) => setRpe(rpe.map((x, k) => (k === i ? e.target.value : x)))} /></label>
+          ))}
+        </div>
+        <button className="cc-xbtn cc-rpe-even" onClick={spread}>Fill evenly from first to last</button>
+      </>}
+      <div className="cc-checks" role="group" aria-label="Which exercises">
+        {present.map(([f, text]) => <button key={f} aria-pressed={families.includes(f)} onClick={() => setFamilies(toggle(families, f))}>{text}</button>)}
+      </div>
+      {schemes.length > 1 && (
+        <div className="cc-checks" role="group" aria-label="Which types of set">
+          {schemes.map((x) => <button key={x} aria-pressed={!off.includes(x)} onClick={() => setOff(toggle(off, x))}>{x}</button>)}
+        </div>
+      )}
+      {meso.weeks.some(isDeload) && (tab === "weeks" || scope !== "week") && <label className="cc-check-line"><input type="checkbox" checked={deloads} onChange={(e) => setDeloads(e.target.checked)} />Leave deload weeks as they are</label>}
+      <div className="cc-changes" aria-live="polite">
+        {changes.length ? changes.slice(0, 80).map((c, i) => (
+          <div key={i}><span><b>{soft(c.name)}</b><small>{manyWeeks ? `${soft(c.week)}, ` : ""}{WEEKDAY_NAME[c.weekday]}</small></span><span>{c.from} → <b>{c.to}</b></span></div>
+        )) : <p>Nothing changes with these choices.</p>}
+        {changes.length > 80 && <p>and {changes.length - 80} more</p>}
+      </div>
+      <p className="cc-modal-help">Sessions {athleteName} already logged stay as they are. Loads round to 2.5 kg, an RPE stops at 10.</p>
+      <div className="cc-modal-foot">
+        <button className="cc-xbtn" onClick={onClose}>Cancel</button>
+        <button className="cc-mini cc-mini-solid" disabled={!changes.length} onClick={() => onApply(next, changes.length)}>{changes.length ? `Change ${changes.length} exercise${changes.length === 1 ? "" : "s"}` : "Change"}</button>
+      </div>
+    </Modal>
+  );
+}
 
 /* ------------------------------------------------------- more weeks from one --- */
 export type AddWeeksChoice = { kind: "same" | "progress" | "linear" | "deload"; n: number; opts: ProgressOpts };
