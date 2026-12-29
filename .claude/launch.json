@@ -4,8 +4,38 @@
     {
       "name": "vite-dev",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev"],
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
       "port": 5173
+    },
+    {
+      "name": "sandbox",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "sandbox"
+      ],
+      "port": 5174
+    },
+    {
+      "name": "sandbox-phone",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "sandbox:phone"
+      ],
+      "port": 5174
+    },
+    {
+      "name": "sandbox-pwa",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "sandbox:pwa"
+      ],
+      "port": 5175
     }
   ]
 }

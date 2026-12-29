@@ -1,0 +1,19 @@
+import type { Kv } from "./kv";
+import { SharedRows } from "./sharedRows";
+import type { Sb } from "./store";
+import type { Food, LibraryRecipe } from "./types";
+
+/** Our own food database. */
+export class SharedFoods extends SharedRows<Food> {
+  private codes = new Map<string, Food>();
+  constructor(sb: Sb, kv: Kv) {
+    super(sb, kv, "nutri_foods", "id,owner,name,brand,barcode,other_barcodes,category,unit,package_size,package_label,serving_size,serving_label,kcal,protein,carbs,fat,sat_fat,sugars,fiber,salt,micros,source,is_test,archived,client_at,updated_at", "foods",
+      (q) => (q as unknown as { is: (k: string, v: null) => typeof q }).is("owner", null));
+  }
+  protected changed() { const l = this.list(); this.codes = new Map([...l.flatMap((f) => (f.other_barcodes ?? []).map((c) => [c, f] as const)), ...l.filter((f) => f.barcode).map((f) => [f.barcode!, f] as const)]); super.changed(); }
+  byBarcode(code: string) { return this.codes.get(code); }
+}
+/** The coaches' recipes, for every athlete with Nutrition. */
+export class SharedRecipes extends SharedRows<LibraryRecipe> {
+  constructor(sb: Sb, kv: Kv) { super(sb, kv, "nutri_library", "id,name,category,servings,minutes,items,steps,archived,client_at,updated_at", "library"); }
+}

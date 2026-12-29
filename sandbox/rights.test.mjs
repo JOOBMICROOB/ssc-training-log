@@ -1,0 +1,230 @@
+/**
+ * Who can see and change what: the REAL migrations with the REAL row-level security, on
+ * a throwaway Postgres in memory. Each check runs as that signed-in person.
+ */
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { asUser, openDb } from "./backend.mjs";
+import { seed } from "./seed.mjs";
+
+let db, id;
+const today = new Date().toISOString().slice(0, 10);
+const shift = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+const as = (who, sql, args = []) => asUser(db, who ? id.get(who) : null, (tx) => tx.query(sql, args));
+const rows = async (who, sql, args) => (await as(who, sql, args)).rows;
+const count = async (who, table, of) => (await rows(who, `select count(*)::int as n from ${table} where user_id = $1`, [id.get(of)]))[0].n;
+const refused = (p) => expect(p).rejects.toThrow();
+const N = { kcal: 100, protein: 10, carbs: 10, fat: 2 };
+const addEntry = (who, forWho, over = {}) => { const e = { id: randomUUID(), date: today, meal: "lunch", name: "Test", amount: 100, unit: "g", nutrients: N, client_at: 10, ...over };
+  return as(who, "insert into nutri_entries (id, user_id, date, meal, name, amount, unit, nutrients, client_at) values ($1,$2,$3,$4,$5,$6,$7,$8::text::jsonb,$9)", [e.id, id.get(forWho), e.date, e.meal, e.name, e.amount, e.unit, JSON.stringify(e.nutrients), e.client_at]).then(() => e.id); };
+const addPlan = (who, forWho, from, over = {}) => { const pid = randomUUID(); return as(who, "insert into nutri_plans (id, user_id, valid_from, phase, targets, client_at) values ($1,$2,$3,'maintain',$4::text::jsonb,1)", [pid, id.get(forWho), from, JSON.stringify(over.targets ?? { base: { kcal: 2000 } })]).then(() => pid); };
+const addNote = (who, forWho, kind, fromAthlete, author = who) => { const nid = randomUUID(); return as(who, "insert into nutri_notes (id, user_id, author, from_athlete, kind, text) values ($1,$2,$3,$4,$5,'hi')", [nid, id.get(forWho), id.get(author), fromAthlete, kind]).then(() => nid); };
+
+beforeAll(async () => { db = await openDb(); id = await seed(db); }, 60_000);
+afterAll(() => db.close());
+
+describe("the diary", () => {
+  it("an athlete reads and writes only their own", async () => {
+    expect(await count("LENA", "nutri_entries", "LENA")).toBeGreaterThan(300);
+    expect(await count("LENA", "nutri_entries", "MILAN")).toBe(0);
+    await addEntry("LENA", "LENA");
+    await refused(addEntry("LENA", "MILAN"));
+  });
+  it("nobody reads anything without signing in", async () => {
+    for (const t of ["nutri_entries", "nutri_days", "nutri_foods", "nutri_plans", "nutri_notes", "nutri_recipes", "nutri_settings", "app_state", "app_profiles"]) expect((await rows(null, `select count(*)::int as n from ${t}`))[0].n).toBe(0);
+  });
+  it("without the Nutrition module nothing can be added", async () => { await refused(addEntry("TESS", "TESS")); });
+  it("a nutrition coach reads their own and shared athletes, and can't write for them", async () => {
+    expect(await count("HEAD", "nutri_entries", "LENA")).toBeGreaterThan(300);
+    expect(await count("FOOD", "nutri_entries", "LENA")).toBeGreaterThan(300);
+    expect(await count("FOOD", "nutri_entries", "OSCAR")).toBe(0); // not shared
+    expect(await count("HEAD", "nutri_entries", "YUNA")).toBe(0); // another coach's athlete
+    await refused(addEntry("HEAD", "LENA"));
+    const r = await as("HEAD", "update nutri_entries set amount = 1 where user_id = $1", [id.get("LENA")]);
+    expect(r.affectedRows).toBe(0);
+  });
+  it("a Training-only coach sees no food data, not even of their own athlete", async () => {
+    for (const t of ["nutri_entries", "nutri_days", "nutri_plans", "nutri_notes", "nutri_recipes"]) expect(await count("TRAIN", t, "YUNA")).toBe(0);
+  });
+  it("the nutritionist reads everyone who has Nutrition", async () => {
+    for (const a of ["LENA", "MILAN", "OSCAR", "YUNA"]) expect(await count("NUTRI", "nutri_entries", a)).toBeGreaterThan(0);
+  });
+  it("day totals follow the same rights", async () => {
+    const of = async (who) => new Set((await rows(who, "select distinct user_id from nutri_day_totals($1, $2)", [shift(-14), today])).map((r) => r.user_id));
+    expect(await of("LENA")).toEqual(new Set([id.get("LENA")]));
+    expect(await of("FOOD")).toEqual(new Set([id.get("LENA"), id.get("MILAN")]));
+    expect((await of("TRAIN")).size).toBe(0);
+  });
+  it("wrong numbers are refused", async () => {
+    for (const over of [{ amount: 0 }, { amount: -5 }, { nutrients: { kcal: 100 } }, { nutrients: { ...N, fat: -1 } }, { nutrients: { ...N, kcal: "100" } }, { name: "  " }]) await refused(addEntry("LENA", "LENA", over));
+  });
+  it("an old version of a line never undoes a newer one", async () => {
+    const e = await addEntry("LENA", "LENA", { client_at: 100 });
+    const amount = async () => +(await rows("LENA", "select amount from nutri_entries where id = $1", [e]))[0].amount;
+    await as("LENA", "update nutri_entries set amount = 200, client_at = 300 where id = $1", [e]);
+    await as("LENA", "update nutri_entries set amount = 50, client_at = 200 where id = $1", [e]);
+    expect(await amount()).toBe(200);
+  });
+  it("turning the module off stops writing but loses nothing, and the coach no longer looks along", async () => {
+    const before = await count("MILAN", "nutri_entries", "MILAN");
+    await as("HEAD", "select app_set_access($1, 'training', true)", [id.get("MILAN")]);
+    await as("HEAD", "select app_set_access($1, 'tracking', false)", [id.get("MILAN")]);
+    await refused(addEntry("MILAN", "MILAN"));
+    expect(await count("MILAN", "nutri_entries", "MILAN")).toBe(before);
+    expect(await count("HEAD", "nutri_entries", "MILAN")).toBe(0);
+    await as("HEAD", "select app_set_access($1, 'tracking', true)", [id.get("MILAN")]);
+    await as("HEAD", "select app_set_access($1, 'training', false)", [id.get("MILAN")]);
+    expect(await count("HEAD", "nutri_entries", "MILAN")).toBe(before);
+  });
+});
+
+describe("plans", () => {
+  it("the coach sets them, the athlete only reads", async () => {
+    const p = await addPlan("HEAD", "NOOR", today);
+    expect(await count("NOOR", "nutri_plans", "NOOR")).toBe(1);
+    await refused(addPlan("NOOR", "NOOR", shift(5)));
+    expect((await as("NOOR", "update nutri_plans set message = 'x' where id = $1", [p])).affectedRows).toBe(0);
+    await refused(addPlan("TRAIN", "YUNA", shift(5)));
+    await refused(addPlan("HEAD", "YUNA", shift(5)));
+  });
+  it("one plan per start date, and never in the past", async () => {
+    await refused(addPlan("HEAD", "NOOR", today));
+    await refused(addPlan("HEAD", "NOOR", shift(-5)));
+  });
+  it("a plan that already ran can't be changed, so history stays true", async () => {
+    const [old] = await rows("HEAD", "select id from nutri_plans where user_id = $1 order by valid_from limit 1", [id.get("LENA")]);
+    await refused(as("HEAD", "update nutri_plans set targets = '{\"base\":{\"kcal\":1}}' where id = $1", [old.id]));
+    await refused(as("HEAD", "update nutri_plans set deleted = true where id = $1", [old.id]));
+  });
+});
+
+describe("notes", () => {
+  it("an athlete never sees private notes; every nutrition coach of theirs does", async () => {
+    const seen = await rows("LENA", "select kind from nutri_notes where week is null"); expect(seen.length).toBe(2); expect(seen.every((n) => n.kind === "message")).toBe(true);
+    expect((await rows("FOOD", "select 1 from nutri_notes where kind = 'private'")).length).toBe(1);
+  });
+  it("nobody writes in someone else's name", async () => {
+    await refused(addNote("LENA", "LENA", "message", false)); // pretending to be the coach
+    await refused(addNote("LENA", "LENA", "private", true));
+    await refused(addNote("HEAD", "LENA", "message", true)); // pretending to be the athlete
+    await refused(addNote("HEAD", "LENA", "message", false, "FOOD"));
+    await addNote("LENA", "LENA", "message", true); await addNote("HEAD", "LENA", "private", false);
+  });
+  it("the other side can mark a message as seen, not change its words", async () => {
+    const [n] = await rows("LENA", "select id from nutri_notes where not from_athlete");
+    expect((await as("LENA", "update nutri_notes set seen_at = now(), client_at = 5 where id = $1", [n.id])).affectedRows).toBe(1);
+    await refused(as("LENA", "update nutri_notes set text = 'changed', client_at = 6 where id = $1", [n.id]));
+  });
+});
+
+describe("the food database", () => {
+  const add = (who, owner, over = {}) => { const f = { name: "X", barcode: null, kcal: 100, protein: 5, ...over }; return as(who, "insert into nutri_foods (owner, name, barcode, kcal, protein, carbs, fat) values ($1,$2,$3,$4,$5,5,5)", [owner ? id.get(owner) : null, f.name, f.barcode, f.kcal, f.protein]); };
+  it("only nutrition coaches keep the shared list", async () => {
+    await add("HEAD", null, { name: "Shared" }); await add("NUTRI", null, { name: "Shared 2" });
+    await refused(add("TRAIN", null)); await refused(add("LENA", null));
+    expect((await as("LENA", "update nutri_foods set kcal = 1 where owner is null")).affectedRows).toBe(0);
+  });
+  it("an athlete's own food stays between them and their nutrition coach", async () => {
+    await add("LENA", "LENA", { name: "Mine" });
+    await refused(add("LENA", "MILAN"));
+    const sees = async (who) => (await rows(who, "select 1 from nutri_foods where name = 'Mine'")).length;
+    expect([await sees("LENA"), await sees("HEAD"), await sees("MILAN"), await sees("TRAIN")]).toEqual([1, 1, 0, 0]);
+  });
+  it("one barcode belongs to one active product; archiving frees it", async () => {
+    const code = "4006381333931";
+    await add("HEAD", null, { name: "First", barcode: code });
+    await refused(add("HEAD", null, { name: "Second", barcode: code }));
+    await as("HEAD", "update nutri_foods set archived = true where barcode = $1", [code]);
+    await add("HEAD", null, { name: "Second", barcode: code });
+  });
+  it("refuses impossible barcodes and values, and can't be deleted from the app", async () => {
+    await refused(add("HEAD", null, { barcode: "4006381333932" })); await refused(add("HEAD", null, { barcode: "123" }));
+    await refused(add("HEAD", null, { kcal: 2000 })); await refused(add("HEAD", null, { protein: 120 }));
+    expect((await as("HEAD", "delete from nutri_foods")).affectedRows).toBe(0);
+  });
+});
+
+describe("rights themselves", () => {
+  const set = (who, target, what, val) => as(who, "select app_set_access($1, $2, $3)", [id.get(target), what, val]);
+  it("nobody can give themself anything", async () => {
+    for (const who of ["TRAIN", "FOOD", "LENA", "NUTRI"]) {
+      expect((await as(who, "update app_profiles set admin = true, nutrition_coach = true, training = true where user_id = $1", [id.get(who)])).affectedRows).toBe(0);
+      await refused(set(who, "TRAIN", "nutrition_coach", true));
+    }
+    await refused(set("LENA", "LENA", "tracking", false)); await refused(set("HEAD", "TESS", "admin", true));
+  });
+  it("a coach manages their own athletes, the head coach also the staff", async () => {
+    await refused(set("TRAIN", "LENA", "tracking", false));
+    await refused(set("TRAIN", "YUNA", "tracking", false)); await set("HEAD", "YUNA", "tracking", true);
+    await set("TRAIN", "YUNA", "training", true);
+    await set("HEAD", "TRAIN", "nutrition_coach", true);
+    expect(await count("TRAIN", "nutri_entries", "YUNA")).toBeGreaterThan(0);
+    await set("HEAD", "TRAIN", "nutrition_coach", false);
+    expect(await count("TRAIN", "nutri_entries", "YUNA")).toBe(0);
+  });
+  it("only the head coach gives an athlete the module, and the nutritionist's tick doesn't", async () => {
+    await refused(set("TRAIN", "YUNA", "tracking", false)); await refused(set("NUTRI", "TESS", "tracking", true)); await refused(set("TESS", "TESS", "tracking", true)); await refused(set("HEAD", "TESS", "nutrition", true));
+    await as("HEAD", "select app_set_nutrition($1, true)", [id.get("TESS")]); // followed by the nutritionist, as before
+    expect((await rows("TESS", "select nutrition, tracking from app_profiles where user_id = $1", [id.get("TESS")]))[0]).toEqual({ nutrition: true, tracking: false });
+    await refused(addEntry("TESS", "TESS"));
+    expect((await rows("NUTRI", "select 1 from app_state where user_id = $1", [id.get("TESS")])).length).toBe(1);
+    await set("HEAD", "TESS", "tracking", true); await addEntry("TESS", "TESS");
+    expect(await count("NUTRI", "nutri_entries", "TESS")).toBe(1);
+    await as("HEAD", "select app_set_nutrition($1, false)", [id.get("TESS")]); // the nutritionist stops, the module stays
+    expect(await count("NUTRI", "nutri_entries", "TESS")).toBe(0); expect(await count("HEAD", "nutri_entries", "TESS")).toBe(1);
+    await set("HEAD", "TESS", "tracking", false); await refused(addEntry("TESS", "TESS"));
+    expect(await count("TESS", "nutri_entries", "TESS")).toBe(1); // off = hidden, never deleted
+  });
+  it("an athlete keeps at least one module", async () => { await refused(set("HEAD", "TESS", "training", false)); await refused(set("HEAD", "MILAN", "tracking", false)); });
+  it("a Nutrition-only coach can't change training data, others still can", async () => {
+    const upd = (who, of) => as(who, "update app_state set data = data where user_id = $1", [id.get(of)]);
+    await refused(upd("FOOD", "LENA").then((r) => { if (!r.affectedRows) throw new Error("0 rows"); }));
+    expect((await upd("HEAD", "LENA")).affectedRows).toBe(1);
+    expect((await upd("LENA", "LENA")).affectedRows).toBe(1);
+    expect((await upd("FOOD", "FOOD")).affectedRows).toBe(1);
+    expect((await rows("FOOD", "select 1 from app_state where user_id = $1", [id.get("LENA")])).length).toBe(1);
+  });
+});
+
+describe("leaving", () => {
+  it("wiping removes all of my food data, nobody else's, and keeps training and weight", async () => {
+    const other = await count("LENA", "nutri_entries", "LENA");
+    await as("OSCAR", "select nutri_delete_my_data()");
+    for (const t of ["nutri_entries", "nutri_days", "nutri_plans", "nutri_notes", "nutri_recipes", "nutri_settings"]) expect((await db.query(`select count(*)::int as n from ${t} where user_id = $1`, [id.get("OSCAR")])).rows[0].n).toBe(0);
+    expect(await count("LENA", "nutri_entries", "LENA")).toBe(other);
+    expect((await rows("OSCAR", "select jsonb_array_length(data->'bwEntries') as n from app_state"))[0].n).toBeGreaterThan(5);
+  });
+});
+
+describe("the migration itself", () => {
+  it("changes nothing for existing accounts and can be run twice", async () => {
+    const old = await openDb({ upTo: "0020_lock_roles" });
+    const uid = randomUUID(), coach = randomUUID();
+    await old.query("insert into auth.users (id, email) values ($1, 'a@x'), ($2, 'b@x')", [uid, coach]);
+    await old.query("insert into app_profiles (user_id, role, code, name, coach_user_id) values ($2, 'coach', 'C', 'Noa Test', null), ($1, 'athlete', 'A', 'A', $2)", [uid, coach]);
+    await old.query("insert into app_state (user_id, data) values ($1, '{\"programLogs\": {\"2026-01-01\": {\"sets\": {\"0_0\": {\"weightKg\": 100}}}}}')", [uid]);
+    const snap = async () => JSON.stringify((await old.query("select user_id, role, code, name, coach_user_id, nutrition from app_profiles order by code")).rows) + JSON.stringify((await old.query("select * from app_state")).rows);
+    const before = await snap(), sql = readFileSync(new URL("../supabase/migrations/0021_nutrition.sql", import.meta.url), "utf8");
+    await old.exec(sql); expect(await snap()).toBe(before);
+    await old.exec(sql); expect(await snap()).toBe(before);
+    expect((await old.query("select training, nutrition_coach, admin from app_profiles order by code")).rows).toEqual([{ training: true, nutrition_coach: false, admin: false }, { training: true, nutrition_coach: true, admin: true }]);
+    await old.close();
+  }, 60_000);
+  it("0021 to 0025 on a database like the live one: every row stays, nobody gets the module", async () => {
+    const old = await openDb({ upTo: "0020_lock_roles" }), uid = randomUUID(), nutri = randomUUID();
+    await old.query("insert into auth.users (id, email) values ($1, 'a@x'), ($2, 'n@x')", [uid, nutri]);
+    await old.query("insert into app_profiles (user_id, role, code, name, nutrition) values ($1, 'athlete', 'A', 'A', true), ($2, 'nutritionist', 'N', 'N', false)", [uid, nutri]);
+    await old.query("insert into app_state (user_id, data) values ($1, '{\"programLogs\": {\"2026-01-01\": 1}, \"streak\": 3}')", [uid]);
+    const snap = async () => JSON.stringify([(await old.query("select user_id, role, code, name, coach_user_id, nutrition from app_profiles order by code")).rows, (await old.query("select * from app_state")).rows]), before = await snap();
+    for (const twice of [1, 2]) { for (const f of ["0021_nutrition", "0022_food_barcodes", "0023_checkin_mealplans", "0024_guidelines_recipes", "0025_tracking"]) await old.exec(readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url), "utf8")); expect(await snap(), `run ${twice}`).toBe(before); }
+    expect((await old.query("select tracking from app_profiles where code = 'A'")).rows).toEqual([{ tracking: false }]);
+    expect((await asUser(old, uid, (tx) => tx.query("select nutri_enabled() as on"))).rows).toEqual([{ on: false }]);
+    expect((await asUser(old, uid, (tx) => tx.query("update app_state set data = data || '{\"x\": 1}'"))).affectedRows).toBe(1); // training still saves
+    await old.close();
+  }, 60_000);
+  it("contains nothing destructive", () => {
+    const sql = ["0021_nutrition", "0022_food_barcodes", "0023_checkin_mealplans", "0024_guidelines_recipes", "0025_tracking"].map((f) => readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url), "utf8")).join("\n").replace(/--.*$/gm, "").toLowerCase();
+    expect(sql).not.toMatch(/drop (table|column|schema|function)|truncate|alter column|drop constraint/);
+    const wipes = [...sql.matchAll(/delete from (\w+)/g)].map((m) => m[1]); expect(wipes.every((t) => t.startsWith("nutri_"))).toBe(true);
+  });
+});

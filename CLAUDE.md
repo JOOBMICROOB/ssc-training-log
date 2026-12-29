@@ -89,6 +89,32 @@ athletes are Dutch.
   publish through `toApp`, so the week's pain alternative goes along. `readOnly` = the
   nutritionist.
 
+
+## Nutrition module (docs/nutrition/)
+- A module next to Training, for athletes (`src/app/athlete/nutrition/`) and coaches
+  (`src/app/coach/nutrition/`), both lazy chunks; logic in `src/lib/nutrition/` (no UI, tested).
+  Rights: `app_profiles.training` / `tracking` / `nutrition_coach` / `admin`, enforced by RLS
+  (migrations 0021–0025). Without them in the database the app shows nothing of it.
+- `tracking` = the athlete has the module; only the head coach switches it (Access page). `nutrition` is
+  something else: the nutritionist follows the athlete (0018). Never use the one for the other.
+- First testers since v143. For everyone else the app must look as if Nutrition doesn't exist.
+- Weigh-ins stay in `bwEntries`: never store weight in a `nutri_*` table.
+- One product, many barcodes (can, bottle, Christmas edition): `barcode` + `other_barcodes` (0022);
+  use `codesOf` / `withCodes`, never compare `barcode` alone. Different flavours or recipes stay apart.
+- Two kinds of plan: `nutri_plans` = daily targets, `nutri_meal_plans` = the versions with meals (0023).
+  Logging a plan meal makes ordinary diary lines with `plan_meal`; never copy plans into recipes.
+- Check-ins, endurance and sweat tests: only a coach switches them on (`checkin_on`, enforced by the
+  database). Evening weight is a check-in answer, the one exception to the `bwEntries` rule.
+- What the coach advises (RPE carbs, hydration, fiber, supplements, which check-in questions) is per
+  athlete in `nutri_settings.coach` (0024), only written through `nutri_set_coach`; nothing built in,
+  empty = not shown. Template options: `meals[].options`, the meal itself is option 1 (`optionsOf`).
+- Library recipes (`nutri_library`) are the coaches'; an athlete's own stay in `nutri_recipes`.
+- For athletes with `tracking` the app never turns with the phone (the others still get the rotate prompt): `src/app/athlete/upright.ts` turns the page back. Code that
+  measures the screen uses `appPoint` / `appRect`; CSS uses `--app-h`, `--sat`, `--sab`, not `env()`/`dvh`.
+- Diary lines keep a copy of the food's values; calories come from the label, never from 4/4/9.
+- Local test version with its own database and fictional accounts: `npm run sandbox` (5174),
+  `sandbox:reset` (fresh data), `sandbox:pwa` (built app, 5175). Never real names in `sandbox/`.
+
 ## Testing
 `npx vitest run` (node env). Tests that `save()` need a stub `window`
 (`setTimeout`, `addEventListener`) and an in-memory `localStorage`; see

@@ -1,11 +1,11 @@
 /* Shell around the athlete screens: a phone-sized card on a computer, full-bleed on a phone. */
-:root { --app-h: 100dvh; }
+:root { --app-h: 100dvh; } /* --sat and --sab: the notch and the home bar, see look.css */
 /* Installed on the home screen there is no browser toolbar: 100vh is the whole screen
    there, while iOS can resolve 100dvh too short and leave a strip uncovered. */
 @media (display-mode: standalone) { :root { --app-h: 100vh; } }
 
 .athlete-shell {
-  min-height: 100%;
+  min-height: 100vh;
   display: flex;
   justify-content: center;
   align-items: flex-start;
@@ -29,12 +29,12 @@
   html.app-locked, html.app-locked body.athlete-route { background: var(--n-bg); }
   /* The strip behind the clock of the installed iPhone app: --n-top, see look.css.
      Elsewhere the inset is 0 and there is no strip. */
-  .n-phone { width: 100%; height: 100%; border-radius: 0; box-shadow: none; padding-top: env(safe-area-inset-top); background: var(--n-top); }
-  .n-stage { background: var(--n-bg); border-radius: min(22px, env(safe-area-inset-top)) min(22px, env(safe-area-inset-top)) 0 0; overflow: hidden; }
+  .n-phone { width: 100%; height: 100%; border-radius: 0; box-shadow: none; padding-top: var(--sat); background: var(--n-top); }
+  .n-stage { background: var(--n-bg); border-radius: min(22px, var(--sat)) min(22px, var(--sat)) 0 0; overflow: hidden; }
 }
 
 /* ---- login ---- */
-.n-login { position: relative; display: flex; flex-direction: column; justify-content: flex-end; width: 390px; min-height: min(820px, calc(100vh - 40px)); padding: 80px 26px calc(40px + env(safe-area-inset-bottom)); border-radius: 30px; background: linear-gradient(rgba(12, 24, 36, .5), rgba(12, 24, 36, .34) 42%, rgba(12, 24, 36, .9)), url(/assets/login-bg.jpg) center / cover no-repeat #0c1824; color: #fff; font: 400 15px/1.45 var(--n-f); }
+.n-login { position: relative; display: flex; flex-direction: column; justify-content: flex-end; width: 390px; min-height: min(820px, calc(100vh - 40px)); padding: 80px 26px calc(40px + var(--sab)); border-radius: 30px; background: linear-gradient(rgba(12, 24, 36, .5), rgba(12, 24, 36, .34) 42%, rgba(12, 24, 36, .9)), url(/assets/login-bg.jpg) center / cover no-repeat #0c1824; color: #fff; font: 400 15px/1.45 var(--n-f); }
 .n-login > img { width: 252px; height: auto; margin: 0 auto auto; }
 .n-login h1 { font: 700 28px/1.15 var(--n-f); letter-spacing: -.02em; margin: 0 0 4px; }
 .n-login label { display: block; margin-top: 14px; font-size: 14px; font-weight: 500; color: rgba(255, 255, 255, .85); }
@@ -50,7 +50,7 @@
 .n-login a { color: #fff; }
 @media (max-width: 520px) { .n-login { width: 100%; min-height: 100vh; border-radius: 0; } }
 
-/* ---- portrait lock (phone held sideways) ---- */
+/* ---- portrait lock (phone held sideways): who doesn't test Nutrition yet ---- */
 .rotate-guard { display: none; }
 @media (max-height: 520px) and (orientation: landscape) {
   .rotate-guard {
@@ -78,3 +78,20 @@
   }
 }
 @keyframes rotate-guard-spin { 0%, 60% { transform: rotate(0); } 80%, 100% { transform: rotate(-90deg); } }
+
+/* ---- a phone held sideways: the page is turned back, so the app stays upright (upright.ts) ----
+   Width and height trade places, and so do the notch and the rounded corners. */
+html.turned { --app-w: 100dvh; --app-h: 100vw; --sat: env(safe-area-inset-left); --sab: 14px; height: 100%; overflow: hidden; background: var(--n-top); }
+html.turn-r { --sat: env(safe-area-inset-right); }
+@media (display-mode: standalone) { html.turned { --app-w: 100vh; } }
+html.turned body.athlete-route { position: fixed; top: 50%; left: 50%; width: var(--app-w); height: var(--app-h); min-height: 0; margin: 0; overflow: hidden; transform: translate(-50%, -50%) rotate(-90deg); }
+html.turn-r body.athlete-route { transform: translate(-50%, -50%) rotate(90deg); }
+html.turned #root { height: var(--app-h); min-height: 0; overflow: hidden; }
+html.turned .athlete-shell { height: var(--app-h); min-height: 0; padding: 0; overflow: hidden; overscroll-behavior: none; } html.turned .athlete-shell:not(.has-frame) { overflow-y: auto; }
+html.turned .n-phone { width: 100%; height: 100%; border-radius: 0; box-shadow: none; padding-top: var(--sat); background: var(--n-top); }
+html.turned .n-stage { background: var(--n-bg); border-radius: min(22px, var(--sat)) min(22px, var(--sat)) 0 0; overflow: hidden; }
+html.turned .n-login { width: 100%; min-height: var(--app-h); border-radius: 0; }
+html.turned .n-shade:not(.nu-full) { align-items: flex-end; } html.turned .n-sheet { width: 100%; border-radius: 30px 30px 0 0; }
+html.turned .n.nu-full { inset: 0; width: auto; height: auto; margin: 0 auto; border-radius: 0; box-shadow: none; }
+html.turned :is(.n-toast, .nu-undo) { max-width: calc(var(--app-w) * .9); }
+html.turned .nu-cam { height: 300px; }

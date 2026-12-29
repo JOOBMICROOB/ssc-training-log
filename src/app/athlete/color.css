@@ -1,8 +1,8 @@
 /* The colour layer on top of look.css: each kind of information has its own colour.
    Navy, the emblem and the type stay the base. Everything is flat: no raised buttons or edges.
    Taking out the import of this file gives the quiet look back.
-   One colour, one meaning: green = logged and done, blue = RPE and block notes, gold = extras
-   and competitions, violet = progress and gyms, coral = the shop. Text always wears the ink colours.
+   One colour, one meaning: green = calories and logged, blue = protein, gold = carbs,
+   violet = fat, cyan = water, coral = how you feel. Text always wears the ink colours.
    -c = the colour itself, -p = its pale background, -t = text or icon on that background. */
 :root, [data-mode] {
   --c-pop: #1E77CB; --c-onpop: #fff;
@@ -54,3 +54,15 @@
 
 /* ---------- progress ---------- */
 .n-bars i { background: var(--c-violet-p); } .n-bars .last i { background: var(--c-violet); }
+
+/* the emblem opens the other half of the app; in Nutrition it is green */
+.n-flip { flex: none; display: flex; align-items: center; gap: 5px; height: 44px; margin-left: -10px; padding: 0 9px 0 10px; border: 0; border-radius: 15px; background: none; color: var(--n-ink2); font: 600 14.5px/1 var(--n-f); cursor: pointer; }
+.n-flip .em { width: 24px; height: 28px; background: var(--n-ink); -webkit-mask: url(/assets/logo-emblem-white.png) center / contain no-repeat; mask: url(/assets/logo-emblem-white.png) center / contain no-repeat; }
+.n-flip .n-i { width: 15px; height: 15px; opacity: .6; }
+.n-flip span { margin-left: 5px; }
+.flip-demo { display: flex; justify-content: center; } .flip-demo .n-flip .em { width: 24px; height: 28px; margin: 0; border-radius: 0; background: var(--n-ink); } .flip-demo .n-flip { margin: 0; padding: 0 14px 0 12px; border: 1.5px solid var(--n-line); cursor: default; }
+.n-flip.green .em { background: var(--c-green); } .n-flip.green { color: var(--c-green-t); }
+/* the emblem between the two halves (Opening.tsx); the sheet has the page's own colour, so the phone's bars never change with it */
+.n-open { position: fixed; inset: 0; z-index: 900; display: grid; place-items: center; } .n-open .bg { position: absolute; inset: 0; background: var(--n-bg); }
+.n-open .em { position: relative; width: 88px; height: 106px; will-change: transform; } .n-open i { position: absolute; inset: 0; -webkit-mask: url(/assets/logo-emblem-white.png) center / contain no-repeat; mask: url(/assets/logo-emblem-white.png) center / contain no-repeat; }
+.athlete-shell.opening .n-flip .em { opacity: 0; }

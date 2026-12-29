@@ -31,6 +31,7 @@ import { soft, softDate } from "./softText";
 import { openSheet, closeSheet, fillSheet, pop } from "./motion";
 import { enablePush, pushPermission, pushSupported } from "../../lib/push/push";
 import { showToast } from "./toast";
+import { cachedModules } from "../../lib/nutrition/access";
 
 /**
  * Makes the injected 2a dashboard interactive:
@@ -319,6 +320,22 @@ const NOTICES: Notice[] = [
       para("Alles staat nog op dezelfde plaats, maar rustiger en duidelijker. Je programma, logs en PR's zijn gewoon behouden.") +
       para("Zie je iets vreemds? Stuur je coach een berichtje."),
     ok: "Oké, laat zien",
+  },
+  {
+    // 29 Dec 2026: the first group that tests Nutrition. Only who has both halves of the app.
+    id: "nutrition-test-2026-12-29",
+    until: "2027-03-31",
+    when: (athleteId) => { const m = cachedModules(athleteId); return !!m?.nutrition && m.training; },
+    icon: "🧪",
+    title: "Jij test Nutrition als eerste",
+    html:
+      para("In deze app kan je nu ook je voeding en water bijhouden, naast je gewicht. We testen dit eerst met een klein groepje, en jij zit daarbij.") +
+      para(`${bold("Waar vind je het?")}<br>Tik linksboven op je dashboard op ons logo:`) +
+      `<p class="flip-demo" aria-hidden="true"><span class="n-flip"><i class="em"></i><span>Nutrition</span>${icon("swap")}</span></p>` +
+      para("Met dezelfde knop ga je terug naar Training. Daar verandert niets: je programma, logs en PR's blijven zoals ze zijn.") +
+      para("Hou een paar dagen bij wat je echt eet. Werkt er iets niet, of is iets onduidelijk? Stuur Noa een berichtje met een screenshot."),
+    ok: "Later",
+    action: { label: "Open Nutrition", run: () => document.querySelector<HTMLElement>("button.n-flip")?.click() },
   },
   {
     // 29 Dec 2026: the streak warning and the other reminders. Only where they can be turned on

@@ -16,22 +16,6 @@ export const Tile = ({ n, tone }: { n: IconName; tone: Tone }) => <span classNam
 const MEAL_LOOK: Record<string, [IconName, Tone]> = { breakfast: ["rise", "gold"], snack_am: ["apple", "coral"], lunch: ["sun", "green"], snack_pm: ["apple", "coral"], dinner: ["moon", "violet"], snack_late: ["apple", "coral"], snacks: ["apple", "coral"] };
 export const mealLook = (id: string): [IconName, Tone] => MEAL_LOOK[id] ?? ["food", "blue"];
 
-/** A few sparks from the middle of `el`: a goal that was just reached. */
-export function sparks(el: Element | null) {
-  if (!el || reducedMotion() || typeof el.animate !== "function") return;
-  const r = appRect(el), box = document.createElement("div");
-  box.style.cssText = `position:fixed;left:${r.left + r.width / 2}px;top:${r.top + r.height / 2}px;z-index:9998;pointer-events:none`;
-  box.setAttribute("aria-hidden", "true"); document.body.appendChild(box);
-  ["green", "blue", "gold", "violet", "cyan", "coral"].flatMap((c) => [c, c, c]).forEach((c, i, all) => {
-    const s = document.createElement("i"), a = (i / all.length) * 2 * Math.PI, far = 54 + ((i * 37) % 48), w = 6 + (i % 3) * 2;
-    s.style.cssText = `position:absolute;width:${w}px;height:${i % 2 ? w : w * 1.8}px;border-radius:${i % 2 ? "50%" : "2px"};background:var(--c-${c})`;
-    box.appendChild(s);
-    s.animate([{ transform: "translate(-50%,-50%) scale(.3)", opacity: 1 }, { transform: `translate(${Math.cos(a) * far}px,${Math.sin(a) * far}px) rotate(${i * 50}deg)`, opacity: 1, offset: 0.55, easing: "ease-in" }, { transform: `translate(${Math.cos(a) * far * 1.1}px,${Math.sin(a) * far + 46}px) rotate(${i * 90}deg) scale(.6)`, opacity: 0 }], { duration: 760, easing: "cubic-bezier(.16,1,.3,1)", fill: "forwards" });
-  });
-  setTimeout(() => box.remove(), 800);
-  try { navigator.vibrate?.(14); } catch { /* not supported */ }
-}
-
 /** Opens and closes with a small movement; what is closed can't be reached with the keyboard either. */
 export const Fold = ({ open, children }: { open: boolean; children: ReactNode }) => <div className={`nu-fold${open ? " open" : ""}`}><div>{children}</div></div>;
 const folds = new Map<string, boolean>(); // stays as it was left while the app is open

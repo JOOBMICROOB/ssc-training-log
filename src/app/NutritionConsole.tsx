@@ -1,10 +1,14 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import "./coach/coach.css";
 import { ProgramPage } from "./coach/ProgramPage";
 import { AthletePanels } from "./coach/AthleteProfileView";
 import { Avatar } from "./coach/Avatar";
 import { getClients, setRealAthletes, subscribeCoach } from "./coach/coachData";
+import { ModuleSwitch, useModule } from "./coach/ModuleSwitch";
+import type { StaffRights } from "../lib/nutrition/access";
 import { startNutritionistSync, getNutritionistPhoto, setNutritionistPhoto, stampNutritionist, type CoachSession } from "../lib/auth/coachAuth";
+
+const NutritionModule = lazy(() => import("./coach/nutrition/NutritionModule"));
 
 /**
  * Read-only console for the nutritionist (Jess). Lists every athlete a coach
@@ -12,7 +16,7 @@ import { startNutritionistSync, getNutritionistPhoto, setNutritionistPhoto, stam
  * ProgramPage in read-only mode — she follows along, changes nothing. All
  * writes are blocked server-side too (RLS has no nutritionist write policy).
  */
-export function NutritionConsole({ session, onSignOut }: { session: CoachSession; onSignOut: () => void }) {
+export function NutritionConsole({ session, rights, onSignOut }: { session: CoachSession; rights?: StaffRights | null; onSignOut: () => void }) {
   const [, force] = useState(0);
   const [ready, setReady] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -73,14 +77,19 @@ export function NutritionConsole({ session, onSignOut }: { session: CoachSession
 
   const clients = getClients().filter((c) => c.nutrition);
   const selected = clients.find((c) => c.athleteId === selectedId) ?? clients[0];
+  const [module, setModule] = useModule(!!rights?.nutrition);
+  const switcher = rights?.nutrition ? <ModuleSwitch value={module} onPick={setModule} /> : null;
+  if (module === "nutrition" && ready) {
+    return <Suspense fallback={<div className="cc" />}><NutritionModule session={session} rights={rights!} clients={clients} selectedId={selected?.athleteId ?? null} onSelect={setSelectedId} onSync={async () => setRealAthletes(await startNutritionistSync())} onSignOut={onSignOut} switcher={switcher} /></Suspense>;
+  }
 
   return (
     <div className="cc">
       <header className="cc-bar">
-        <div className="cc-brand">
+        {switcher ?? <div className="cc-brand">
           <img className="cc-emblem" src="/assets/logo-emblem-white.png" alt="" />
           <span className="cc-brand-txt">Nutrition console</span>
-        </div>
+        </div>}
         <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 12 }}>
           <Avatar src={photo ?? undefined} name={session.name} size={34} />
           <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>

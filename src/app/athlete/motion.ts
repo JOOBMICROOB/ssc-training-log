@@ -1,3 +1,5 @@
+import { appRect } from "./upright";
+
 /**
  * Small, tactile motion for the athlete app.
  *
@@ -78,7 +80,7 @@ export function pop(el: Element, from = 0.5) {
 /** Coloured pieces thrown from the middle of `el`; each says where it goes and how it falls. */
 function pieces(el: Element | null, count: number, ms: number, way: (i: number) => { x: number; y: number; fall: number; turn: number; late?: number }) {
   if (!el || reducedMotion() || typeof el.animate !== "function") return;
-  const r = el.getBoundingClientRect(), box = document.createElement("div"), colours = ["green", "blue", "gold", "violet", "cyan", "coral"];
+  const r = appRect(el), box = document.createElement("div"), colours = ["green", "blue", "gold", "violet", "cyan", "coral"];
   box.style.cssText = `position:fixed;left:${r.left + r.width / 2}px;top:${r.top + r.height / 2}px;z-index:9998;pointer-events:none`;
   box.setAttribute("aria-hidden", "true");
   document.body.appendChild(box);
@@ -96,7 +98,13 @@ function pieces(el: Element | null, count: number, ms: number, way: (i: number) 
   try { navigator.vibrate?.(14); } catch { /* not supported */ }
 }
 
-/** A shower of confetti thrown up from `el`: a session that is finished. */
+/** A few sparks all around `el`: a goal that was just reached. */
+export const sparks = (el: Element | null) => pieces(el, 18, 760, (i) => {
+  const a = (i / 18) * 2 * Math.PI, far = 54 + ((i * 37) % 48);
+  return { x: Math.cos(a) * far, y: Math.sin(a) * far, fall: 46, turn: i * 50 };
+});
+
+/** The same pieces, but a whole shower thrown up from `el`: a session that is finished. */
 export const confetti = (el: Element | null) => pieces(el, 48, 1500, (i) => {
   const a = (((i * 29) % 48) / 47) * 1.9 + 0.62, far = 130 + ((i * 83) % 260); // a fan, mostly upwards
   return { x: -Math.cos(a) * far * 0.8, y: -Math.sin(a) * far, fall: 150 + ((i * 31) % 90), turn: (i % 2 ? 1 : -1) * (120 + ((i * 47) % 200)), late: (i * 13) % 120 };
@@ -108,7 +116,7 @@ type Snap = { rects: Map<string, number>; bars: Map<string, number>; done: Set<s
 
 function snapshot(root: HTMLElement): Snap {
   const s: Snap = { rects: new Map(), bars: new Map(), done: new Set(), open: new Set(), seen: new Set() };
-  root.querySelectorAll<HTMLElement>("[data-flip]").forEach((el) => s.rects.set(el.dataset.flip!, el.getBoundingClientRect().top));
+  root.querySelectorAll<HTMLElement>("[data-flip]").forEach((el) => s.rects.set(el.dataset.flip!, appRect(el).top));
   root.querySelectorAll<HTMLElement>("[data-bar]").forEach((el) => s.bars.set(el.dataset.bar!, Number(el.dataset.pct)));
   root.querySelectorAll<HTMLElement>("[data-tick]").forEach((el) => { s.seen.add(el.dataset.tick!); if (el.dataset.on === "1") s.done.add(el.dataset.tick!); });
   root.querySelectorAll<HTMLElement>("[data-reveal]").forEach((el) => s.open.add(el.dataset.reveal!));
@@ -149,7 +157,7 @@ export function repaint(root: HTMLElement, html: string, scope = "", committed: 
   root.querySelectorAll<HTMLElement>("[data-flip]").forEach((el) => {
     const was = before.rects.get(el.dataset.flip!);
     if (was == null) return;
-    const dy = was - el.getBoundingClientRect().top;
+    const dy = was - appRect(el).top;
     if (Math.abs(dy) > 1) play(el, [{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: 280, easing: EASE_OUT });
   });
   root.querySelectorAll<HTMLElement>("[data-reveal]").forEach((el) => {

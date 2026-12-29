@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import "./athlete/look.css";
 import "./coach/coach.css";
 import { ProgramPage } from "./coach/ProgramPage";
@@ -29,8 +29,10 @@ import {
   type Coach,
 } from "./coach/coachData";
 import { showToast } from "./athlete/toast";
-import { getStaffSession, signInCoach, signOutCoach, startCoachSync, listCoaches, sendBroadcastsOnce, type CoachSession, type CoachAthlete } from "../lib/auth/coachAuth";
+import { getStaffSession, signInCoach, signOutCoach, startCoachSync, startNutritionCoachSync, listCoaches, sendBroadcastsOnce, type CoachSession, type CoachAthlete } from "../lib/auth/coachAuth";
 import { NutritionConsole } from "./NutritionConsole";
+import { loadStaffRights, type StaffRights } from "../lib/nutrition/access";
+import { ModuleSwitch, useModule } from "./coach/ModuleSwitch";
 import { setAthleteCoachLabel } from "../lib/data/athleteData";
 import { enableCoachProgramSync, repairProgramsFromPublished, pullCoachPrograms, disableCoachProgramSync } from "./coach/coachProgramSync";
 
@@ -83,15 +85,25 @@ function useForceRender() {
   useEffect(() => subscribeCoach(() => set((n) => n + 1)), []);
 }
 
+// Its own chunk: a coach without Nutrition never downloads it.
+const NutritionModule = lazy(() => import("./coach/nutrition/NutritionModule"));
+
 /** Auth gate: the console only renders once a coach is signed into Supabase. */
 export function CoachConsole() {
   const [session, setSession] = useState<CoachSession | null | "loading">("loading");
+  // Null = this database has no Nutrition: everything works exactly as before.
+  const [rights, setRights] = useState<StaffRights | null>(null);
 
   const load = async () => {
     setSession("loading"); // straight to the loading screen after signing in
     const s = await getStaffSession();
     let repair: (() => void) | null = null;
-    if (s && s.role === "coach") {
+    const may = s ? (await withTimeout(loadStaffRights(s.userId), LOAD_TIMEOUT_MS)) ?? null : null;
+    setRights(may);
+    if (s && s.role === "coach" && may && !may.training) {
+      // Nutrition only: no programs, nothing of Training is written.
+      if (may.nutrition) await withTimeout(syncNutritionRoster(s), LOAD_TIMEOUT_MS);
+    } else if (s && s.role === "coach") {
       // Pull the coach's cloud programs into memory BEFORE the console renders, so
       // the builder/calendar show the same on every device.
       enableCoachProgramSync(s.userId);
@@ -122,9 +134,23 @@ export function CoachConsole() {
   }
   if (!session) return <CoachLogin onSignedIn={load} />;
   if (session.role === "nutritionist") {
-    return <NutritionConsole session={session} onSignOut={async () => { await signOutCoach(); setSession(null); }} />;
+    return <NutritionConsole session={session} rights={rights} onSignOut={async () => { await signOutCoach(); setSession(null); }} />;
   }
-  return <ConsoleShell session={session} onSignOut={async () => { disableCoachProgramSync(); await signOutCoach(); setSession(null); }} />;
+  if (rights && !rights.training) return <NutritionOnly session={session} rights={rights} onSignOut={async () => { await signOutCoach(); setSession(null); }} />;
+  return <ConsoleShell session={session} rights={rights} onSignOut={async () => { disableCoachProgramSync(); await signOutCoach(); setSession(null); }} />;
+}
+
+async function syncNutritionRoster(session: CoachSession) {
+  const [coaches, list] = await Promise.all([listCoaches(), startNutritionCoachSync(session.userId)]);
+  setCoaches(coaches);
+  setRealAthletes(list);
+}
+/** A coach with only Nutrition never sees the training console. */
+function NutritionOnly({ session, rights, onSignOut }: { session: CoachSession; rights: StaffRights; onSignOut: () => void }) {
+  useForceRender();
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  if (!rights.nutrition) return <div className="cc"><div className="cc-page"><h1>Nothing is switched on for you yet</h1><p className="cc-sub">Ask the head coach to give your account Training or Nutrition.</p><button className="cc-mini" style={{ marginTop: 18 }} onClick={onSignOut}>Sign out</button></div></div>;
+  return <Suspense fallback={<div className="cc" />}><NutritionModule session={session} rights={rights} clients={getClients()} selectedId={selectedId} onSelect={setSelectedId} onSync={() => syncNutritionRoster(session)} onSignOut={onSignOut} /></Suspense>;
 }
 
 function CoachLogin({ onSignedIn }: { onSignedIn: () => void }) {
@@ -182,7 +208,7 @@ function restoreNav(): { heading: Heading; sub: string } {
   return { heading: "dashboard", sub: "team" };
 }
 
-function ConsoleShell({ session, onSignOut }: { session: CoachSession; onSignOut: () => void }) {
+function ConsoleShell({ session, rights, onSignOut }: { session: CoachSession; rights: StaffRights | null; onSignOut: () => void }) {
   useForceRender();
   const [coachId, setCoachId] = useState<Coach["id"]>(session.code);
   const [heading, setHeading] = useState<Heading>(() => restoreNav().heading);
@@ -200,6 +226,7 @@ function ConsoleShell({ session, onSignOut }: { session: CoachSession; onSignOut
   const [newAthleteSignal, setNewAthleteSignal] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [module, setModule] = useModule(!!rights?.nutrition);
 
   // Re-pull every athlete's latest cloud data (logs, bodyweight, notes) + the
   // coach's own programs. Same thing that happens on load, on demand.
@@ -277,10 +304,15 @@ function ConsoleShell({ session, onSignOut }: { session: CoachSession; onSignOut
     setSub("athlete");
   };
 
+  const switcher = rights?.nutrition ? <ModuleSwitch value={module} onPick={setModule} /> : null;
+  if (module === "nutrition") {
+    return <Suspense fallback={<div className="cc" />}><NutritionModule session={session} rights={rights!} clients={myAthletes} selectedId={selected?.athleteId ?? null} onSelect={setSelectedId} onSync={() => syncRoster(session)} onSignOut={onSignOut} switcher={switcher} /></Suspense>;
+  }
+
   return (
     <div className="cc">
       <header className="cc-bar">
-        <img className="cc-emblem" src="/assets/logo-emblem-white.png" alt="Specific Strength Coaching" />
+        {switcher ?? <img className="cc-emblem" src="/assets/logo-emblem-white.png" alt="Specific Strength Coaching" />}
         <nav className="cc-seg cc-center">
           {HEADINGS.map(([h, label]) => (
             <button key={h} className="cc-tab" aria-current={heading === h} onClick={() => go(h)}>

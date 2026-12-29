@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import "./athlete/design.css";
 import "./athlete/look.css";
 import "./athlete/color.css";
@@ -21,6 +21,9 @@ import { openBlockNotes } from "./athlete/blockNotesSheet";
 import { showToast } from "./athlete/toast";
 import { icon, type IconName } from "./athlete/icons";
 import { enablePressFeedback, screenIn } from "./athlete/motion";
+import { keepUpright } from "./athlete/upright";
+import { Opening, type Module } from "./athlete/Opening";
+import { cachedModules, loadModules, type Modules } from "../lib/nutrition/access";
 
 // The screens' static markup; the wire* modules fill them with the athlete's data.
 import frame2a from "./athlete/frames/2a.html?raw";
@@ -28,6 +31,12 @@ import frame1a from "./athlete/frames/1a.html?raw";
 import frame6a from "./athlete/frames/6a.html?raw";
 import frame5b from "./athlete/frames/5b.html?raw";
 import frame5a from "./athlete/frames/5a.html?raw";
+
+// Nutrition is a download of its own: an athlete with only Training never fetches it.
+const loadNutrition = () => import("./athlete/nutrition/NutritionApp");
+const NutritionApp = lazy(loadNutrition);
+const MODULE_KEY = "ssc.athlete.module";
+const SWITCHED_KEY = "ssc.module.switched";
 
 type Screen = "login" | "dashboard" | "training" | "lift" | "bodyweight" | "shop" | "competitions";
 const FRAME: Record<Exclude<Screen, "login" | "bodyweight">, string> = {
@@ -76,6 +85,22 @@ export function AthleteApp() {
   // instead of an empty profile. With data on the phone this is never shown.
   const [waiting, setWaiting] = useState(() => { const s = getSession(); return !!s && isBlankDashboard(s.athleteId); });
 
+  // Which modules this athlete has. Unknown (offline, or a database without Nutrition) = Training.
+  const [modules, setModules] = useState<Modules | null>(() => { const s = getSession(); return s ? cachedModules(s.athleteId) : null; });
+  const [picked, setPicked] = useState<Module>(() => { try { return localStorage.getItem(MODULE_KEY) === "nutrition" ? "nutrition" : "training"; } catch { return "training"; } });
+  const module: Module = !modules?.nutrition ? "training" : !modules.training ? "nutrition" : picked;
+  const both = !!modules?.nutrition && modules.training;
+  const [opening, setOpening] = useState<Module | null>(null); // on its way to the other half, see Opening.tsx
+  const pickModule = (m: Module) => { setOpening(m); try { localStorage.setItem(SWITCHED_KEY, "1"); } catch { /* the word stays */ } try { localStorage.setItem(MODULE_KEY, m); } catch { /* for this visit then */ } };
+  useEffect(() => {
+    if (!session) { setModules((m) => { if (m?.nutrition) void import("../lib/nutrition/own").then((o) => o.forgetOwn()); return null; }); return; }
+    let gone = false;
+    setModules(cachedModules(session.athleteId));
+    const read = () => void loadModules(session.athleteId).then((m) => { if (!gone) { setModules(m); if (m?.nutrition) void loadNutrition(); } }).catch(() => {});
+    read();
+    return () => { gone = true; };
+  }, [session?.athleteId]);
+
   useEffect(enablePressFeedback, []);
 
   // Light or dark, and the accent colour: on <html>, before the first paint.
@@ -117,6 +142,11 @@ export function AthleteApp() {
   // The login page (3a) and its signed-in state are real React (see below).
   // Every other screen is the captured design frame, injected as-is and wired.
   const showFrame = !!session && screen !== "login";
+  const inNutrition = showFrame && module === "nutrition" && !!modules;
+
+  // Staying upright is being tested together with Nutrition; everyone else keeps the prompt below.
+  const upright = !!modules?.nutrition;
+  useLayoutEffect(() => (upright ? keepUpright() : undefined), [upright]);
 
   // While a full-bleed frame is showing, lock the document (html/body) so the page
   // itself can't scroll — the shell is pinned with position:fixed and only the
@@ -129,7 +159,7 @@ export function AthleteApp() {
   }, [showFrame]);
 
   useEffect(() => {
-    if (!showFrame || screen === "bodyweight") return; // the weight page is real React
+    if (!showFrame || inNutrition || screen === "bodyweight") return; // the weight page is real React
     const host = hostRef.current;
     if (!host) return;
     host.innerHTML = FRAME[screen as keyof typeof FRAME];
@@ -155,6 +185,15 @@ export function AthleteApp() {
     let ptrCleanup: (() => void) | undefined;
     if (session && screen !== "training" && view) ptrCleanup = wirePullToRefresh(view, () => hydrateFromServer(session.athleteId));
 
+    if (screen === "dashboard" && both && view) {
+      // The emblem opens Nutrition. Until it has been used once, a word next to it says so.
+      const b = document.createElement("button");
+      let used = false; try { used = !!localStorage.getItem(SWITCHED_KEY); } catch { /* show the word */ }
+      b.type = "button"; b.className = "n-flip"; b.setAttribute("aria-label", "Open Nutrition");
+      b.innerHTML = `<i class="em"></i>${used ? "" : "<span>Nutrition</span>"}${icon("swap")}`;
+      b.addEventListener("click", () => pickModule("nutrition"));
+      host.querySelector(".n-logo")?.replaceWith(b);
+    }
     if (screen === "dashboard") {
       // Data-driven adherence + interactive weekly check-in, bodyweight log
       // (tap chart → weight page), next-session card → training, and each PR → progress.
@@ -228,13 +267,14 @@ export function AthleteApp() {
     }
 
     return () => { cleanup?.(); ptrCleanup?.(); };
-  }, [screen, showFrame, session, selectedLift]);
+  }, [screen, showFrame, inNutrition, both, session, selectedLift]);
 
   return (
     <div
       className={`athlete-shell${showFrame ? " has-frame" : ""}`}
       ref={shellRef}
     >
+      {opening && <Opening key={opening} to={opening} onCovered={() => { setScreen("dashboard"); setPicked(opening); }} onDone={() => setOpening(null)} />}
       {!showFrame ? (
         <AthleteLogin
           session={session}
@@ -242,6 +282,12 @@ export function AthleteApp() {
           onEnter={() => setScreen("dashboard")}
           onSignOut={() => void signOut()}
         />
+      ) : inNutrition ? (
+        <div className="n-phone">
+          <Suspense fallback={<div className="n-stage" />}>
+            <NutritionApp key={modules.userId} athleteId={session.athleteId} userId={modules.userId} onSwitch={both ? () => pickModule("training") : undefined} />
+          </Suspense>
+        </div>
       ) : (
         <div className="n-phone">
           <div className="n-stage">
@@ -273,12 +319,12 @@ export function AthleteApp() {
       {/* Portrait-only app: on a phone held sideways, cover the tacky stretched
           layout with a clean "rotate back" prompt (the manifest already locks the
           installed PWA to portrait; this covers the plain browser tab). */}
-      <div className="rotate-guard" aria-hidden="true">
+      {!upright && <div className="rotate-guard" aria-hidden="true">
         <div className="rotate-guard-inner">
           <span className="rotate-guard-icon">↻</span>
           <span className="rotate-guard-text">Rotate your phone to portrait</span>
         </div>
-      </div>
+      </div>}
     </div>
   );
 }
