@@ -88,18 +88,18 @@ describe("streak freeze", () => {
     const logged = { sets: { "0_0": { weightKg: 100 }, "1_0": { weightKg: 50 } } };
     mem.set("ssc.dashboard.S", JSON.stringify({
       athlete: { firstName: "Lieze" },
-      publishedWeeks: { "2026-10-19": { week }, "2026-10-26": { week }, "2026-11-02": { week } },
-      programLogs: { "2026-10-19": logged, "2026-11-02": logged }, // missed Mon 26 Oct
+      publishedWeeks: { "2026-10-12": { week }, "2026-10-19": { week }, "2026-10-26": { week }, "2026-11-02": { week } },
+      programLogs: { "2026-10-12": logged, "2026-11-02": logged }, // missed Mon 19 and 26 Oct
     }));
     const today = new Date("2026-11-03T12:00:00");
     const before = A.streakInfo("S", today);
     expect(before.streak).toBe(1);
-    expect(before.breakDay).toBe("2026-10-26");
-    A.setStreakFreeze("S", "2026-10-26", true);
+    expect(before.breakDay).toBe("2026-10-19");
+    A.setStreakFreeze("S", "2026-10-19", true);
     const after = A.streakInfo("S", today);
     expect(after.streak).toBe(2);
-    expect(after.frozen).toEqual(["2026-10-26"]);
-    A.setStreakFreeze("S", "2026-10-26", false);
+    expect(after.frozen).toEqual(["2026-10-19"]);
+    A.setStreakFreeze("S", "2026-10-19", false);
     expect(A.streakInfo("S", today).streak).toBe(1);
   });
 });

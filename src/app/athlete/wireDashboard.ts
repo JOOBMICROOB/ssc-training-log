@@ -196,17 +196,24 @@ function applyModel(host: HTMLElement, model: DashboardModel) {
   if (prRows) prRows.innerHTML = model.prs.map(prRowHtml).join("");
 
   setText(host, "welcomeName", soft(model.athlete.firstName));
-  // Streak flame — consecutive training days logged ≥80% (rest days don't break it).
+  // Streak flame: the rules are in lib/calc/streak.ts.
   const streakBadge = host.querySelector<HTMLElement>("#streakBadge");
   if (streakBadge) {
     if (model.streak > 0) {
       streakBadge.style.display = "";
-      streakBadge.title = `${model.streak}-day streak — keep logging ≥80% of every session to grow it. Rest days are safe.`;
+      streakBadge.title = `${model.streak} training days in a row. Rest days are safe, and so is one missed session per two weeks.`;
       const num = streakBadge.querySelector("#streakNum");
       if (num) num.textContent = String(model.streak);
     } else {
       streakBadge.style.display = "none";
     }
+  }
+  // Forgot to log? For two days it can still be done.
+  const streakOpen = host.querySelector<HTMLElement>("#streakOpen");
+  if (streakOpen) {
+    const show = model.streak > 0 && model.streakOpen;
+    streakOpen.style.display = show ? "" : "none";
+    if (show) streakOpen.textContent = `You can still log ${new Date(`${model.streakOpen}T12:00:00`).toLocaleDateString("en-GB", { weekday: "long" })}.`;
   }
   const pic = host.querySelector<HTMLElement>("#profilePic");
   if (pic)

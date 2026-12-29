@@ -70,6 +70,8 @@ athletes are Dutch.
   `logBodyweight` / `saveWeighIn` / `removeWeighIn` (a removed day leaves a tombstone in `bwRemoved`).
 - Finishing a session with open RPEs: `rateAsPlanned` fills in the coach's RPE (a range = its middle), only
   where the athlete rated nothing.
+- Day streak: the rules are in `lib/calc/streak.ts` (pure, tested), worked out from the logs and never stored. Half a
+  session counts, a started one never breaks it, two days to log late, one missed session per two weeks forgiven.
 - Look of the athlete app: `src/app/athlete/appearance.ts` (light / dark / automatic + one accent colour each,
   `data-mode` / `data-accent` on `<html>`), colours in `look.css`, `color.css`, `accents.css`. Blue is the
   default and is marked as such.

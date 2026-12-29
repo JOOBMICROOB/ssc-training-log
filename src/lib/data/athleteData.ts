@@ -33,6 +33,7 @@ import {
 } from "../program/program";
 import { addSeason, CALENDAR_2027, meetAhead, meetIsOver, type Meet, officialNames } from "./meets";
 import { epleyE1rm } from "../calc/epley";
+import { DONE_FROM, walkStreak, type Streak, type StreakDay } from "../calc/streak";
 import { mergeBlockNotes, type BlockNote } from "../program/blockNotes";
 import { mergeGyms, liveGyms, mainGymId, isGymSpecific, type Gym, type GymState, type GymType } from "../program/gyms";
 
@@ -181,7 +182,8 @@ export type DashboardModel = DashboardData & {
   blockLabel: string;
   compCountdown: string; // "3 WEEKS OUT · <meet>" if opted in, else "" (blank)
   bodyweightAvg4w: string;
-  streak: number; // consecutive training days logged ≥80% (rest days don't break it)
+  streak: number; // training days done in a row (lib/calc/streak.ts)
+  streakOpen: string | null; // a session of the last two days that can still be logged for it
 };
 
 export type LogResult =
@@ -383,72 +385,36 @@ function blockLabelOf(blockName: string | undefined, weekName: string | undefine
   return hasProgram ? `WEEK ${weekNum}` : "";
 }
 
-/**
- * Streak = consecutive completed training days going back from today. A training
- * day counts once the athlete has logged ≥80% of its sets; a rest day never
- * breaks the chain (it just doesn't add to it). Today is given grace — an
- * unfinished session today doesn't reset the streak, it simply doesn't count yet.
- */
-function computeStreak(data: DashboardData, today: Date): number {
-  return streakWalk(data, today).streak;
-}
-
-/** The streak, plus the past training day that ended it (null if nothing broke it). */
-function streakWalk(data: DashboardData, today: Date): { streak: number; breakDay: string | null } {
-  const logs = data.programLogs ?? {};
-  const todayIso = iso(today);
-  let streak = 0;
-  let cursor = todayIso;
-  const floor = data.streakStart ?? "";
-  const frozen = new Set(Object.entries(data.streakFreezes ?? {}).filter(([, v]) => v?.on).map(([d]) => d));
-  // The last published week repeats forward forever (templateForDate). Once an
-  // athlete outruns their written program (block ended, coach hasn't published the
-  // next block), those repeated sessions are "phantom" — unlogged by definition.
-  // They must not break the streak: the athlete hasn't actually missed anything.
+/** The day streak of this athlete; the rules are in lib/calc/streak.ts. */
+function streakOf(data: DashboardData, today: Date): Streak {
+  const logs = data.programLogs ?? {}, todayIso = iso(today);
+  // The last published week repeats forward forever (templateForDate). Once an athlete outruns
+  // their written program, those repeated sessions are "phantom": nothing was missed.
   const lastWeekStart = Object.keys(data.publishedWeeks ?? {}).sort().at(-1) ?? "";
   const beyondProgram = (d: string) => !!lastWeekStart && d > addDays(lastWeekStart, 6);
-  for (let guard = 0; guard < 400; guard++) {
-    if (floor && cursor < floor) break; // don't count backfilled history before the floor
-    if (frozen.has(cursor)) { cursor = addDays(cursor, -1); continue; } // a coach-frozen day: no break, no count
-    // Read each past day against the template it was LOGGED against (frozen), so a
-    // coach re-publishing an already-logged week can't make it look unlogged.
-    const s = getSession(templateForDate(data, cursor), logs, cursor, data.sessionChoice?.[cursor] ?? "A", undefined, undefined, data.loggedDays, todayIso);
-    if (s.rest || s.exercises.length === 0) {
-      cursor = addDays(cursor, -1);
-      continue; // rest day — doesn't break, doesn't count
-    }
-    let total = 0;
-    let logged = 0;
-    for (const ex of s.exercises) {
-      for (const st of ex.sets) {
-        total++;
-        if ((st.weightKg != null && !st.prefill) || st.failed || st.done || st.repsDone != null) logged++;
-      }
-    }
-    const frac = total ? logged / total : 0;
-    // A session the athlete CONFIRMED (finished) always counts — that's an explicit
-    // "I did this" — even if the raw logged fraction reads low (coach-prefilled
-    // loads never re-touched, or a repeated-week template that grew extra sets).
-    if (s.finished || frac >= 0.8) {
-      streak++;
-      cursor = addDays(cursor, -1);
-      continue;
-    }
-    if (cursor === todayIso || beyondProgram(cursor)) {
-      cursor = addDays(cursor, -1);
-      continue; // today's session (grace) or a phantom repeat day — never a break
-    }
-    return { streak, breakDay: cursor }; // a past training day left unlogged, inside the written program, ends the streak
-  }
-  return { streak, breakDay: null };
+  const kindOf = (d: string): StreakDay => {
+    if (data.streakFreezes?.[d]?.on) return "rest";
+    // Each past day against the template it was LOGGED against (frozen), so re-publishing an
+    // already-logged week can't make it look unlogged.
+    const s = getSession(templateForDate(data, d), logs, d, data.sessionChoice?.[d] ?? "A", undefined, undefined, data.loggedDays, todayIso);
+    if (s.rest || s.exercises.length === 0) return "rest";
+    const todo = s.exercises.filter((ex) => !ex.skipped);
+    const total = todo.reduce((n, ex) => n + ex.setCount, 0), logged = todo.reduce((n, ex) => n + ex.loggedCount, 0);
+    if (s.finished || (total > 0 && logged / total >= DONE_FROM)) return "done";
+    // Anything logged that day counts as having been there, also under another option (A/B/pain).
+    const any = Object.values(logs[d]?.sets ?? {}).some((x) => (x.weightKg != null && !x.prefill) || x.failed || x.done || x.repsDone != null);
+    if (any || total === 0) return "started";
+    return beyondProgram(d) ? "rest" : "missed";
+  };
+  // streakStart: history that was filled in afterwards never counts.
+  return walkStreak(kindOf, todayIso, data.streakStart ?? "");
 }
 
-/** Coach view: the streak, the missed day that ended it, and the frozen days. */
-export function streakInfo(athleteId: string, today = new Date()): { streak: number; breakDay: string | null; frozen: string[] } {
+/** Coach view: the streak, the missed day that ended it, what was forgiven, and the frozen days. */
+export function streakInfo(athleteId: string, today = new Date()): Streak & { frozen: string[] } {
   const d = getDashboard(athleteId);
-  const { streak, breakDay } = streakWalk(d, today);
   const frozen = Object.entries(d.streakFreezes ?? {}).filter(([, v]) => v?.on).map(([k]) => k).sort().reverse();
-  return { streak, breakDay, frozen };
+  return { ...streakOf(d, today), frozen };
 }
 
 /** Coach freezes (or un-freezes) a missed day so it doesn't break the streak. */
@@ -559,13 +525,15 @@ export function buildDashboardModel(data: DashboardData, today = new Date()): Da
     (d) => templateForDate(data, d), // resolve each logged date's own week template
     data.loggedDays, // …but a logged date wins with its frozen snapshot
   );
+  const streak = streakOf(data, today);
   return {
     ...data,
     prs: records.prs,
     totals: { ...data.totals, gym: records.gym, gymDelta: records.gymDelta },
     gl: { ...data.gl, current: records.glCurrent, best: records.glBest, note: records.glNote },
     adherence,
-    streak: computeStreak(data, today),
+    streak: streak.streak,
+    streakOpen: streak.open[0] ?? null,
     weeklySubmitted,
     checkinStatus: weeklySubmitted ? "Submitted ✓" : `Due · ${dueLabel}`,
     bw,
