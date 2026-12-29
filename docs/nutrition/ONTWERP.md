@@ -96,6 +96,8 @@ Eigen ontwerpkeuzes: de grens van 50% voor een gelogde dag, de volgorde van aand
 
 ## Later mogelijk
 
+- **Trackingversie voor iedereen** (wens van Noa, 29 december 2026): later krijgen ook atleten zonder
+  Nutrition een versie om zelf te tracken. Tot dan ziet alleen wie Nutrition heeft de wisselknop.
 Apple Health en Health Connect vragen een echte app-schil; een webapp kan er niet bij. Een wearable,
 foto-herkenning of een AI-samenvatting kan een extra bron van `nutri_entries` of `nutri_days` worden
 zonder dat de tabellen veranderen. Export bestaat nu als CSV (producten) en als download van de

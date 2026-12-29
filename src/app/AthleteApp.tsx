@@ -74,6 +74,7 @@ const NAV: { icon: IconName; label: string; screen?: Screen }[] = [
   { icon: "up", label: "Progress", screen: "lift" },
   { icon: "book", label: "Block notes" },
 ];
+const OPEN_MS = 760, COVERED_MS = 190; // the same times as .n-open in color.css
 const HYDRATE_WAIT_MS = 6000; // offline / slow: show what we have after this
 
 export function AthleteApp() {
@@ -91,9 +92,18 @@ export function AthleteApp() {
   const [picked, setPicked] = useState<Module>(() => { try { return localStorage.getItem(MODULE_KEY) === "nutrition" ? "nutrition" : "training"; } catch { return "training"; } });
   const module: Module = !modules?.nutrition ? "training" : !modules.training ? "nutrition" : picked;
   const both = !!modules?.nutrition && modules.training;
-  const [opening, setOpening] = useState<Module | null>(null); // the short full-screen emblem, like opening another app
-  useEffect(() => { if (!opening) return; const t = window.setTimeout(() => setOpening(null), 700); return () => window.clearTimeout(t); }, [opening]);
-  const pickModule = (m: Module) => { setPicked(m); setOpening(m); try { localStorage.setItem(SWITCHED_KEY, "1"); } catch { /* the word stays */ } try { localStorage.setItem(MODULE_KEY, m); } catch { /* for this visit then */ } };
+  // Opening the other half: the page fades to its own colour, the emblem shows, and only then the
+  // page underneath changes. Never a coloured sheet here: Safari paints its bars in that colour and
+  // lets go of it too late.
+  const [opening, setOpening] = useState<Module | null>(null);
+  useEffect(() => {
+    if (!opening) return;
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const swap = window.setTimeout(() => { setScreen("dashboard"); setPicked(opening); }, still ? 0 : COVERED_MS);
+    const done = window.setTimeout(() => setOpening(null), OPEN_MS);
+    return () => { window.clearTimeout(swap); window.clearTimeout(done); };
+  }, [opening]);
+  const pickModule = (m: Module) => { setOpening(m); try { localStorage.setItem(SWITCHED_KEY, "1"); } catch { /* the word stays */ } try { localStorage.setItem(MODULE_KEY, m); } catch { /* for this visit then */ } };
   useEffect(() => {
     if (!session) { setModules((m) => { if (m?.nutrition) void import("../lib/nutrition/own").then((o) => o.forgetOwn()); return null; }); return; }
     let gone = false;
@@ -294,7 +304,7 @@ export function AthleteApp() {
       ) : inNutrition ? (
         <div className="n-phone">
           <Suspense fallback={<div className="n-stage" />}>
-            <NutritionApp key={modules.userId} athleteId={session.athleteId} userId={modules.userId} onSwitch={both ? () => { setScreen("dashboard"); pickModule("training"); } : undefined} />
+            <NutritionApp key={modules.userId} athleteId={session.athleteId} userId={modules.userId} onSwitch={both ? () => pickModule("training") : undefined} />
           </Suspense>
         </div>
       ) : (
