@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <!-- The coach console as an app of its own on the home screen: other name, icon, start page and a
+         status bar that reads on white. Same code and same account as /coach in a browser. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <title>SSC Coach</title>
+    <meta name="description" content="Specific Strength Coaching: the coach console." />
+    <meta name="color-scheme" content="light" />
+    <link rel="manifest" href="/coach.webmanifest" />
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="icon" type="image/png" href="/icon-coach-192.png" />
+    <link rel="apple-touch-icon" href="/icon-coach-180.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="SSC Coach" />
+    <style>html, body { background: #fff; }</style>
+    <script>
+      // Android offers the installation once, often before the console has loaded: kept for its own button.
+      addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); window.sscInstall = e; dispatchEvent(new Event("ssc-install")); });
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/coach.tsx"></script>
+  </body>
+</html>

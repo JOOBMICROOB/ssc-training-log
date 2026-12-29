@@ -5,6 +5,8 @@ import { mondayOf } from "./coachProgram";
 import { Avatar } from "./Avatar";
 import { NotesPopup } from "./NotesPopup";
 import { soft } from "../athlete/softText";
+import { Icon } from "./Icon";
+import { usePhone } from "./phone";
 
 const CHECKS_KEY = "ssc.coach.weekChecks";
 const loadChecks = (): Set<string> => { try { return new Set(JSON.parse(localStorage.getItem(CHECKS_KEY) || "[]")); } catch { return new Set(); } };
@@ -77,6 +79,7 @@ export function WeeksGridView({
   onOpenProgram: (athleteId: string) => void;
   onSelect: (athleteId: string) => void;
 }) {
+  const phone = usePhone();
   const [year, setYear] = useState<number>(new Date().getFullYear());
   const [detail, setDetail] = useState<{ athleteId: string; name: string; monday: string } | null>(null);
   const [notesFor, setNotesFor] = useState<{ athleteId: string; name: string } | null>(null);
@@ -114,15 +117,15 @@ export function WeeksGridView({
   const totalPlanned = rows.reduce((s, r) => s + (plans.get(r.athleteId)?.size ?? 0), 0);
   const covered = rows.filter((r) => (plans.get(r.athleteId)?.size ?? 0) > 0).length;
 
+  const NAME_W = phone ? 178 : 236;
+  const COL_W = phone ? 36 : 24;
   // Open on this week (a month of history to its left) instead of on 1 January.
   const scroller = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const now = mondays.indexOf(thisMonday);
-    if (scroller.current && now >= 0) scroller.current.scrollLeft = Math.max(0, (now - 4) * COL_W);
-  }, [mondays, thisMonday]);
+    if (scroller.current && now >= 0) scroller.current.scrollLeft = Math.max(0, (now - (phone ? 1 : 4)) * COL_W);
+  }, [mondays, thisMonday, COL_W, phone]);
 
-  const NAME_W = 236;
-  const COL_W = 24;
   const template = `${NAME_W}px repeat(${mondays.length}, ${COL_W}px)`;
 
   return (
@@ -139,9 +142,9 @@ export function WeeksGridView({
       </div>
 
       <div className="cc-chips">
-        <button className="cc-chip" onClick={() => setYear((y) => y - 1)}>◂</button>
+        <button className="cc-chip" aria-label="Previous year" onClick={() => setYear((y) => y - 1)}>◂</button>
         <button className="cc-chip" aria-current>{year}</button>
-        <button className="cc-chip" onClick={() => setYear((y) => y + 1)}>▸</button>
+        <button className="cc-chip" aria-label="Next year" onClick={() => setYear((y) => y + 1)}>▸</button>
         {checked.size > 0 && (
           <button className="cc-chip" title="Uncheck all selected athletes" onClick={clearChecks} style={{ borderColor: "var(--accent-700)", color: "var(--accent-700)" }}>
             ✕ Clear checks ({checked.size})
@@ -178,6 +181,7 @@ export function WeeksGridView({
               <div key={r.athleteId} className="cc-yg-rowline" style={{ display: "contents" }}>
                 <div className="cc-yg-name" style={{ display: "flex", alignItems: "center", gap: 6, cursor: "default" }}>
                   <button
+                    className="cc-yg-check"
                     onClick={() => toggleCheck(r.athleteId)}
                     title={checked.has(r.athleteId) ? "Uncheck" : "Check for this work session"}
                     style={{ flex: "0 0 auto", width: 18, height: 18, borderRadius: 5, cursor: "pointer",
@@ -190,21 +194,21 @@ export function WeeksGridView({
                     onClick={() => { onSelect(r.athleteId); onOpenProgram(r.athleteId); }}
                     style={{ flex: "1 1 0", minWidth: 0, display: "flex", alignItems: "center", gap: 8, border: "none", background: "transparent", cursor: "pointer", padding: 0, textAlign: "left" }}
                   >
-                    <Avatar src={r.avatar} name={r.name} size={26} />
+                    {!phone && <Avatar src={r.avatar} name={r.name} size={26} />}
                     <span className="cc-yg-nametxt">{r.name}</span>
                   </button>
-                  <button
+                  {phone ? <button className="cc-ico" aria-label={`Notes for ${r.name}`} onClick={() => setNotesFor({ athleteId: r.athleteId, name: r.name })}><Icon name="note" className="sm" /></button> : <button
                     title="Notes"
                     onClick={() => setNotesFor({ athleteId: r.athleteId, name: r.name })}
                     style={{ flex: "0 0 auto", width: 24, height: 24, borderRadius: 7, cursor: "pointer", border: "1px solid var(--divider)", background: "transparent", display: "grid", placeItems: "center", fontSize: 14 }}
-                  >🗒️</button>
+                  >🗒️</button>}
                 </div>
                 {mondays.map((mon) => {
                   const w = plan?.get(mon);
                   const isNow = mon === thisMonday;
                   const state = w ? (!w.published ? "draft" : w.filled ? "filled" : "avail") : null;
                   return (
-                    <div key={mon} className={`cc-yg-cell${isNow ? " cc-yg-cell-now" : ""}`}>
+                    <div key={mon} className={`cc-yg-cell${isNow ? " cc-yg-cell-now" : ""}`} onClick={phone && w ? () => setDetail({ athleteId: r.athleteId, name: r.name, monday: mon }) : undefined}>
                       {w && state && (
                         <span
                           style={cellFill(state, w.coverage, isNow)}
@@ -256,11 +260,11 @@ function WeekDetailModal({
   const d = weekDetailFor(athleteId, monday);
   return (
     <div
-      onClick={onClose}
+      onClick={onClose} className="cc-wkd-shade"
       style={{ position: "fixed", inset: 0, background: "rgba(10,20,30,0.44)", display: "grid", placeItems: "center", zIndex: 60, padding: 20 }}
     >
       <div
-        onClick={(e) => e.stopPropagation()}
+        onClick={(e) => e.stopPropagation()} className="cc-wkd"
         style={{ width: "min(420px, 94vw)", background: "var(--card, #fff)", borderRadius: 16, padding: 20, boxShadow: "0 24px 60px rgba(0,0,0,0.28)" }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>

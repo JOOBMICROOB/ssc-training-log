@@ -1,5 +1,7 @@
 import { getShopProducts, setShopProducts, getDashboardModel, updateFromCoach } from "../../lib/data/athleteData";
 import { getClients } from "./coachData";
+import { useState } from "react";
+import { PhoneTabs } from "./PhoneNav";
 
 /**
  * Dashboard → Shop. Coach-managed catalogue (shared to every athlete's shop) +
@@ -11,6 +13,7 @@ type Product = ReturnType<typeof getShopProducts>[number];
 
 export function ShopView({ coachId }: { coachId: string }) {
   const products = getShopProducts();
+  const [pane, setPane] = useState<"orders" | "products">("orders");
   const clients = getClients(coachId);
 
   // Pull each athlete's last submitted order.
@@ -38,7 +41,8 @@ export function ShopView({ coachId }: { coachId: string }) {
         </div>
       </div>
 
-      <div className="cc-plan-grid" style={{ marginTop: 22 }}>
+      <PhoneTabs value={pane} onPick={setPane} options={[["orders", `Orders (${orders.length})`], ["products", "Products"]]} />
+      <div className={`cc-plan-grid cc-shop-${pane}`} style={{ marginTop: 22 }}>
         {/* catalogue */}
         <div>
           {products.map((p) => (

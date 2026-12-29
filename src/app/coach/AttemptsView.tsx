@@ -8,6 +8,7 @@ import { notifyAthlete } from "../../lib/auth/coachAuth";
 import { getPlan, savePlan, autoWarmups, type AttemptPlan, type LiftKey, type Which, type AttemptStatus } from "./coachAttempts";
 import { meetIsOver } from "../../lib/data/meets";
 import { Avatar } from "./Avatar";
+import { usePhone } from "./phone";
 
 /**
  * Competing → Attempts. The coach's meet tool: type low/neutral/high options for
@@ -115,10 +116,11 @@ function AttemptCard({ athleteId, athleteName, compId, title, date, level, rm, b
   const rival = plan.rivalId ? rivalNumbers(plan.rivalId, compId, category) : null;
   const warmup = (l: LiftKey) => (plan.warmups[l].trim() || autoWarmups(plan.attempts[l].opener.neutral));
   const d = new Date(date + "T00:00:00");
-  const G = "112px 1fr 1fr 1fr 78px"; // grid columns
+  const phone = usePhone();
+  const G = phone ? "58px repeat(3, minmax(0, 1fr)) 48px" : "112px 1fr 1fr 1fr 78px"; // grid columns
 
   return (
-    <div className="cc-panel cc-corner" style={{ position: "relative", marginTop: 16 }}>
+    <div className="cc-panel cc-corner cc-att" style={{ position: "relative", marginTop: 16 }}>
       <i />
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
         <div style={{ font: "600 18px/1 var(--font-heading)", color: "var(--navy)" }}>{title}
@@ -135,11 +137,11 @@ function AttemptCard({ athleteId, athleteName, compId, title, date, level, rm, b
       </div>
 
       <div style={{ marginTop: 14, overflowX: "auto" }}>
-        <div style={{ minWidth: 540 }}>
+        <div style={{ minWidth: phone ? 0 : 540 }}>
           <Grid cols={G} head><span /> {LIFTS.map((l) => <C key={l}>{LABEL[l]}</C>)}<C>Total</C></Grid>
           <Grid cols={G}>
             <L>Current 1RM</L>
-            {LIFTS.map((l) => <C key={l}><input className="cc-in" style={IN} value={plan.rm[l] || ""} onChange={(e) => setRm(l, num(e.target.value))} /></C>)}
+            {LIFTS.map((l) => <C key={l}><Kg label={`${LABEL[l]} 1RM`} value={plan.rm[l]} onChange={(v) => setRm(l, v)} /></C>)}
             <Tot v={LIFTS.reduce((s, l) => s + plan.rm[l], 0)} muted />
           </Grid>
 
@@ -152,8 +154,7 @@ function AttemptCard({ athleteId, athleteName, compId, title, date, level, rm, b
                   {LIFTS.map((l) => (
                     <span key={l} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
                       <span style={{ font: "600 12.5px/1 var(--font-body)", color: "var(--accent-700)" }}>{pct(l, plan.attempts[l][w][r])}%</span>
-                      <input className="cc-in" style={{ ...IN, ...(r === "neutral" ? { borderColor: "var(--accent)", fontWeight: 700 } : { opacity: 0.85 }) }}
-                        value={plan.attempts[l][w][r] || ""} onChange={(e) => setVal(l, w, r, num(e.target.value))} />
+                      <Kg label={`${LABEL[l]} ${WLABEL[w].toLowerCase()}, ${r}`} style={r === "neutral" ? { borderColor: "var(--accent)", fontWeight: 700 } : { opacity: 0.85 }} value={plan.attempts[l][w][r]} onChange={(v) => setVal(l, w, r, v)} />
                       {r === "neutral" && <StatusChip status={plan.status[l][w]} onClick={() => cycle(l, w)} />}
                     </span>
                   ))}
@@ -188,11 +189,11 @@ function AttemptCard({ athleteId, athleteName, compId, title, date, level, rm, b
       {/* target records */}
       <div className="cc-side-k" style={{ marginTop: 16 }}>Target records <span style={{ textTransform: "none", color: "var(--muted)", fontWeight: 400 }}>(gap = what's still needed off the planned third)</span></div>
       <div style={{ marginTop: 6, overflowX: "auto" }}>
-        <div style={{ minWidth: 460 }}>
+        <div style={{ minWidth: phone ? 0 : 460 }}>
           <Grid cols={G}>
             <L>Target</L>
-            {LIFTS.map((l) => <C key={l}><input className="cc-in" style={IN} value={plan.targets[l] || ""} onChange={(e) => setTarget({ [l]: num(e.target.value) } as Partial<AttemptPlan["targets"]>)} placeholder="—" /></C>)}
-            <C><input className="cc-in" style={IN} value={plan.targets.total || ""} onChange={(e) => setTarget({ total: num(e.target.value) })} placeholder="—" /></C>
+            {LIFTS.map((l) => <C key={l}><Kg label={`Target ${LABEL[l].toLowerCase()}`} value={plan.targets[l]} onChange={(v) => setTarget({ [l]: v } as Partial<AttemptPlan["targets"]>)} placeholder="—" /></C>)}
+            <C><Kg label="Target total" value={plan.targets.total} onChange={(v) => setTarget({ total: v })} placeholder="—" /></C>
           </Grid>
           <Grid cols={G}>
             <L sub>Needed</L>
@@ -264,6 +265,11 @@ function aheadStyle(diff: number): CSSProperties {
 
 // ---- layout atoms ----
 const IN: CSSProperties = { width: 62, textAlign: "center" };
+/** A number that keeps what is being typed: "102," on the way to 102,5 would otherwise lose its comma. */
+function Kg({ value, onChange, label, placeholder, style }: { value: number; onChange: (v: number) => void; label: string; placeholder?: string; style?: CSSProperties }) {
+  const [typed, setTyped] = useState<string | null>(null);
+  return <input className="cc-in" style={{ ...IN, ...style }} inputMode="decimal" autoComplete="off" aria-label={label} placeholder={placeholder} value={typed ?? (value || "")} onChange={(e) => { setTyped(e.target.value); onChange(num(e.target.value)); }} onBlur={() => setTyped(null)} />;
+}
 function Grid({ cols, children, head }: { cols: string; children: ReactNode; head?: boolean }) {
   return <div style={{ display: "grid", gridTemplateColumns: cols, alignItems: "center", gap: 6, padding: "3px 0", ...(head ? { font: "600 12.5px/1 var(--font-body)", color: "var(--muted)" } : {}) }}>{children}</div>;
 }
@@ -282,7 +288,7 @@ function Gap({ target, have }: { target: number; have: number }) {
 }
 function StatusChip({ status, onClick }: { status: AttemptStatus; onClick: () => void }) {
   const s = status === "hit" ? { bg: "var(--good)", fg: "#fff", t: "✓" } : status === "miss" ? { bg: "var(--bad)", fg: "#fff", t: "✗" } : { bg: "var(--n-line)", fg: "var(--muted)", t: "–" };
-  return <button onClick={onClick} title="hit / miss / clear" style={{ width: 62, height: 28, borderRadius: 10, border: "none", background: s.bg, color: s.fg, font: "600 13px/1 var(--font-heading)", cursor: "pointer" }}>{s.t}</button>;
+  return <button className="cc-att-chip" onClick={onClick} title="hit / miss / clear" aria-label={status === "hit" ? "Good lift, tap for missed" : status === "miss" ? "Missed, tap to clear" : "Not lifted yet, tap for good lift"} style={{ width: 62, height: 28, borderRadius: 10, border: "none", background: s.bg, color: s.fg, font: "600 13px/1 var(--font-heading)", cursor: "pointer" }}>{s.t}</button>;
 }
 function Metric({ k, v, big }: { k: string; v: string; big?: boolean }) {
   return <div><div style={{ font: "600 12.5px/1 var(--font-body)", color: "var(--muted)" }}>{k}</div><div style={{ font: `600 ${big ? 20 : 15}px/1.1 var(--font-heading)`, color: "var(--navy)", marginTop: 3 }}>{v}</div></div>;

@@ -10,6 +10,8 @@ import {
   type ClientRow,
 } from "./coachData";
 import { resetCompetitionsToDefault } from "../../lib/data/athleteData";
+import { PhoneFold } from "./PhoneNav";
+import { usePhone } from "./phone";
 import { meetCountdown, meetIsOver, meetWhen } from "../../lib/data/meets";
 
 /**
@@ -35,6 +37,9 @@ export function CompetingView({ coachId }: { coachId: string }) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [pickerFor, setPickerFor] = useState<string | null>(null);
+  // A phone starts with the next meets; the whole list is one tap further.
+  const phone = usePhone();
+  const [all, setAll] = useState(false);
 
   const comps = getCompetitions();
   const clients = getClients(coachId);
@@ -93,7 +98,7 @@ export function CompetingView({ coachId }: { coachId: string }) {
       <div className="cc-compete-grid">
         {/* meets */}
         <div>
-          {shown.map((c) => {
+          {(phone && !all ? shown.slice(0, 12) : shown).map((c) => {
             const roster = rosterFor(c.id);
             const notOpted = clients.filter((cl) => !roster.includes(cl));
             const b = fmtBadge(c.date);
@@ -114,7 +119,7 @@ export function CompetingView({ coachId }: { coachId: string }) {
                         <div className="cc-cell-s" style={{ marginTop: 4 }}>{c.location}{c.events ? `. ${c.events}` : ""}</div>
                         {c.note && <div className="cc-cell-s" style={{ marginTop: 4 }}>Entry: {c.note}</div>}
                       </div>
-                      <div style={{ display: "flex", gap: 6 }}>
+                      <div className="cc-meet-acts" style={{ display: "flex", gap: 6 }}>
                         <button className="cc-xbtn" onClick={() => setEditingId(c.id)}>Edit</button>
                         <button className="cc-xbtn" onClick={() => { if (confirm(`Remove ${c.name} from the calendar? Every athlete loses it.`)) removeCompetition(c.id); }}>Remove</button>
                       </div>
@@ -126,7 +131,7 @@ export function CompetingView({ coachId }: { coachId: string }) {
                         {roster.map((a) => (
                           <span key={a.athleteId} className="cc-athlete-tag">
                             {a.name}
-                            <button title="Opt out" onClick={() => toggleOpt(a.athleteId, c.id, false)}>×</button>
+                            <button title="Opt out" aria-label={`Opt ${a.name} out`} onClick={() => toggleOpt(a.athleteId, c.id, false)}>×</button>
                           </span>
                         ))}
                         {pickerFor === c.id ? (
@@ -150,11 +155,13 @@ export function CompetingView({ coachId }: { coachId: string }) {
               </div>
             );
           })}
+          {phone && !all && shown.length > 12 && <button className="cc-fullbtn cc-more-rows" onClick={() => setAll(true)}>Show the other {shown.length - 12}</button>}
           {!shown.length && <div className="cc-cell-s" style={{ marginTop: 20 }}>No meets match this filter.</div>}
         </div>
 
         {/* who is competing */}
-        <aside className="cc-panel cc-corner" style={{ position: "sticky", top: 96, alignSelf: "start" }}>
+        <PhoneFold title="Who is competing">
+        <aside className="cc-panel cc-corner cc-who" style={{ position: "sticky", top: 96, alignSelf: "start" }}>
           <i />
           <div className="cc-side-k">Who is competing</div>
           <div style={{ marginTop: 10 }}>
@@ -173,6 +180,7 @@ export function CompetingView({ coachId }: { coachId: string }) {
           </div>
           <p style={{ font: "400 13px/1.4 var(--font-body)", color: "var(--muted)", marginTop: 12 }}>Athletes opt in from their own calendar; the count updates here. Only you can opt someone out.</p>
         </aside>
+        </PhoneFold>
       </div>
     </div>
   );

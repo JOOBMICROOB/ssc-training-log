@@ -3,28 +3,47 @@
 
    IMPORTANT: bump CACHE on every meaningful change to this file. A changed
    sw.js is what makes the browser install a new worker, drop the old caches,
-   and (with skipWaiting + clients.claim + the reload hook in main.tsx) pull the
+   and (with skipWaiting + clients.claim + the reload hook in src/registerSw.ts) pull the
    latest deploy onto installed phones instead of serving a stale build forever.
 
    Navigations + the app's HTML are network-first (a new deploy always wins);
    content-hashed assets are cache-first (immutable). Supabase is never cached. */
-const CACHE = "ssc-shell-v144";
+const CACHE = "ssc-shell-v145";
 const SHELL = ["/manifest.webmanifest", "/icon-192.png", "/icon-512.png"];
 
 // The page plus the exact JS/CSS it was built with, stored together: an update
 // either lands whole or not at all (then the previous version keeps working and
 // the browser tries again later), also on a bad connection in the gym.
+async function keep(url) {
+  const cache = await caches.open(CACHE);
+  const page = await fetch(url, { cache: "reload" });
+  if (!page.ok) throw new Error("no page");
+  const files = [...(await page.clone().text()).matchAll(/(?:src|href)="(\/assets\/[^"]+\.(?:js|css))"/g)].map((m) => m[1]);
+  await cache.addAll(files);
+  await cache.put(url, page);
+}
 self.addEventListener("install", (e) => {
   e.waitUntil((async () => {
-    const page = await fetch("/index.html", { cache: "reload" });
-    if (!page.ok) throw new Error("no page");
-    const files = [...(await page.clone().text()).matchAll(/(?:src|href)="(\/assets\/[^"]+\.(?:js|css))"/g)].map((m) => m[1]);
-    const cache = await caches.open(CACHE);
-    await cache.addAll([...SHELL, ...files]);
-    await cache.put("/index.html", page);
+    await (await caches.open(CACHE)).addAll(SHELL);
+    await keep("/index.html");
+    // The coach console only on a device that uses it: an athlete never downloads it.
+    const open = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    if (open.some((c) => isCoach(new URL(c.url).pathname)) || await caches.match("/coach.html")) await keep("/coach.html");
     await self.skipWaiting();
   })());
 });
+const isCoach = (path) => /^\/coach(\/|\.html|$)/.test(path);
+/** The coach console on a bad connection: after 4 seconds of waiting the stored page opens instead. */
+async function coachPage(e) {
+  const stored = await caches.match("/coach.html");
+  const online = fetch(e.request);
+  if (!stored) { // the first time on this device: from now on it opens without internet too
+    e.waitUntil(online.then((res) => (res.ok ? keep("/coach.html") : undefined)).catch(() => {}));
+    return online;
+  }
+  online.catch(() => {});
+  return Promise.race([online.catch(() => stored), new Promise((r) => setTimeout(() => r(stored), 4000))]);
+}
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(
@@ -55,7 +74,8 @@ self.addEventListener("notificationclick", (e) => {
   const url = (e.notification.data && e.notification.data.url) || "/";
   e.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((cs) => {
-      for (const c of cs) if ("focus" in c) return c.focus();
+      const same = cs.find((c) => isCoach(new URL(c.url).pathname) === isCoach(new URL(url, self.location.origin).pathname));
+      for (const c of same ? [same] : []) if ("focus" in c) return c.focus();
       return self.clients.openWindow(url);
     }),
   );
@@ -73,7 +93,7 @@ self.addEventListener("fetch", (e) => {
   // App navigations + HTML → network-first so a fresh deploy is picked up the
   // moment the phone is online; offline, the page that was stored with its files.
   if (req.mode === "navigate" || (url.origin === self.location.origin && url.pathname.endsWith(".html"))) {
-    e.respondWith(fetch(req).catch(() => caches.match("/index.html")));
+    e.respondWith(isCoach(url.pathname) ? coachPage(e) : fetch(req).catch(() => caches.match("/index.html")));
     return;
   }
 

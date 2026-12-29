@@ -16,6 +16,8 @@ import { BlockNotesEditor } from "./BlockNotesEditor";
 import { Menu, MenuItem, MenuLine } from "./Menu";
 import { Icon } from "./Icon";
 import { Avatar } from "./Avatar";
+import { Sheet } from "./PhoneNav";
+import { usePhone } from "./phone";
 import { openOnToday, slideToToday } from "./openOnToday";
 import { subscribeCoach } from "./coachData";
 import { showToast } from "../athlete/toast";
@@ -132,7 +134,9 @@ export function ProgramPage({ athleteId, athleteName, avatar, live, coachName = 
   useEffect(() => { if (currentId) showWeek(currentId); }, [currentId]);
 
   // One week at a time: the running one, until another is picked in the week bar.
-  const [layout, setLayout] = useState<Layout>(() => { const v = readOnly ? null : localStorage.getItem(LAYOUT_KEY); return v === "rows" || v === "cols" ? v : "one"; });
+  const phone = usePhone();
+  const [picked, setLayout] = useState<Layout>(() => { const v = readOnly ? null : localStorage.getItem(LAYOUT_KEY); return v === "rows" || v === "cols" ? v : "one"; });
+  const layout: Layout = phone && picked === "cols" ? "one" : picked; // weeks side by side don't fit a phone
   const [weekId, setWeekId] = useState<string | null>(null);
   const weeks = readOnly ? meso.weeks : meso.weeks.filter((w) => !w.hidden);
   const shown = weeks.find((w) => w.id === weekId) ?? weeks.find((w) => w.id === currentId) ?? (blockIsOver(program, meso, today()) ? weeks[weeks.length - 1] : weeks[0]) ?? meso.weeks[0];
@@ -164,6 +168,7 @@ export function ProgramPage({ athleteId, athleteName, avatar, live, coachName = 
   // ---- how it looks ----
   const [colorCode, setColorCode] = useState(() => localStorage.getItem(COLORCODE_KEY) === "1");
   const [panel, setPanel] = useState(() => !readOnly && localStorage.getItem(PANEL_KEY) === "1");
+  const [adding, setAdding] = useState(false); // the same database, as a window on a phone
   const [diffs, setDiffs] = useState(true);
   const [maxes, setMaxes] = useState(false);
   const [suggest, setSuggest] = useState(false);
@@ -294,7 +299,8 @@ export function ProgramPage({ athleteId, athleteName, avatar, live, coachName = 
       },
       rpeMode: (at, name, mode) => setDialog({ is: "rpe", at, name, mode }),
       across: (at) => setDialog({ is: "across", at }),
-      add: (weekId, loc) => start(weekId, loc, blankRow()),
+      // On a phone a known exercise is a tap; typing one yourself is still there, in the same window.
+      add: (weekId, loc) => { if (!phone) return start(weekId, loc, blankRow()); setEditing(null); setTarget({ weekId, loc }); setAdding(true); },
       remove: (r) => { edit(ops.removeRow(p(), r)); setEditing(null); },
       dup: (r) => { const id = uid("ex"); edit(ops.dupRow(p(), r, id)); setEditing({ ...r, exId: id }); },
       nudge: (r, dir) => edit(ops.nudgeRow(p(), r, dir)),
@@ -314,6 +320,14 @@ export function ProgramPage({ athleteId, athleteName, avatar, live, coachName = 
         const ex = x.db && loadExercises().find((e) => e.id === x.db);
         if (x.row) edit(ops.dropRow(p(), x.row, at));
         else if (ex) edit(ops.addRow(p(), at.weekId, at.loc, dbToRow(ex), at.before));
+      },
+      copyOn: (r) => {
+        const all = p().mesocycles.flatMap((m) => m.weeks), i = all.findIndex((w) => w.id === r.weekId), next = all[i + 1];
+        const wd = "pain" in r.loc ? undefined : all[i]?.days.find((d) => d.id === (r.loc as { dayId: string }).dayId)?.weekday;
+        const day = next?.days.find((d) => d.weekday === wd);
+        if (!day) { alert("There is no week after this one yet."); return; }
+        edit(ops.dropRow(p(), r, { weekId: next.id, loc: { dayId: day.id }, before: null }));
+        showToast(`Copied to ${lower(next.name)}.`);
       },
       training: (weekId, dayId) => { const row = blankRow(); edit(ops.makeTraining(p(), weekId, dayId, today(), row)); setTarget({ weekId, loc: { dayId } }); setEditing({ weekId, loc: { dayId }, exId: row.id }); },
       clearDay: (weekId, dayId) => { edit(ops.clearDay(p(), weekId, dayId)); setEditing(null); showToast("Day cleared. Undo brings it back."); },
@@ -473,7 +487,7 @@ export function ProgramPage({ athleteId, athleteName, avatar, live, coachName = 
     return w && d ? { weekId: w.id, loc: { dayId: d.id } as Loc } : null;
   })();
 
-  const ctx = useMemo<ProgramCtx>(() => ({ api: readOnly ? null : api, athleteId, athleteName, live, bests, oneRm, diffs, maxes, suggest, ramp }), [readOnly, api, athleteId, athleteName, live, bests, oneRm, diffs, maxes, suggest, ramp]);
+  const ctx = useMemo<ProgramCtx>(() => ({ api: readOnly ? null : api, athleteId, athleteName, live, bests, oneRm, diffs, maxes, suggest, ramp, phone }), [readOnly, api, athleteId, athleteName, live, bests, oneRm, diffs, maxes, suggest, ramp, phone]);
   const flip = (set: (f: (v: boolean) => boolean) => void) => () => set((v) => !v);
   const hasNotes = noteHasContent(getDashboard(athleteId).blockNotes?.[meso.id]);
   const opt = (m: Mesocycle) => <option key={m.id} value={m.id}>{soft(m.name)}, {m.weeks.length} wk</option>;
@@ -506,6 +520,7 @@ export function ProgramPage({ athleteId, athleteName, avatar, live, coachName = 
               {(close) => {
                 const go = (fn: () => void) => () => { close(); fn(); };
                 return <>
+                  {phone && <><MenuItem icon="share" hint="Every dated week at once" onClick={go(publishBlock)}>Publish the block</MenuItem><MenuLine /></>}
                   <MenuItem icon="note" hint={hasNotes ? "Written, the athlete can read them" : "Your Loom summary, for the athlete"} onClick={go(() => setDialog({ is: "notes" }))}>Block notes</MenuItem>
                   <MenuItem icon="edit" onClick={go(() => setRenaming(true))}>Rename</MenuItem>
                   <MenuItem icon="hide" onClick={go(hideBlock)}>{meso.hidden ? "Show this block again" : "Hide this block"}</MenuItem>
@@ -525,7 +540,7 @@ export function ProgramPage({ athleteId, athleteName, avatar, live, coachName = 
             : (
               <Menu className="cc-chip" title="View options" button={<>View<Icon name="down" className="sm" /></>}>
                 {(close) => <>
-                  {([["one", "One week at a time"], ["rows", "All weeks under each other"], ["cols", "All weeks next to each other"]] as const).map(([v, text]) => <MenuItem key={v} checked={layout === v} onClick={() => { close(); keep(LAYOUT_KEY, v); setLayout(v); }}>{text}</MenuItem>)}
+                  {([["one", "One week at a time"], ["rows", "All weeks under each other"], ["cols", "All weeks next to each other"]] as const).filter(([v]) => !phone || v !== "cols").map(([v, text]) => <MenuItem key={v} checked={layout === v} onClick={() => { close(); keep(LAYOUT_KEY, v); setLayout(v); }}>{text}</MenuItem>)}
                   <MenuLine />
                   <MenuItem checked={colorCode} onClick={() => { keep(COLORCODE_KEY, colorCode ? "0" : "1"); setColorCode(!colorCode); }}>Colour per lift</MenuItem>
                   <MenuItem checked={diffs} onClick={flip(setDiffs)}>Changes since last week</MenuItem>
@@ -552,14 +567,14 @@ export function ProgramPage({ athleteId, athleteName, avatar, live, coachName = 
           {!readOnly && (
             <div className="cc-wkbar-tools">
               <button className="cc-xbtn" aria-label="Undo" disabled={!undoable} onClick={undo} title="Undo the last change (⌘Z)"><Icon name="undo" className="sm" /><span>Undo</span></button>
-              <button className="cc-xbtn" aria-label="Exercises" aria-pressed={panel} title="The exercise database, to drag from" onClick={() => { keep(PANEL_KEY, panel ? "0" : "1"); setPanel(!panel); }}><Icon name="book" className="sm" /><span>Exercises</span></button>
+              <button className="cc-xbtn" aria-label="Exercises" aria-pressed={phone ? undefined : panel} title="The exercise database, to drag from" onClick={() => { if (phone) { setAdding(true); return; } keep(PANEL_KEY, panel ? "0" : "1"); setPanel(!panel); }}><Icon name="book" className="sm" /><span>Exercises</span></button>
             </div>
           )}
         </div>
         {colorCode && <div className="cc-mg-legend">{MG_LEGEND.map(([g, label]) => <span key={g} className="cc-mg-key" data-mg={g}><i />{label}</span>)}</div>}
         {ramp && <p className="cc-prog-tip">Auto-ramp is on: change an RPE or load in a later week, and the weeks since week 1 fill in evenly. <button onClick={flip(setRamp)}>Turn off</button></p>}
 
-        <div className={panel ? "cc-prog-grid" : undefined}>
+        <div className={panel && !phone ? "cc-prog-grid" : undefined}>
           <div className="cc-prog-main">
             <div key={layout === "one" ? shown.id : layout} className={`${layout === "cols" ? "cc-wk-cols" : "cc-wk-stack"}${colorCode ? " cc-colorcode" : ""}`}>
               {(layout === "one" ? [shown] : weeks).map((w) => {
@@ -580,13 +595,23 @@ export function ProgramPage({ athleteId, athleteName, avatar, live, coachName = 
               )}
             </div>
           </div>
-          {panel && <ExercisePanel exercises={exercises} setExercises={setExercises} addTo={addTo} program={program} onAdd={(row) => addTo && commit(ops.addRow(now.current, addTo.weekId, addTo.loc, row))} onClose={() => { keep(PANEL_KEY, "0"); setPanel(false); }} />}
+          {panel && !phone && <ExercisePanel exercises={exercises} setExercises={setExercises} addTo={addTo} program={program} onAdd={(row) => addTo && commit(ops.addRow(now.current, addTo.weekId, addTo.loc, row))} onClose={() => { keep(PANEL_KEY, "0"); setPanel(false); }} />}
         </div>
+
+        {phone && adding && !readOnly && (
+          <Sheet tall title="Add exercises" onClose={() => setAdding(false)}>
+            <ExercisePanel
+              phone exercises={exercises} setExercises={setExercises} addTo={addTo} program={program} onClose={() => setAdding(false)}
+              onAdd={(row) => { if (!addTo) return; commit(ops.addRow(now.current, addTo.weekId, addTo.loc, row)); showToast(`${exName(row.name)} added.`, 1600); }}
+              onBlank={() => { if (!addTo) return; const row = blankRow(); setAdding(false); commit(ops.addRow(now.current, addTo.weekId, addTo.loc, row)); setEditing({ ...addTo, exId: row.id }); }}
+            />
+          </Sheet>
+        )}
 
         {unsent.length > 0 && !editing && (
           <div className="cc-unsent" role="status">
-            <span>{andList(unsent.map((w, i) => (i ? lower(w.name) : soft(w.name))))} {unsent.length === 1 ? "has" : "have"} changes {athleteName} doesn't see yet</span>
-            <button className="cc-mini" onClick={() => send(unsent.map((w) => w.id), true)}>Publish changes</button>
+            <span>{phone && unsent.length > 1 ? `${unsent.length} weeks have` : `${andList(unsent.map((w, i) => (i ? lower(w.name) : soft(w.name))))} ${unsent.length === 1 ? "has" : "have"}`} changes {athleteName} doesn't see yet</span>
+            <button className="cc-mini" onClick={() => send(unsent.map((w) => w.id), true)}>{phone ? "Publish" : "Publish changes"}</button>
           </div>
         )}
 
@@ -639,7 +664,7 @@ export function ProgramPage({ athleteId, athleteName, avatar, live, coachName = 
 }
 
 /* ------------------------------------------------- the exercise database --- */
-function ExercisePanel({ exercises, setExercises, addTo, program, onAdd, onClose }: { exercises: DbExercise[]; setExercises: (l: DbExercise[]) => void; addTo: { weekId: string; loc: Loc } | null; program: Program; onAdd: (row: ExRow) => void; onClose: () => void }) {
+function ExercisePanel({ exercises, setExercises, addTo, program, onAdd, onClose, phone, onBlank }: { phone?: boolean; onBlank?: () => void; exercises: DbExercise[]; setExercises: (l: DbExercise[]) => void; addTo: { weekId: string; loc: Loc } | null; program: Program; onAdd: (row: ExRow) => void; onClose: () => void }) {
   const [group, setGroup] = useState<ExGroup | "all">("all");
   const [q, setQ] = useState("");
   const [adding, setAdding] = useState(false);
@@ -663,14 +688,14 @@ function ExercisePanel({ exercises, setExercises, addTo, program, onAdd, onClose
   return (
     <aside className="cc-panel cc-exp">
       <div className="cc-exp-head"><b>Exercises</b><button className="cc-more" aria-label="Close the exercises" title="Close" onClick={onClose}><Icon name="x" className="sm" /></button></div>
-      <p>{where ? <>Drag one into a day, or click to add it to <b>{where}</b>.</> : "Drag one into a day."}</p>
+      <p>{phone ? where ? <>Tap one to add it to <b>{where}</b>.</> : "Tap Exercise under a day first, so it knows where to add." : where ? <>Drag one into a day, or click to add it to <b>{where}</b>.</> : "Drag one into a day."}</p>
       <input className="cc-db-search" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="cc-db-filters">
         {(["all", "squat", "bench", "deadlift", "pull", "accessory"] as const).map((g) => <button key={g} aria-current={group === g} onClick={() => setGroup(g)}>{g}</button>)}
       </div>
       <div className="cc-exp-list">
         {list.map((ex) => (
-          <button key={ex.id} type="button" draggable onDragStart={(e) => e.dataTransfer.setData(DRAG, JSON.stringify({ db: ex.id }))} onClick={() => onAdd(dbToRow(ex))}>{exName(ex.name)}<small>{ex.group}</small></button>
+          <button key={ex.id} type="button" draggable={!phone} disabled={phone && !where} onDragStart={(e) => e.dataTransfer.setData(DRAG, JSON.stringify({ db: ex.id }))} onClick={() => onAdd(dbToRow(ex))}>{exName(ex.name)}<small>{ex.group}</small></button>
         ))}
         {!list.length && <p>Nothing found.</p>}
       </div>
@@ -680,7 +705,10 @@ function ExercisePanel({ exercises, setExercises, addTo, program, onAdd, onClose
           <input className="cc-db-search" placeholder="Video link (optional)" value={video} onChange={(e) => setVideo(e.target.value)} />
           <button className="cc-mini cc-mini-solid" onClick={save}>Save {group === "all" ? "" : `under ${group}`}</button>
         </div>
-      ) : <button className="cc-fullbtn" onClick={() => { setAdding(true); setName(q); }}>New exercise</button>}
+      ) : <div className="cc-exp-foot">
+        <button className="cc-fullbtn" onClick={() => { setAdding(true); setName(q); }}>New exercise</button>
+        {onBlank && where && <button className="cc-fullbtn" onClick={onBlank}>Type it in the day</button>}
+      </div>}
     </aside>
   );
 }

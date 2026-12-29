@@ -12,7 +12,18 @@
   VITE_SUPABASE_URL = "https://skdjpydjkqjqwrdgqpco.supabase.co"
   VITE_SUPABASE_ANON_KEY = "sb_publishable_jao8XJVP01S4u1tYkhv3VA__TUUmb3q"
 
-# Single-page app: serve index.html for every route so deep links like /coach work.
+# The coach console has its own page (own name, icon and start page on a home screen).
+[[redirects]]
+  from = "/coach"
+  to = "/coach.html"
+  status = 200
+
+[[redirects]]
+  from = "/coach/*"
+  to = "/coach.html"
+  status = 200
+
+# Single-page app: serve index.html for every route so deep links work.
 [[redirects]]
   from = "/*"
   to = "/index.html"

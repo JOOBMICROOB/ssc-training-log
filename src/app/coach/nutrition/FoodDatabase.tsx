@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { isPhone } from "../phone";
 import { fineText, kcalText } from "../../../lib/nutrition/calc";
 import { eanProblem, normalizeEan } from "../../../lib/nutrition/ean";
 import { CATEGORIES, codesOf, emptyFood, findDouble, foodErrors, foodKey, foodWarnings, readFoods, searchFoods, splitCodes, withCodes, writeFoods, type FoodDraft, type ImportRow } from "../../../lib/nutrition/foods";
@@ -43,7 +44,7 @@ export function FoodDatabase({ clients }: { clients: ClientRow[] }) {
         <div className="cc-stats"><div className="cc-stat"><span className="cc-stat-k">Products</span><span className="cc-stat-v">{active.length}</span></div><div className="cc-stat"><span className="cc-stat-k">With a barcode</span><span className="cc-stat-v">{active.filter((f) => f.barcode).length}</span></div>{tests > 0 && <div className="cc-stat"><span className="cc-stat-k">Test products</span><span className="cc-stat-v">{tests}</span></div>}</div>
       </div>
       <form className="cn-find" onSubmit={(e) => { e.preventDefault(); enter(); }}>
-        <input ref={field} className="cc-db-search" autoFocus placeholder="Search a product or brand, or scan a barcode" aria-label="Search products" value={q} onChange={(e) => { setQ(e.target.value); setLimit(60); }} />
+        <input ref={field} className="cc-db-search" autoFocus={!isPhone()} placeholder="Search a product or brand, or scan a barcode" aria-label="Search products" value={q} onChange={(e) => { setQ(e.target.value); setLimit(60); }} />
         <button type="button" className="cc-xbtn" onClick={() => setScan(true)}><Icon name="scan" className="sm" />Scan</button>
         <select className="cc-sel" aria-label="Category" value={cat} onChange={(e) => setCat(e.target.value)}><option value="">All categories</option>{cats.map((x) => <option key={x}>{x}</option>)}</select>
         <button type="button" className="cc-xbtn" onClick={() => setIncoming(true)}>Import</button><button type="button" className="cc-xbtn" onClick={download} disabled={!list.length}>Export {list.length}</button>

@@ -145,7 +145,7 @@ function BwLogList({ athleteId }: { athleteId: string }) {
         })}
       </div>
       {rows.length > BW_LIST_SHORT && (
-        <button type="button" onClick={(e) => { e.stopPropagation(); setAll(!all); }}
+        <button type="button" className="cc-show-all" onClick={(e) => { e.stopPropagation(); setAll(!all); }}
           style={{ marginTop: 6, background: "none", border: 0, padding: 0, cursor: "pointer", font: "600 13px/1 var(--font-body)", color: "var(--accent-700, var(--navy))", textDecoration: "underline" }}>
           {all ? "Show fewer" : `Show all ${rows.length}`}
         </button>

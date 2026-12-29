@@ -33,6 +33,16 @@ describe("the diary", () => {
   it("nobody reads anything without signing in", async () => {
     for (const t of ["nutri_entries", "nutri_days", "nutri_foods", "nutri_plans", "nutri_notes", "nutri_recipes", "nutri_settings", "app_state", "app_profiles"]) expect((await rows(null, `select count(*)::int as n from ${t}`))[0].n).toBe(0);
   });
+  it("a coach's private notes are for that coach alone", async () => {
+    const put = (who, of) => as(who, "insert into coach_private (user_id, data) values ($1, '{\"X\":{\"note\":\"secret\"}}') on conflict (user_id) do update set data = excluded.data", [id.get(of)]);
+    await put("TRAIN", "TRAIN");
+    expect(await count("TRAIN", "coach_private", "TRAIN")).toBe(1);
+    for (const who of ["HEAD", "FOOD", "NUTRI", "LENA"]) expect(await count(who, "coach_private", "TRAIN")).toBe(0);
+    await refused(put("HEAD", "TRAIN")); // not even the head coach
+    await refused(put("LENA", "LENA")); // an athlete has no use for it
+    await refused(put("NUTRI", "NUTRI"));
+    await refused(as(null, "select * from coach_private"));
+  });
   it("without the Nutrition module nothing can be added", async () => { await refused(addEntry("TESS", "TESS")); });
   it("a nutrition coach reads their own and shared athletes, and can't write for them", async () => {
     expect(await count("HEAD", "nutri_entries", "LENA")).toBeGreaterThan(300);

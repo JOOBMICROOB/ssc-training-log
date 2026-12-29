@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import "./athlete/look.css";
 import "./coach/coach.css";
+import "./coach/coach-phone.css";
 import { ProgramPage } from "./coach/ProgramPage";
 import { CompetingView } from "./coach/CompetingView";
 import { BlockPlanView } from "./coach/BlockPlanView";
@@ -29,10 +30,14 @@ import {
   type Coach,
 } from "./coach/coachData";
 import { showToast } from "./athlete/toast";
-import { getStaffSession, signInCoach, signOutCoach, startCoachSync, startNutritionCoachSync, listCoaches, sendBroadcastsOnce, type CoachSession, type CoachAthlete } from "../lib/auth/coachAuth";
+import { openStaffSession, signInCoach, signOutCoach, startCoachSync, startNutritionCoachSync, listCoaches, sendBroadcastsOnce, type CoachSession, type CoachAthlete } from "../lib/auth/coachAuth";
 import { NutritionConsole } from "./NutritionConsole";
 import { loadStaffRights, type StaffRights } from "../lib/nutrition/access";
 import { ModuleSwitch, useModule } from "./coach/ModuleSwitch";
+import { startPrivate, syncPrivate } from "./coach/coachPrivate";
+import { InstallHint, InstallSheet, MoreItem, MoreWho, NetBar, PhoneNav, PhoneNote, canInstall } from "./coach/PhoneNav";
+import { isPhone, useKeyboardRoom, useLeaveFields, usePhone } from "./coach/phone";
+import { coachSupabase } from "../lib/supabase";
 import { setAthleteCoachLabel } from "../lib/data/athleteData";
 import { enableCoachProgramSync, repairProgramsFromPublished, pullCoachPrograms, disableCoachProgramSync } from "./coach/coachProgramSync";
 
@@ -90,24 +95,27 @@ const NutritionModule = lazy(() => import("./coach/nutrition/NutritionModule"));
 
 /** Auth gate: the console only renders once a coach is signed into Supabase. */
 export function CoachConsole() {
-  const [session, setSession] = useState<CoachSession | null | "loading">("loading");
+  const [session, setSession] = useState<CoachSession | null | "loading" | "unreachable">("loading");
+  useKeyboardRoom();
+  useLeaveFields();
   // Null = this database has no Nutrition: everything works exactly as before.
   const [rights, setRights] = useState<StaffRights | null>(null);
 
   const load = async () => {
     setSession("loading"); // straight to the loading screen after signing in
-    const s = await getStaffSession();
+    const s = await openStaffSession();
+    if (s === "unreachable") { setSession(s); return; }
     let repair: (() => void) | null = null;
     const may = s ? (await withTimeout(loadStaffRights(s.userId), LOAD_TIMEOUT_MS)) ?? null : null;
     setRights(may);
     if (s && s.role === "coach" && may && !may.training) {
       // Nutrition only: no programs, nothing of Training is written.
-      if (may.nutrition) await withTimeout(syncNutritionRoster(s), LOAD_TIMEOUT_MS);
+      if (may.nutrition) await withTimeout(Promise.all([syncNutritionRoster(s), startPrivate(s.userId)]), LOAD_TIMEOUT_MS);
     } else if (s && s.role === "coach") {
       // Pull the coach's cloud programs into memory BEFORE the console renders, so
       // the builder/calendar show the same on every device.
       enableCoachProgramSync(s.userId);
-      await withTimeout(pullCoachPrograms(), LOAD_TIMEOUT_MS);
+      await withTimeout(Promise.all([pullCoachPrograms(), startPrivate(s.userId)]), LOAD_TIMEOUT_MS);
       // Athlete dashboards live in memory only (not localStorage), so load them
       // before the console renders — otherwise it would flash blank profiles. A slow
       // database must never lock the coach out, so both steps are time-capped.
@@ -122,6 +130,17 @@ export function CoachConsole() {
     repair?.();
   };
   useEffect(() => { void load(); }, []);
+  // Back online: carry on by itself. Signed out elsewhere, or a session that ran out: the sign-in page.
+  useEffect(() => {
+    if (session !== "unreachable") return;
+    const again = () => void load();
+    window.addEventListener("online", again);
+    return () => window.removeEventListener("online", again);
+  }, [session]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const { data } = coachSupabase.auth.onAuthStateChange((event) => { if (event === "SIGNED_OUT") setSession((s) => (s && typeof s === "object" ? null : s)); });
+    return () => data.subscription.unsubscribe();
+  }, []);
 
   if (session === "loading") {
     return (
@@ -130,6 +149,16 @@ export function CoachConsole() {
         <i style={{ height: 34, width: "42%", marginTop: 36 }} />
         {[0, 1, 2, 3, 4, 5].map((k) => <i key={k} style={{ height: 64 }} />)}
       </div>
+    );
+  }
+  if (session === "unreachable") {
+    return (
+      <div className="cc cc-login"><div className="cc-login-card">
+        <img className="cc-emblem" src="/assets/logo-emblem-white.png" alt="" />
+        <h1>No connection</h1>
+        <p className="cc-sub">Your athletes can't be loaded right now. You're still signed in, and this page carries on as soon as there is internet.</p>
+        <button className="cc-primary" style={{ marginTop: 22 }} onClick={() => void load()}>Try again</button>
+      </div></div>
     );
   }
   if (!session) return <CoachLogin onSignedIn={load} />;
@@ -175,7 +204,7 @@ function CoachLogin({ onSignedIn }: { onSignedIn: () => void }) {
         <img className="cc-emblem" src="/assets/logo-emblem-white.png" alt="" />
         <h1>Coach console</h1>
         <p className="cc-sub">Sign in to manage your athletes.</p>
-        <label>Email<input className="cc-db-search" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="noa@ssc.app" /></label>
+        <label>Email<input className="cc-db-search" type="email" autoComplete="username" autoCapitalize="none" spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="noa@ssc.app" /></label>
         <label>Password<input className="cc-db-search" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
         {error && <div role="alert" style={{ marginTop: 14, color: "var(--bad)", fontWeight: 500 }}>{error}</div>}
         <button className="cc-primary" style={{ marginTop: 22, width: "100%" }} disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
@@ -205,7 +234,8 @@ function restoreNav(): { heading: Heading; sub: string } {
   } catch {
     /* ignore */
   }
-  return { heading: "dashboard", sub: "team" };
+  // A phone is for the daily work: who trained, and who needs a week.
+  return { heading: "dashboard", sub: isPhone() ? "clients" : "team" };
 }
 
 function ConsoleShell({ session, rights, onSignOut }: { session: CoachSession; rights: StaffRights | null; onSignOut: () => void }) {
@@ -234,7 +264,7 @@ function ConsoleShell({ session, rights, onSignOut }: { session: CoachSession; r
     if (refreshing) return;
     setRefreshing(true);
     try {
-      await pullCoachPrograms();
+      await Promise.all([pullCoachPrograms(), syncPrivate()]);
       await syncRoster(session);
     } finally {
       setRefreshing(false);
@@ -253,6 +283,7 @@ function ConsoleShell({ session, rights, onSignOut }: { session: CoachSession; r
       if (Date.now() - last < RESYNC_MIN_MS) return;
       last = Date.now();
       void pullCoachPrograms();
+      void syncPrivate();
       void syncRoster(session);
     };
     const onVis = () => { if (document.visibilityState === "visible") resync(); };
@@ -289,6 +320,21 @@ function ConsoleShell({ session, rights, onSignOut }: { session: CoachSession; r
   // the program itself.
   const canEditSelected = !!selected && (selected.owned || selected.shared);
 
+  const phone = usePhone();
+  const [installing, setInstalling] = useState(false);
+  const show = (h: Heading, s: string) => { setHeading(h); setSub(s); window.scrollTo(0, 0); };
+  // Picking an athlete on a page about everyone would change nothing on a phone, so it opens their program.
+  const pickAthlete = (id: string) => {
+    setSelectedId(id); setPickerOpen(false); setPickerQ("");
+    if (phone && (heading === "dashboard" || (heading === "competing" && sub === "calendar"))) show("program", "program");
+  };
+  const backup = () => {
+    const list = [...myAthletes, ...disabledMine].map((c) => ({ athleteId: c.athleteId, name: c.name }));
+    downloadBackup(list);
+    showToast(`Backup saved: ${list.length} athletes`);
+  };
+  const myPhoto = /^noa/i.test(session.name) ? "/assets/coach-noa.jpg" : undefined;
+
   const go = (h: Heading) => {
     setHeading(h);
     setSub(SUBNAV[h][0][0]);
@@ -306,7 +352,7 @@ function ConsoleShell({ session, rights, onSignOut }: { session: CoachSession; r
 
   const switcher = rights?.nutrition ? <ModuleSwitch value={module} onPick={setModule} /> : null;
   if (module === "nutrition") {
-    return <Suspense fallback={<div className="cc" />}><NutritionModule session={session} rights={rights!} clients={myAthletes} selectedId={selected?.athleteId ?? null} onSelect={setSelectedId} onSync={() => syncRoster(session)} onSignOut={onSignOut} switcher={switcher} /></Suspense>;
+    return <Suspense fallback={<div className="cc" />}><NutritionModule onTraining={() => setModule("training")} session={session} rights={rights!} clients={myAthletes} selectedId={selected?.athleteId ?? null} onSelect={setSelectedId} onSync={() => syncRoster(session)} onSignOut={onSignOut} switcher={switcher} /></Suspense>;
   }
 
   return (
@@ -330,7 +376,7 @@ function ConsoleShell({ session, rights, onSignOut }: { session: CoachSession; r
             <>
               <div className="cc-picker-backdrop" onClick={() => setPickerOpen(false)} />
               <div className="cc-athlete-menu">
-                <input className="cc-db-search" autoFocus placeholder="Search athletes…" value={pickerQ} onChange={(e) => setPickerQ(e.target.value)} />
+                <input className="cc-db-search" autoFocus={!phone} placeholder="Search athletes…" value={pickerQ} onChange={(e) => setPickerQ(e.target.value)} />
                 <div className="cc-athlete-menu-list">
                   {myAthletes
                     .filter((c) => c.name.toLowerCase().includes(pickerQ.toLowerCase()))
@@ -339,7 +385,7 @@ function ConsoleShell({ session, rights, onSignOut }: { session: CoachSession; r
                         <button
                           className={`cc-athlete-menu-item${c.athleteId === selected?.athleteId ? " cc-current" : ""}`}
                           style={{ flex: 1 }}
-                          onClick={() => { setSelectedId(c.athleteId); setPickerOpen(false); setPickerQ(""); }}
+                          onClick={() => pickAthlete(c.athleteId)}
                         >
                           <Avatar src={c.avatar} name={c.name} size={26} />
                           <span>{c.name}</span>
@@ -382,9 +428,9 @@ function ConsoleShell({ session, rights, onSignOut }: { session: CoachSession; r
         >
           <Icon name="redo" />
         </button>
-        <div className="cc-athlete-switch">
+        <div className="cc-athlete-switch cc-account">
           <button className="cc-athlete-chip" aria-label={`${session.name}, account`} aria-expanded={accountOpen} onClick={() => setAccountOpen((o) => !o)}>
-            <Avatar src={/^noa/i.test(session.name) ? "/assets/coach-noa.jpg" : undefined} name={session.name} size={44} />
+            <Avatar src={myPhoto} name={session.name} size={44} />
           </button>
           {accountOpen && (
             <>
@@ -394,12 +440,7 @@ function ConsoleShell({ session, rights, onSignOut }: { session: CoachSession; r
                 <button
                   className="cc-athlete-menu-item"
                   title="Saves every athlete's logs and your programs as one file on this computer"
-                  onClick={() => {
-                    const list = [...myAthletes, ...disabledMine].map((c) => ({ athleteId: c.athleteId, name: c.name }));
-                    downloadBackup(list);
-                    setAccountOpen(false);
-                    showToast(`Backup saved: ${list.length} athletes`);
-                  }}
+                  onClick={() => { backup(); setAccountOpen(false); }}
                 >
                   <Icon name="bag" className="sm" />Download a backup
                 </button>
@@ -410,13 +451,17 @@ function ConsoleShell({ session, rights, onSignOut }: { session: CoachSession; r
         </div>
       </header>
 
-      <div className="cc-subnav">
-        {SUBNAV[heading].map(([s, label]) => (
-          <button key={s} className="cc-subtab" aria-current={sub === s} onClick={() => setSub(s)}>
-            {label}
-          </button>
-        ))}
-      </div>
+      {/* On a phone the Dashboard pages are in the bottom bar and under More. */}
+      {!(phone && heading === "dashboard") && (
+        <div className="cc-subnav">
+          {SUBNAV[heading].map(([s, label]) => (
+            <button key={s} className="cc-subtab" aria-current={sub === s} onClick={() => setSub(s)}>
+              {phone && s === "calendar" ? "Calendar" : label}
+            </button>
+          ))}
+        </div>
+      )}
+      <NetBar />
 
       {heading === "dashboard" && sub === "team" && (
         <TeamView onSeeCoach={(id) => { setCoachId(id); setSub("clients"); }} />
@@ -474,6 +519,31 @@ function ConsoleShell({ session, rights, onSignOut }: { session: CoachSession; r
       {heading === "competing" && sub === "attempts" && selected && (
         <AttemptsView key={selected.athleteId} athleteId={selected.athleteId} athleteName={selected.name} avatar={selected.avatar} />
       )}
+
+      <PhoneNav
+        items={[
+          { label: "Clients", icon: "list", on: heading === "dashboard" && sub === "clients", go: () => show("dashboard", "clients") },
+          { label: "Weeks", icon: "cal", on: heading === "dashboard" && sub === "weeks", go: () => show("dashboard", "weeks") },
+          { label: "Program", icon: "bar", on: heading === "program", go: () => show("program", "program") },
+          { label: "Competing", icon: "cup", on: heading === "competing", go: () => show("competing", "calendar") },
+        ]}
+        moreOn={heading === "dashboard" && ["team", "exercises", "shop"].includes(sub)}
+        more={(close) => {
+          const to = (s: string) => () => { close(); show("dashboard", s); };
+          return <>
+            <MoreWho name={session.name} photo={myPhoto} />
+            <MoreItem icon="chart" on={heading === "dashboard" && sub === "team"} onClick={to("team")} hint="How every coach's group is doing">Team</MoreItem>
+            <MoreItem icon="book" on={heading === "dashboard" && sub === "exercises"} onClick={to("exercises")}>Exercises</MoreItem>
+            <MoreItem icon="bag" on={heading === "dashboard" && sub === "shop"} onClick={to("shop")}>Shop</MoreItem>
+            {rights?.nutrition && <MoreItem icon="food" onClick={() => { close(); setModule("nutrition"); window.scrollTo(0, 0); }}>Open Nutrition</MoreItem>}
+            <hr />
+            {canInstall() && <MoreItem icon="home" onClick={() => { close(); setInstalling(true); }}>Put this on my home screen</MoreItem>}
+            <MoreItem icon="down" onClick={() => { close(); backup(); }} hint="Every athlete's logs and your programs, as one file">Download a backup</MoreItem>
+            <MoreItem icon="out" onClick={() => { close(); onSignOut(); }}>Sign out</MoreItem>
+          </>;
+        }}
+      />
+      {installing && <InstallSheet onClose={() => setInstalling(false)} />}
     </div>
   );
 }
@@ -570,9 +640,10 @@ function ClientsView({
   const flagged = clients.filter((r) => r.due.flagged).length;
 
   const toggle = (id: string) => { onSelect(id); setExpanded(expanded === id ? null : id); };
+  const phone = usePhone();
   const row = (c: ClientRow) => (
     <div key={c.athleteId} className="cc-client">
-      <div className="cc-client-row" onClick={() => toggle(c.athleteId)}>
+      <div className="cc-client-row" onClick={() => (phone ? onOpenProgram(c.athleteId) : toggle(c.athleteId))}>
         <div className="cc-person">
           <button className="cc-plain" title="Open athlete profile" onClick={(e) => { e.stopPropagation(); onOpenAthlete(c.athleteId); }}>
             <Avatar src={c.avatar} name={c.name} size={44} />
@@ -582,8 +653,8 @@ function ClientsView({
             <span className="cc-cell-s">{[c.streak > 0 ? `🔥 ${c.streak} day${c.streak === 1 ? "" : "s"}` : "No streak", c.competing ? "competing" : ""].filter(Boolean).join(", ")}</span>
           </div>
         </div>
-        <div className="cc-q"><div className="cc-cell-k">{soft(c.session.title)}</div><div className="cc-cell-s">{c.session.detail}</div></div>
-        <div className="cc-q"><div className="cc-cell-k">{c.lastLogged.what}</div><div className="cc-cell-s">{c.lastLogged.when}</div></div>
+        <div className="cc-q cc-c-today"><div className="cc-cell-k">{soft(c.session.title)}</div><div className="cc-cell-s">{c.session.detail}</div></div>
+        <div className="cc-q cc-c-last"><div className="cc-cell-k">{c.lastLogged.what}</div><div className="cc-cell-s">{c.lastLogged.when}</div></div>
         <div className="cc-q cc-adh">
           <span className="cc-cell-k">{c.adherence}%</span>
           <div className="cc-bar-track"><div className="cc-bar-fill" style={{ width: `${c.adherence}%`, background: c.adherence < 60 ? "var(--warn)" : undefined }} /></div>
@@ -617,6 +688,7 @@ function ClientsView({
 
   return (
     <div className="cc-page">
+      <InstallHint />
       <div className="cc-head-row">
         <div>
           <h1>Clients</h1>
@@ -662,10 +734,19 @@ function ClientsView({
 }
 
 function ClientDetail({ c }: { c: ClientRow }) {
+  const phone = usePhone();
   const today = new Date().toLocaleDateString("sv-SE");
   const upcoming = c.opts.filter((o) => o.date >= today).slice(0, 8); // past meets can't be entered any more
   return (
     <div className="cc-detail-full">
+      {phone && (
+        <div className="cc-c-more">
+          <div className="cc-cell-s">Today</div>
+          <div className="cc-cell-k">{soft(c.session.title)}{c.session.detail ? `, ${c.session.detail}` : ""}</div>
+          <label className="cc-cell-s" htmlFor={`note-${c.athleteId}`}>Private note, only you see this</label>
+          <PhoneNote id={`note-${c.athleteId}`} value={c.note} onSave={(v) => setCoachNote(c.athleteId, v)} />
+        </div>
+      )}
       {/* Same profile panels as Program & Planner → Athlete. */}
       <AthletePanels client={c} />
 

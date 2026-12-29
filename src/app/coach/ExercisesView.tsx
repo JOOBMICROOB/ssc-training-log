@@ -1,5 +1,6 @@
 import { exName, nameMatches, resolveName } from "../../lib/program/exerciseNames";
 import { useState } from "react";
+import { PhoneFold } from "./PhoneNav";
 import { loadExercises, addExercise, removeExercise, uid, type ExGroup } from "./coachProgram";
 
 /**
@@ -62,13 +63,14 @@ export function ExercisesView() {
                   <div className="cc-db-name">{exName(ex.name)}</div>
                   <div className="cc-db-grp">{ex.group}{ex.video ? " · clip" : ""}</div>
                 </div>
-                <button className="cc-wk-del" title="Remove" onClick={() => { if (confirm(`Remove ${exName(ex.name)} from the database?`)) removeExercise(ex.id); }}>×</button>
+                <button className="cc-wk-del" title="Remove" aria-label={`Remove ${exName(ex.name)}`} onClick={() => { if (confirm(`Remove ${exName(ex.name)} from the database?`)) removeExercise(ex.id); }}>×</button>
               </div>
             ))}
             {!shown.length && <div className="cc-cell-s">No matches.</div>}
           </div>
         </div>
 
+        <PhoneFold title="Add an exercise">
         <aside className="cc-panel cc-corner" style={{ position: "relative", alignSelf: "start" }}>
           <i />
           <div className="cc-side-k">Add an exercise</div>
@@ -81,6 +83,7 @@ export function ExercisesView() {
             <button className="cc-fullbtn" style={{ background: "var(--navy)", color: "#fff", borderColor: "var(--navy)" }} onClick={add}>Save exercise</button>
           </div>
         </aside>
+        </PhoneFold>
       </div>
     </div>
   );

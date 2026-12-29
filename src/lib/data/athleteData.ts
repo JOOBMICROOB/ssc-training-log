@@ -1558,7 +1558,7 @@ type SyncTarget = { userId: string; channel: ReturnType<typeof supabase.channel>
 const syncTargets: Record<string, SyncTarget> = {};
 // The generated Database type predates app_state/app_profiles; use an untyped
 // view for those table calls until `supabase gen types` is re-run.
-type UntypedClient = { from: (t: string) => { upsert: (v: unknown, o?: unknown) => Promise<unknown>; select: (c: string) => { eq: (col: string, v: string) => { maybeSingle: () => Promise<{ data: { data?: DashboardData } | null; error: unknown }> } } } };
+type UntypedClient = { from: (t: string) => { upsert: (v: unknown, o?: unknown) => Promise<{ error: unknown }>; select: (c: string) => { eq: (col: string, v: string) => { maybeSingle: () => Promise<{ data: { data?: DashboardData } | null; error: unknown }> } } } };
 const untyped = (c: RawClient) => c as unknown as UntypedClient;
 
 // The athlete app uses `supabase`; the coach console switches these to its own
@@ -1717,7 +1717,9 @@ function hookOnline() {
   onlineHooked = true;
   window.addEventListener("online", () => void flushPendingSync());
 }
-function queuePending(athleteId: string, delay = 6000) {
+const failedTries: Record<string, number> = {}; // in a row, per athlete: each retry waits twice as long, at most 5 minutes
+function queuePending(athleteId: string) {
+  const tries = (failedTries[athleteId] = (failedTries[athleteId] ?? 0) + 1), delay = Math.min(6000 * 2 ** (tries - 1), 300_000);
   pendingPush.add(athleteId);
   hookOnline();
   window.setTimeout(() => {
@@ -1760,9 +1762,13 @@ function pushToServer(athleteId: string, data: DashboardData) {
   const sb = untyped(t.raw);
   const run = async () => {
     try {
-      const { data: row } = await sb.from("app_state").select("data").eq("user_id", t.userId).maybeSingle();
+      // supabase-js reports a lost connection in `error`, it doesn't throw. Unread is not the same as
+      // empty: without the cloud's copy nothing may be written over it, and a refused write isn't saved.
+      const { data: row, error: unread } = await sb.from("app_state").select("data").eq("user_id", t.userId).maybeSingle();
+      if (unread) throw unread;
       const merged = row?.data ? mergeDashboard(row.data as Partial<DashboardData>, data) : data;
-      await sb.from("app_state").upsert({ user_id: t.userId, data: merged }, { onConflict: "user_id" });
+      const { error: unsaved } = await sb.from("app_state").upsert({ user_id: t.userId, data: merged }, { onConflict: "user_id" });
+      if (unsaved) throw unsaved;
       // Reflect the merged truth locally so this device stops carrying stale fields.
       try {
         writeDash(athleteId, merged);
@@ -1770,8 +1776,10 @@ function pushToServer(athleteId: string, data: DashboardData) {
         /* ignore */
       }
       pendingPush.delete(athleteId); // upload landed
+      delete failedTries[athleteId];
       listeners.forEach((cb) => cb());
     } catch (e) {
+      if ((e as { code?: string })?.code === "42501") { pendingPush.delete(athleteId); return; } // not this account's to write: trying again won't help
       console.warn("[sync] push failed — will retry", e);
       queuePending(athleteId); // remember it and try again later
     }
@@ -1793,7 +1801,8 @@ async function hydrateTarget(athleteId: string, userId: string, seedIfEmpty: boo
     const server = row.data as DashboardData;
     // Own data: keep any local-only logs the server hasn't seen yet, but let the
     // server win on profile/scalars. Coach view: take the server as-is.
-    const next = seedIfEmpty ? mergeDashboard(getDashboard(athleteId), server) : server;
+    // An edit that didn't get through yet stays on top of it.
+    const next = pendingPush.has(athleteId) ? mergeDashboard(server, getDashboard(athleteId)) : seedIfEmpty ? mergeDashboard(getDashboard(athleteId), server) : server;
     try {
       writeDash(athleteId, next);
     } catch {
@@ -1815,7 +1824,7 @@ async function hydrateTarget(athleteId: string, userId: string, seedIfEmpty: boo
       (payload) => {
         const remote = (payload.new as { data?: DashboardData } | null)?.data;
         if (!remote) return;
-        const next = seedIfEmpty ? mergeDashboard(getDashboard(athleteId), remote) : remote;
+        const next = pendingPush.has(athleteId) ? mergeDashboard(remote, getDashboard(athleteId)) : seedIfEmpty ? mergeDashboard(getDashboard(athleteId), remote) : remote;
         try {
           writeDash(athleteId, next);
         } catch {

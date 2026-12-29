@@ -6,7 +6,7 @@
  * opt-ins. The roster is whatever the coach's account can see; nobody is hardcoded.
  *
  * A thin coach-side overlay (private note, program-due, city/competing flag)
- * persists in localStorage — that's the coach's own planning metadata, not the
+ * lives in coachPrivate.ts — that's the coach's own planning metadata, not the
  * athlete's training log.
  */
 import { meetIsOver } from "../../lib/data/meets";
@@ -23,6 +23,7 @@ import {
   type DashboardData,
 } from "../../lib/data/athleteData";
 import { programStatus } from "./coachPlanning";
+import { readPrivate, whenPrivateChanges, writePrivate, type CoachTodo, type Private } from "./coachPrivate";
 import { soft } from "../athlete/softText";
 import type { DayLog } from "../../lib/program/program";
 
@@ -105,76 +106,45 @@ export function isSharedAthlete(athleteId: string): boolean {
 }
 
 // --- coach-side overlay (private notes, program-due) -------------------------
-export type CoachTodo = { id: string; text: string; done: boolean; at: number };
-type Overlay = { note?: string; hideMaxes?: boolean; coachId?: string; disabled?: boolean; todos?: CoachTodo[] };
+export type { CoachTodo };
 
 const newId = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}_${Math.random().toString(36).slice(2)}`);
+const readOverlay = readPrivate;
+type Field = "note" | "hideMaxes" | "coachId" | "disabled";
+/** One value for one athlete, with the moment it changed: that is how two devices agree. */
+function setField<K extends Field>(athleteId: string, k: K, value: Private[K]) {
+  const o = readOverlay(), cur = o[athleteId] ?? {};
+  o[athleteId] = { ...cur, [k]: value, t: { ...cur.t, [k]: Date.now() } };
+  writePrivate(o);
+}
 /** The coach's structured notes/to-dos for an athlete (shared across the console). */
 export function getCoachTodos(athleteId: string): CoachTodo[] {
-  return readOverlay()[athleteId]?.todos ?? [];
+  return (readOverlay()[athleteId]?.todos ?? []).filter((n) => !n.gone);
 }
 function mutTodos(athleteId: string, fn: (list: CoachTodo[]) => CoachTodo[]) {
   const o = readOverlay();
   o[athleteId] = { ...o[athleteId], todos: fn(o[athleteId]?.todos ?? []) };
-  writeOverlay(o);
-  emit();
+  writePrivate(o);
 }
 export function addCoachTodo(athleteId: string, text: string) {
   const t = text.trim();
   if (!t) return;
-  mutTodos(athleteId, (list) => [...list, { id: newId(), text: t, done: false, at: Date.now() }]);
+  mutTodos(athleteId, (list) => [...list, { id: newId(), text: t, done: false, at: Date.now(), ts: Date.now() }]);
 }
 export function toggleCoachTodo(athleteId: string, id: string) {
-  mutTodos(athleteId, (list) => list.map((n) => (n.id === id ? { ...n, done: !n.done } : n)));
+  mutTodos(athleteId, (list) => list.map((n) => (n.id === id ? { ...n, done: !n.done, ts: Date.now() } : n)));
 }
 export function removeCoachTodo(athleteId: string, id: string) {
-  mutTodos(athleteId, (list) => list.filter((n) => n.id !== id));
+  mutTodos(athleteId, (list) => list.map((n) => (n.id === id ? { ...n, text: "", gone: true, ts: Date.now() } : n)));
 }
-const OVERLAY_KEY = "ssc.coach.overlay";
-function readOverlay(): Record<string, Overlay> {
-  try {
-    return JSON.parse(localStorage.getItem(OVERLAY_KEY) || "{}");
-  } catch {
-    return {};
-  }
-}
-function writeOverlay(o: Record<string, Overlay>) {
-  try {
-    localStorage.setItem(OVERLAY_KEY, JSON.stringify(o));
-  } catch {
-    /* storage may be unavailable */
-  }
-}
-export function setCoachNote(athleteId: string, note: string) {
-  const o = readOverlay();
-  o[athleteId] = { ...o[athleteId], note };
-  writeOverlay(o);
-  emit();
-}
-export function setHideMaxes(athleteId: string, hideMaxes: boolean) {
-  const o = readOverlay();
-  o[athleteId] = { ...o[athleteId], hideMaxes };
-  writeOverlay(o);
-  emit();
-}
+export const setCoachNote = (athleteId: string, note: string) => setField(athleteId, "note", note);
+export const setHideMaxes = (athleteId: string, hideMaxes: boolean) => setField(athleteId, "hideMaxes", hideMaxes);
 /** Archive (disable) or restore an athlete — hides them from the board and the
  * top-right switcher without deleting anything. Fully reversible. */
-export function setAthleteDisabled(athleteId: string, disabled: boolean) {
-  const o = readOverlay();
-  o[athleteId] = { ...o[athleteId], disabled };
-  writeOverlay(o);
-  emit();
-}
-export function athleteDisabled(athleteId: string): boolean {
-  return readOverlay()[athleteId]?.disabled === true;
-}
-/** Reassign an athlete to a coach — the coach picks manually, persisted locally. */
-export function setCoach(athleteId: string, coachId: string) {
-  const o = readOverlay();
-  o[athleteId] = { ...o[athleteId], coachId };
-  writeOverlay(o);
-  emit();
-}
+export const setAthleteDisabled = (athleteId: string, disabled: boolean) => setField(athleteId, "disabled", disabled);
+export const athleteDisabled = (athleteId: string): boolean => readOverlay()[athleteId]?.disabled === true;
+/** Reassign an athlete to a coach — the coach picks manually, for their own console. */
+export const setCoach = (athleteId: string, coachId: string) => setField(athleteId, "coachId", coachId);
 /** Coach toggles an athlete's meet entry (the only way to withdraw one). */
 export function toggleOpt(athleteId: string, compId: string, opted: boolean) {
   coachSetOptIn(athleteId, compId, opted); // their own data, so it reaches their app
@@ -186,6 +156,7 @@ const listeners = new Set<() => void>();
 function emit() {
   listeners.forEach((l) => l());
 }
+whenPrivateChanges(emit);
 export function subscribeCoach(cb: () => void): () => void {
   listeners.add(cb);
   // Live-athlete edits (from either side) also refresh the console.
@@ -219,7 +190,7 @@ const hasRealLog = (day: DayLog | undefined) =>
   Object.values(day?.cardio ?? {}).some((c) => c.done || !!c.time || !!c.distance);
 
 /** Build a live ClientRow for any real, cloud-synced athlete from their model. */
-function liveRow(model: DashboardModel, overlay: Overlay, opt: { athleteId: string; name: string; coachId: string }): ClientRow {
+function liveRow(model: DashboardModel, overlay: Private, opt: { athleteId: string; name: string; coachId: string }): ClientRow {
   const opts: MeetOpt[] = model.competitions
     .slice()
     .sort((a, b) => a.date.localeCompare(b.date))

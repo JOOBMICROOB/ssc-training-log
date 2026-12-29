@@ -1,3 +1,4 @@
+import { isPhone } from "./phone";
 import { useEffect, useState } from "react";
 import { getCoachTodos, addCoachTodo, toggleCoachTodo, removeCoachTodo, subscribeCoach } from "./coachData";
 
@@ -39,7 +40,7 @@ export function NotesPopup({ athleteId, athleteName, onClose }: { athleteId: str
 
         <div style={{ display: "flex", gap: 8, margin: "16px 0 4px" }}>
           <input
-            className="cc-db-search" style={{ flex: "1 1 0" }} placeholder="Add a note…" value={draft} autoFocus
+            className="cc-db-search" style={{ flex: "1 1 0" }} placeholder="Add a note…" value={draft} autoFocus={!isPhone()}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") add(); }}
           />

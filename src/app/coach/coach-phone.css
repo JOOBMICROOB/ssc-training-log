@@ -1,0 +1,185 @@
+/* The coach console on a phone. Nothing here touches a desktop: every rule sits in the same
+   media query as PHONE in phone.ts (change both). coach.css does the look, this the layout. */
+.cc-menu-shade, .cc-tabbar, .cc-panes { display: none; }
+.cc-net { margin: 10px 32px 0; padding: 11px 16px; border-radius: 15px; background: var(--n-warnbg); color: var(--n-warn); font: 400 14.5px/1.4 var(--n-f); }
+
+/* windows from the bottom (also in a narrow window on a computer) */
+.cc-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.cc-sheet-head b { font: 600 20px/1.25 var(--n-f); }
+.cc-more-list { display: grid; gap: 2px; margin: 0 -8px; }
+.cc-more-list hr { width: calc(100% - 20px); height: 1px; margin: 8px 10px; border: 0; background: var(--n-line); }
+.cc-more-who { display: flex; align-items: center; gap: 12px; padding: 4px 10px 12px; font: 400 13px/1.35 var(--n-f); color: var(--n-ink3); }
+.cc-more-who b { display: block; font: 600 16px/1.3 var(--n-f); color: var(--n-ink); }
+.cc-more-item { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 52px; padding: 8px 12px; border: 0; border-radius: 16px; background: none; color: var(--n-ink); font: 500 16px/1.3 var(--n-f); text-align: left; }
+.cc-more-item[aria-current] { background: var(--n-tint); color: var(--n-on-tint); font-weight: 600; }
+.cc-more-item > .n-i { flex: none; width: 22px; height: 22px; color: var(--n-ink3); } .cc-more-item[aria-current] > .n-i { color: inherit; }
+.cc-more-item small { display: block; margin-top: 1px; font: 400 13.5px/1.35 var(--n-f); color: var(--n-ink3); }
+.cc-install-why { margin: 0; font-size: 15px; line-height: 1.5; color: var(--n-ink2); }
+.cc-install-go { width: 100%; margin: 18px 0; }
+.cc-steps { margin: 18px 0; padding: 0; list-style: none; counter-reset: s; display: grid; gap: 14px; font: 400 16px/1.4 var(--n-f); }
+.cc-steps li { counter-increment: s; position: relative; padding: 3px 0 0 44px; }
+.cc-steps li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--n-tint); color: var(--n-on-tint); font: 600 15px/1 var(--n-f); }
+.cc-peek { display: grid; justify-items: start; gap: 4px; font-size: 15px; } .cc-peek .cc-mini { min-height: 46px; margin-top: 12px !important; padding: 8px 18px; font-size: 15px; }
+.cc-exp-foot { display: flex; gap: 8px; }
+
+@media (max-width: 860px), (max-width: 1000px) and (max-height: 500px) {
+  .cc { min-height: 100vh; min-height: 100dvh; --tab: 0px; --sal: max(18px, env(safe-area-inset-left)); --sar: max(18px, env(safe-area-inset-right)); overflow-wrap: break-word; }
+  .cc:has(> .cc-tabbar) { --tab: calc(60px + var(--sab)); }
+  .cc button, .cc a, .cc label, .cc select { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  .cc-net { margin: 10px var(--sar) 0 var(--sal); }
+
+  /* ---- one slim row on top, the pages at the thumb ---- */
+  .cc .cc-bar { position: static; z-index: auto; flex-wrap: nowrap; gap: 6px; padding: calc(8px + var(--sat)) var(--sar) 4px var(--sal); }
+  .cc .cc-bar .cc-seg, .cc .cc-bar .cc-account { display: none; }
+  .cc-bar .cc-emblem { margin-right: 4px; }
+  .cc-bar > .cc-athlete-switch:not(.cc-account), .cc-bar > .cc-athlete-chip { margin-left: auto; min-width: 0; }
+  .cc-athlete-chip { min-height: 44px; min-width: 0; max-width: 100%; } .cc-chip-name { overflow: hidden; text-overflow: ellipsis; }
+  .cc:not(.cn):not(:has(> .cc-tabbar)) .cc-bar { flex-wrap: wrap; }
+  .cc-tabbar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; display: flex; padding: 4px max(6px, env(safe-area-inset-right)) var(--sab) max(6px, env(safe-area-inset-left));
+    border-top: 1px solid var(--n-line); background: var(--n-bg);
+  }
+  .cc-kb .cc-tabbar { display: none; }
+  .cc-tabbar button { flex: 1 1 0; min-width: 0; height: 55px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 0; border: 0; background: none; color: var(--n-ink3); font: 500 12px/1 var(--n-f); }
+  .cc-tabbar .n-i { width: 23px; height: 23px; }
+  .cc-tabbar button[aria-current] { color: var(--n-accent); font-weight: 600; }
+  .cn .cc-tabbar button[aria-current] { color: var(--c-green-t); }
+  .cc .cc-subnav { padding: 4px var(--sar) 0 var(--sal); gap: 4px; }
+  .cc-subtab { flex: 1 1 auto; padding: 0 10px; }
+  .cc .cc-page { padding: 16px var(--sar) calc(var(--tab) + 28px) var(--sal); animation: none; }
+  .cc h1 { font-size: 25px; }
+  .cc-head-row { gap: 14px; } .cc-page > .cc-head-row .cc-sub { display: none; }
+  .cc .cc-edit:focus-visible { outline: 0; }
+  .cc-stats { gap: 10px 28px; } .cc-stat .cc-stat-v { font-size: 21px !important; }
+  .cc-panes { display: flex; gap: 4px; margin-top: 16px; padding: 4px; border-radius: 16px; background: var(--n-soft); }
+  .cc-panes button { flex: 1; min-height: 42px; padding: 0 8px; border: 0; border-radius: 13px; background: none; color: var(--n-ink2); font: 500 15px/1.2 var(--n-f); }
+  .cc-panes button[aria-selected="true"] { background: var(--n-bg); color: var(--n-ink); font-weight: 600; box-shadow: 0 1px 4px rgba(22, 32, 43, .12); }
+  .cc-fold { border-radius: 18px; background: var(--n-soft); }
+  .cc-fold > summary { display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 0 18px; font: 600 16px/1.2 var(--n-f); list-style: none; cursor: pointer; }
+  .cc-fold > summary::-webkit-details-marker { display: none; }
+  .cc-fold[open] > summary .n-i { transform: rotate(180deg); }
+  .cc-fold > .cc-panel { padding-top: 0; position: static !important; } .cc-fold > .cc-panel > .cc-side-k:first-of-type { display: none; }
+
+  /* fields: 16px, or an iPhone zooms in on them */
+  .cc :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea) { font-size: 16px !important; }
+  .cc-db-search, .cc-sel, .cc-day-select { min-height: 46px; height: auto; } .cc-sel, .cc-day-select { line-height: 1.2; }
+  .cc input:is([type="checkbox"], [type="radio"]) { width: 22px; height: 22px; flex: none; accent-color: var(--n-accent); }
+  .cc-mini, .cc-xbtn, .cc-add-tag, .cc-dash-add, .cc-fullbtn { min-height: 44px; font-size: 14.5px !important; }
+  .cc-chip { min-width: 44px; }
+  .cc-chip, .cc-db-filters button, .cc-copy-seg button, .cc-checks button { min-height: 44px; }
+  .cc-wk-del, .cc-more, .cc-minical-nav { width: 44px; height: 44px; font-size: 20px; }
+  .cc-switch { min-height: 56px; } .cc-switch .cc-sw-txt { font-size: 15px; }
+
+  /* ---- windows and menus rise from the bottom ---- */
+  .cc-modal-scrim, .cc-wkd-shade { place-items: end center !important; padding: 0 0 var(--kb, 0px) !important; z-index: 1000 !important; }
+  .cc .cc-modal, .cc.cn .cc-modal, .cc-wkd {
+    width: 100% !important; max-width: 620px !important; max-height: calc(100vh - 48px - var(--kb, 0px)) !important; max-height: calc(100dvh - 48px - var(--sat) - var(--kb, 0px)) !important; overflow-y: auto; overscroll-behavior: contain;
+    padding: 22px 20px calc(20px + var(--sab)) !important; border-radius: 26px 26px 0 0 !important; animation: cc-rise .24s var(--n-ease);
+  }
+  .cc-kb .cc .cc-modal { padding-bottom: 16px !important; }
+  @keyframes cc-rise { from { transform: translateY(40px); opacity: 0; } }
+  .cc-sheet-tall { height: calc(100dvh - 60px - var(--sat) - var(--kb, 0px)); display: flex; flex-direction: column; }
+  .cc-modal-foot button { flex: 1; min-height: 48px; }
+  .cc-menu-shade { display: block; position: fixed; inset: 0; z-index: 1000; background: rgba(17, 26, 36, .4); }
+  .cc-menu, .cc .cc-athlete-menu {
+    position: fixed; z-index: 1001; left: 0 !important; right: 0; top: auto !important; bottom: var(--kb, 0px); width: auto; max-width: 620px; margin: 0 auto; max-height: min(560px, calc(100vh - 80px - var(--kb, 0px)));
+    overflow-y: auto; overscroll-behavior: contain; padding: 14px 14px calc(14px + var(--sab)); border-radius: 26px 26px 0 0; box-shadow: none; animation: cc-rise .2s var(--n-ease);
+  }
+  .cc-picker-backdrop { z-index: 1000; background: rgba(17, 26, 36, .4); }
+  .cc-mi { min-height: 50px; font-size: 16px; } .cc-mi:focus-visible { background: none; } .cc-mi:active { background: var(--n-soft); }
+  .cc-menu-days button { height: 44px; font-size: 15px; } .cc-menu-quick button { min-height: 50px; }
+  .cc-athlete-menu-list { max-height: none; } .cc-athlete-menu-archived { max-height: none; }
+  .cc-athlete-menu-item { min-height: 50px; font-size: 16px; } .cc-athlete-menu-arch { width: 44px; height: 44px; opacity: 1; }
+
+  /* ---- clients: who, what's due, what they did; a tap opens the program ---- */
+  .cc-client-row { grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; padding: 12px 0; min-height: 0; }
+  .cc-client-row .cc-person { grid-column: 1; grid-row: 1; }
+  .cc .cc-client-row .cc-row-actions { grid-column: 2; grid-row: 1; gap: 0; margin-right: -8px; }
+  .cc-client-row .cc-open, .cc-client-row .cc-c-today, .cc-client-row .cc-cn { display: none; }
+  .cc-client-row .cc-due { grid-column: 1 / -1; grid-row: 2; padding: 4px 0 0 57px; display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; }
+  .cc-client-row .cc-c-last, .cc-client-row .cc-adh { grid-column: 1 / -1; padding-left: 57px; margin: 0; }
+  .cc-client-row .cc-c-last { display: flex; flex-wrap: wrap; gap: 0 6px; align-items: baseline; grid-row: 3; }
+  .cc-client-row .cc-c-last .cc-cell-k { font-size: 14px; font-weight: 400; color: var(--n-ink2); }
+  .cc-client-row .cc-adh { display: flex; align-items: center; flex-wrap: nowrap; gap: 10px; grid-row: 4; padding-top: 4px; }
+  .cc-client-row .cc-adh .cc-cell-k { order: 2; font-size: 13px; color: var(--n-ink3); } .cc-client-row .cc-adh .cc-cell-k::after { content: " adherence"; } .cc-client-row .cc-adh .cc-bar-track { margin: 0; max-width: 110px; }
+  .cc-c-more { display: grid; gap: 4px; margin: 6px 0 14px; padding: 16px 18px; border-radius: 22px; background: var(--n-soft); --surface: var(--n-bg); } .cc-c-more label { margin-top: 10px; }
+  .cc-install { display: flex; align-items: center; margin: 0 0 16px; border-radius: 18px; background: var(--n-tint); color: var(--n-on-tint); }
+  .cc-install > button:first-child { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 0 8px 16px; border: 0; background: none; color: inherit; font: 400 14px/1.35 var(--n-f); text-align: left; }
+  .cc-install b { display: block; font-weight: 600; font-size: 15px; } .cc-install .cc-ico { color: inherit; } .cc-install .n-i { flex: none; }
+  .cc-team-grid { grid-template-columns: minmax(0, 1fr); } .cc-filters { margin-top: 16px; } .cc-filters .cc-chips { gap: 2px; }
+
+  /* ---- weeks ---- */
+  .cc-grid-scroll { margin: 14px calc(-1 * var(--sar)) 0 calc(-1 * var(--sal)) !important; border-left: 0; border-right: 0; border-radius: 0; -webkit-overflow-scrolling: touch; }
+  .cc-yg-name { height: 52px; padding: 0 2px 0 4px; gap: 0 !important; } .cc-yg-cell { height: 52px; } .cc-yg-nametxt { font-size: 15px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .cc-yg-check { width: 44px !important; height: 44px !important; border: 0 !important; background: none !important; position: relative; }
+  .cc-yg-check::before { content: ""; position: absolute; z-index: -1; width: 22px; height: 22px; border-radius: 7px; box-shadow: inset 0 0 0 1.5px var(--n-faint); }
+  .cc-yg-check:not(:empty)::before { background: var(--n-good); box-shadow: none; } .cc-yg-check { isolation: isolate; }
+  .cc-yg-cell > span { width: 18px !important; height: 18px !important; } .cc-yg-legend { margin-left: 0; margin-right: 12px; } .cc-yg-name .cc-ico { width: 42px; }
+
+  /* ---- pages with something beside them ---- */
+  .cc-plan-grid, .cc-compete-grid, .cc-athlete-layout, .cn-page { grid-template-columns: minmax(0, 1fr); gap: 14px; margin-top: 16px !important; }
+  .cc-plan-grid > .cc-fold, .cc-compete-grid > .cc-fold { order: -1; }
+  .cc-athlete-roster { display: none; }
+  .cc-plan-board > .cc-plan-rail, .cc-plan-side > .cc-months, .cc-shop-orders > :first-child, .cc-shop-products > :last-child { display: none; }
+  .cc-plan-rail { position: static; } .cc-months { grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); } .cc-month { padding: 14px 12px; } .cc-month-title { font-size: 17px; } .cc-month-day { font-size: 15px; border-radius: 10px; }
+  .cc-events { scroll-margin-top: 16px; }
+  .cc-form-grid { grid-template-columns: 1fr 1fr; gap: 12px; } .cc-form-grid > div { min-width: 0; } .cc-profile-grid { grid-template-columns: minmax(0, 1fr); }
+  .cc-panel { padding: 18px 16px; }
+  .cc-meet { padding: 14px; } .cc-meet-head { flex-wrap: wrap; gap: 10px 12px; } .cc-meet-head > div:nth-child(2) { flex: 1 1 0 !important; min-width: 0; }
+  .cc-meet-acts { flex: 1 0 100%; } .cc-meet-acts .cc-xbtn { flex: 1; justify-content: center; }
+  .cc-athlete-tag { padding: 0 0 0 13px; gap: 0; } .cc-athlete-tag button { width: 44px; height: 44px; font-size: 18px; }
+  .cc-more-rows { background: var(--n-soft); }
+  .cc-db-item { padding: 4px 4px 4px 14px; min-height: 56px; }
+
+  /* ---- attempts: all three lifts and the total in one view, big enough on meet day ---- */
+  .cc-att { padding: 16px 12px; } .cc-att .cc-in { width: 100% !important; min-height: 46px; padding: 0 2px; } .cc-att-chip { width: 100% !important; height: 46px !important; font-size: 19px !important; }
+  .cc-att .cc-mini { padding: 9px 14px !important; margin-left: 0 !important; }
+
+  /* ---- program ---- */
+  .cc-prog > .cc-head-row:has(.cc-prog-act) { display: none; } /* the name is on top already, "Publish the block" is in the Block menu */
+  .cc-prog-bar { margin-top: 0; flex-wrap: nowrap; } .cc-prog-block { flex: 1 1 0; min-width: 0; text-overflow: ellipsis; } .cc-prog-bar .cc-chip { flex: none; padding: 8px 10px; } .cc-prog-bar .cc-rename-input { flex: 1 1 0; width: auto; min-width: 0; height: 46px; }
+  .cc .cc-wkbar { top: 0; flex-wrap: wrap; gap: 4px; margin: 8px calc(-1 * var(--sar)) 0 calc(-1 * var(--sal)); padding: calc(6px + var(--sat)) var(--sar) 6px var(--sal); }
+  .cc-wkbar > .cc-more { display: none; } .cc-wkbar .cc-wkbar-list { flex: 1 1 0; } .cc-wkbar-list button { min-width: 74px; padding: 5px 12px; }
+  .cc-wkbar .cc-wkbar-tools { order: 0; padding-left: 4px; gap: 2px; } .cc-wkbar-tools .cc-xbtn { width: 44px; min-height: 44px; padding: 0; justify-content: center; background: none; } .cc-wkbar-tools .cc-xbtn span { display: none; }
+  .cc-wkbar .cc-wkbar-back { order: 3; flex: 1 0 100%; justify-content: center; min-height: 40px; }
+  .cc-prog .cc-wk-stack { margin-top: 8px; gap: 12px; }
+  .cc-prog .cc-wk-block { border: 0; border-radius: 0; overflow: visible; scroll-margin-top: 80px; } .cc-prog .cc-wk-head { padding: 6px 0 10px; gap: 10px; } .cc-prog .cc-wk-act { flex: 1 1 100%; justify-content: flex-start; gap: 6px; margin-top: -2px; } .cc-wk-act .cc-mini { margin: 0; order: -1; } .cc-wk-act > .cc-more { margin-left: auto; }
+  .cc-prog .cc-wk-metrics { flex-wrap: nowrap; gap: 6px; margin: 0 calc(-1 * var(--sar)) 0 calc(-1 * var(--sal)); padding: 0 var(--sar) 0 var(--sal); overflow-x: auto; scrollbar-width: none; } .cc-prog .cc-wk-metric { flex: 1 0 auto; min-width: 104px; padding: 8px 12px; } .cc-prog .cc-wk-metric-row { flex-wrap: nowrap; } .cc-prog .cc-wk-metric-row { margin-top: 2px; font-size: 13.5px; gap: 1px 9px; }
+  .cc-daystrip { display: flex; gap: 4px; margin-bottom: 10px; }
+  .cc-daystrip button { flex: 1; min-width: 0; height: 48px; display: grid; place-content: center; justify-items: center; gap: 5px; border: 0; border-radius: 14px; background: var(--n-soft); color: var(--n-ink); font: 600 14.5px/1 var(--n-f); }
+  .cc-daystrip i { width: 6px; height: 6px; border-radius: 50%; background: var(--n-mid); } .cc-daystrip .done i { background: var(--n-good); } .cc-daystrip .rest { background: none; color: var(--n-ink3); font-weight: 500; } .cc-daystrip .rest i { background: none; }
+  .cc-daystrip .now { box-shadow: inset 0 0 0 1.5px var(--n-accent); color: var(--n-accent); }
+  .cc-prog .cc-wk-days { flex-direction: column; overflow: visible; padding: 0; gap: 12px; }
+  .cc-prog .cc-wk-days > .cc-view-day, .cc-prog .cc-wk-days > .cc-view-day.cc-day-wide { flex: none; width: 100%; min-width: 0; scroll-margin-top: calc(74px + var(--sat)); overflow: visible; }
+  .cc-prog .cc-wk-days > .cc-view-day.cc-view-rest { flex: none; flex-direction: row; align-items: center; align-self: stretch; gap: 10px; min-height: 52px; padding: 4px 52px 4px 16px; border-style: dashed; }
+  .cc-rest-add { width: 44px; height: 44px; top: 50%; margin-top: -22px; opacity: 1; }
+  .cc-prog .cc-view-day-head { padding: 4px 4px 4px 16px; } .cc-day-name { font-size: 16.5px; } .cc-prog .cc-view-ex { padding: 12px 16px; } .cc-prog .cc-view-ex-name { font-size: 16.5px; } .cc-add-row { min-height: 52px; font-size: 15.5px; }
+  .cc-q input { min-width: 38px; min-height: 44px; font-size: 17px !important; background: var(--n-soft); } .cc-q { gap: 5px; margin-left: 0; } .cc-q-load { margin-left: 3px; } .cc-pick { min-height: 44px; font-size: 15px; } .cc-editing .cc-q input { background: var(--n-soft); } .cc-prog .cc-pick.cc-view-ex-scheme { min-height: 36px; margin: -7px -8px 0 0; }
+  .cc-q-more { padding-left: 2px; }
+  .cc-prog .cc-editing .cc-q-row { flex-wrap: wrap; padding: 6px 10px 8px; } .cc-edit { scroll-margin: calc(90px + var(--sat)) 0 calc(var(--tab) + 20px); }
+  .cc-edit-foot { flex-wrap: wrap; justify-content: space-between; row-gap: 8px; } .cc-edit-foot > button:not(.cc-mini) { flex: 0 0 auto; width: 40px; height: 46px; } .cc-edit-foot .cc-mini { flex: 1 0 100%; min-height: 48px; font-size: 16px !important; }
+  .cc-edit .cc-in { min-height: 46px; }
+  .cc-view-suggest-in { width: 84px; min-height: 44px; } .cc-prog .cc-view-rest .cc-day-name { font-size: 15.5px; }
+  .cc-unsent { bottom: calc(var(--tab) + 10px); gap: 10px; padding: 8px 8px 8px 16px; font-size: 14px; width: auto; } .cc-kb .cc-unsent { display: none; }
+  .cc-modal .cc-exp { position: static; order: 0; flex: 1; min-height: 0; max-height: none; margin: 0; padding: 0; background: none; --surface: var(--n-soft); } .cc-modal .cc-exp-head { display: none; } .cc-modal .cc-exp > p { margin: 0; padding: 0; font-size: 14.5px; }
+  .cc-modal .cc-exp .cc-db-filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -4px; } .cc-modal .cc-exp .cc-db-filters button { flex: none; min-height: 40px; }
+  .cc-modal .cc-exp-list button { min-height: 50px; font-size: 16px; } .cc-modal .cc-exp-list button:hover { background: none; } .cc-modal .cc-exp-list button:active { background: var(--n-tint); } .cc-modal .cc-exp .cc-fullbtn { flex: 1 1 0; width: auto; background: var(--n-soft); min-height: 48px; }
+  .cc-modal .cc-stepper button { width: 46px; height: 46px; } .cc-lib > div { flex-wrap: wrap; } .cc-modal .cc-seg-row { flex-wrap: wrap; } .cc-modal .cc-seg-row .cc-stepper { margin-left: auto; } .cc-modal .cc-mini { white-space: normal; }
+
+  /* ---- nutrition, and the nutritionist who follows along ---- */
+  .cn-access .cn-table label { display: inline-grid; place-items: center; min-width: 48px; min-height: 46px; } .cn .cn-foods :is(th, td) { padding-left: 5px; }
+  .cc-filters .cc-chips:has(> .cc-sel) { display: flex; flex-wrap: nowrap; width: 100%; gap: 6px; } .cc-filters .cc-sel { flex: 1 1 0; min-width: 0; text-overflow: ellipsis; }
+  .cc-view-ex-toggle { position: relative; } .cc-view-ex-toggle::after { content: ""; position: absolute; inset: -16px -14px -7px; } /* a finger is bigger than a name */
+  .cc-show-all { min-height: 44px; }
+  .cn-check { min-height: 44px; } .cn .cn-link { min-height: 44px; } .cn-week button { flex: 1; width: auto; height: 46px; }
+  .cc-follow { grid-template-columns: minmax(0, 1fr) !important; padding: 0 !important; gap: 0 !important; } .cc-follow-pick { padding: 12px var(--sar) 0 var(--sal); } .cc-follow-pick .cc-day-select { width: 100%; background-color: var(--n-soft); font-weight: 600; }
+  .cc-follow-tabs { margin: 8px var(--sar) 0 var(--sal) !important; } .cc-follow main > .cc-profile-grid { margin: 14px var(--sar) 40px var(--sal); }
+  .cc.cc-loading { padding: 16px 18px; }
+}
+/* on its side there is little height: the bar gets lower and the labels sit beside the icons */
+@media (max-width: 1000px) and (max-height: 500px) {
+  .cc:has(> .cc-tabbar) { --tab: calc(46px + var(--sab)); }
+  .cc-unsent { width: fit-content; }
+  .cc-tabbar { padding-top: 1px; } .cc-tabbar button { flex-direction: row; height: 44px; gap: 8px; font-size: 13px; }
+}
+@media (max-width: 480px) { .cc-att-summary { gap: 14px 22px; } }

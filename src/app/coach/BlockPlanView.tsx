@@ -4,6 +4,8 @@ import { getCompetitions, getClients } from "./coachData";
 import { getDashboard, getSessionFor, getAthleteEvents, addAthleteEvent, removeAthleteEvent, eventsByDate, type AthleteEvent } from "../../lib/data/athleteData";
 import { meetDays, meetIsOver, meetWhen } from "../../lib/data/meets";
 import { Avatar } from "./Avatar";
+import { PhoneTabs, Sheet } from "./PhoneNav";
+import { usePhone } from "./phone";
 import type { MainLift } from "../../lib/program/program";
 import { soft } from "../athlete/softText";
 
@@ -119,6 +121,30 @@ export function BlockPlanView({ athleteId, athleteName, avatar, onOpenBuilder }:
 
   const [selected, setSelected] = useState<string | null>(null);
 
+  // On a phone the board and what stands beside it take turns, and a day opens in a window.
+  const phone = usePhone();
+  const [pane, setPane] = useState<"board" | "side">("board");
+  const [peek, setPeek] = useState(false);
+  const pickDay = (iso: string) => { setSelected(iso); setPeek(true); setPane("board"); };
+  // It opens on this month; what came before is one tap away.
+  const [past, setPast] = useState(false);
+  const before = phone && !past ? months.filter(({ y, m }) => `${y}-${String(m + 1).padStart(2, "0")}` < today.slice(0, 7)).length % months.length : 0;
+  const dayDetail = (iso: string) => {
+    const info = dayMap[iso];
+    const comp = compMap[iso];
+    const ev = eventMap[iso];
+    if (comp) return <><div style={{ font: "600 16px/1.1 var(--font-heading)", color: "var(--navy)" }}>{comp.name}</div><div className="cc-cell-s" style={{ marginTop: 3 }}>Competition · {comp.level}</div></>;
+    if (ev) return <><div style={{ font: "600 16px/1.1 var(--font-heading)", color: "var(--navy)" }}>{ev.type === "vacation" ? "🌴 " : "★ "}{ev.title}</div><div className="cc-cell-s" style={{ marginTop: 3 }}>{ev.type === "vacation" ? "Time off" : "Event"}{ev.endDate && ev.endDate !== ev.date ? ` · ${fmtLong(ev.date)} → ${fmtLong(ev.endDate)}` : ""} · visible to {athleteName.split(" ")[0]}</div><button className="cc-mini" style={{ marginTop: 10 }} onClick={() => { removeAthleteEvent(athleteId, ev.id); setEventTick((t) => t + 1); }}>Remove</button></>;
+    if (!info) return <><div className="cc-cell-s">No session here yet — build it on the program page and it shows up on this calendar.</div><button className="cc-mini cc-mini-solid" style={{ marginTop: 10 }} onClick={onOpenBuilder}>Open the program</button></>;
+    return (
+      <>
+        <div style={{ font: "600 16px/1.1 var(--font-heading)", color: "var(--navy)" }}>{sessionLabel(info)}</div>
+        <div className="cc-cell-s" style={{ marginTop: 3 }}>{soft(info.mesoName)}, {soft(info.weekName).toLowerCase()}{info.training ? ` · ${info.exCount} exercises` : ""}{loggedSet.has(iso) ? " · logged ✓" : ""}</div>
+        <button className="cc-mini" style={{ marginTop: 10 }} onClick={onOpenBuilder}>Open the program</button>
+      </>
+    );
+  };
+
   return (
     <div className="cc-page">
       <div className="cc-head-row">
@@ -138,8 +164,9 @@ export function BlockPlanView({ athleteId, athleteName, avatar, onOpenBuilder }:
         </div>
       </div>
 
+      <PhoneTabs value={pane} onPick={setPane} options={[["board", "Calendar"], ["side", "Time off and meets"]]} />
       {/* legend */}
-      <div className="cc-legend">
+      {(!phone || pane === "board") && <><div className="cc-legend">
         {mode === "meso"
           ? mesoList.map((m) => <span key={m.id}><i style={{ background: m.color }} />{soft(m.name)}</span>)
           : mode === "week"
@@ -152,35 +179,22 @@ export function BlockPlanView({ athleteId, athleteName, avatar, onOpenBuilder }:
         <span><i style={{ background: "var(--navy)" }} />international</span>
       </div>
 
-      <p className="cc-cell-s" style={{ marginTop: 10 }}>Click a day to see its session; click an empty day to start a block there.</p>
+      <p className="cc-cell-s" style={{ marginTop: 10 }}>{phone ? "Tap a day to see its session; tap an empty day to start a block there." : "Click a day to see its session; click an empty day to start a block there."}</p></>}
 
-      <div className="cc-plan-grid">
+      <div className={`cc-plan-grid cc-plan-${pane}`}>
         <div className="cc-months">
-          {months.map(({ y, m }) => (
-            <MonthCard key={`${y}-${m}`} year={y} month={m} dayMap={dayMap} loggedSet={loggedSet} compMap={compMap} eventMap={eventMap} today={today} mode={mode} selected={selected} onDayClick={setSelected} />
+          {before > 0 && <button className="cc-fullbtn cc-more-rows" onClick={() => setPast(true)}>Show the {before === 1 ? "month" : `${before} months`} before</button>}
+          {months.slice(before).map(({ y, m }) => (
+            <MonthCard key={`${y}-${m}`} year={y} month={m} dayMap={dayMap} loggedSet={loggedSet} compMap={compMap} eventMap={eventMap} today={today} mode={mode} selected={selected} onDayClick={phone ? pickDay : setSelected} />
           ))}
         </div>
 
         <aside className="cc-panel cc-corner cc-plan-rail">
           <i />
-          {selected && (
+          {selected && !phone && (
             <div className="cc-day-detail">
               <div className="cc-side-k" style={{ marginBottom: 6 }}>{fmtLong(selected)}</div>
-              {(() => {
-                const info = dayMap[selected];
-                const comp = compMap[selected];
-                const ev = eventMap[selected];
-                if (comp) return <><div style={{ font: "600 16px/1.1 var(--font-heading)", color: "var(--navy)" }}>{comp.name}</div><div className="cc-cell-s" style={{ marginTop: 3 }}>Competition · {comp.level}</div></>;
-                if (ev) return <><div style={{ font: "600 16px/1.1 var(--font-heading)", color: "var(--navy)" }}>{ev.type === "vacation" ? "🌴 " : "★ "}{ev.title}</div><div className="cc-cell-s" style={{ marginTop: 3 }}>{ev.type === "vacation" ? "Time off" : "Event"}{ev.endDate && ev.endDate !== ev.date ? ` · ${fmtLong(ev.date)} → ${fmtLong(ev.endDate)}` : ""} · visible to {athleteName.split(" ")[0]}</div><button className="cc-mini" style={{ marginTop: 10 }} onClick={() => { removeAthleteEvent(athleteId, ev.id); setEventTick((t) => t + 1); }}>Remove</button></>;
-                if (!info) return <><div className="cc-cell-s">No session here yet — build it on the program page and it shows up on this calendar.</div><button className="cc-mini cc-mini-solid" style={{ marginTop: 10 }} onClick={onOpenBuilder}>Open the program</button></>;
-                return (
-                  <>
-                    <div style={{ font: "600 16px/1.1 var(--font-heading)", color: "var(--navy)" }}>{sessionLabel(info)}</div>
-                    <div className="cc-cell-s" style={{ marginTop: 3 }}>{soft(info.mesoName)}, {soft(info.weekName).toLowerCase()}{info.training ? ` · ${info.exCount} exercises` : ""}{loggedSet.has(selected) ? " · logged ✓" : ""}</div>
-                    <button className="cc-mini" style={{ marginTop: 10 }} onClick={onOpenBuilder}>Open the program</button>
-                  </>
-                );
-              })()}
+              {dayDetail(selected)}
               <div style={{ height: 1, background: "var(--divider)", margin: "16px 0" }} />
             </div>
           )}
@@ -198,7 +212,7 @@ export function BlockPlanView({ athleteId, athleteName, avatar, onOpenBuilder }:
             events={events}
             presetDate={selected}
             onChange={() => setEventTick((t) => t + 1)}
-            onSelectDate={setSelected}
+            onSelectDate={phone ? pickDay : setSelected}
           />
 
           <div className="cc-side-k" style={{ marginTop: 22 }}>On the calendar</div>
@@ -218,6 +232,11 @@ export function BlockPlanView({ athleteId, athleteName, avatar, onOpenBuilder }:
           })}
         </aside>
       </div>
+      {phone && peek && selected && (
+        <Sheet title={fmtLong(selected)} onClose={() => setPeek(false)}>
+          <div className="cc-peek">{dayDetail(selected)}<button className="cc-mini" onClick={() => { setPeek(false); setPane("side"); requestAnimationFrame(() => document.querySelector(".cc-events")?.scrollIntoView({ block: "start" })); }}>Add time off or an event here</button></div>
+        </Sheet>
+      )}
     </div>
   );
 }
@@ -332,7 +351,7 @@ function EventEditor({ athleteId, athleteName, events, presetDate, onChange, onS
 
   return (
     <>
-      <div className="cc-side-k" style={{ marginTop: 22 }}>Time off &amp; events</div>
+      <div className="cc-side-k cc-events" style={{ marginTop: 22 }}>Time off &amp; events</div>
       <p style={{ font: "400 13px/1.4 var(--font-body)", color: "var(--muted)", margin: "-2px 0 8px" }}>
         Shows on this calendar and on {athleteName.split(" ")[0]}'s own app.
       </p>

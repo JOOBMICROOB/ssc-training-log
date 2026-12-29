@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const MIGRATIONS = join(HERE, "..", "supabase", "migrations");
 // 0001–0013 are the first, never-used schema; the live app runs on these.
-const LIVE = ["0014_app_state", "0015_new_athlete_trigger", "0016_multi_coach", "0017_coach_read_all", "0018_nutritionist", "0019_nutritionist_card", "0020_lock_roles", "0021_nutrition", "0022_food_barcodes", "0023_checkin_mealplans", "0024_guidelines_recipes", "0025_tracking"];
+const LIVE = ["0014_app_state", "0015_new_athlete_trigger", "0016_multi_coach", "0017_coach_read_all", "0018_nutritionist", "0019_nutritionist_card", "0020_lock_roles", "0021_nutrition", "0022_food_barcodes", "0023_checkin_mealplans", "0024_guidelines_recipes", "0025_tracking", "0026_coach_private"];
 
 const BOOT = `
   create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;

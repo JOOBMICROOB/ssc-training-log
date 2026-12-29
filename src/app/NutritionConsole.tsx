@@ -5,6 +5,9 @@ import { AthletePanels } from "./coach/AthleteProfileView";
 import { Avatar } from "./coach/Avatar";
 import { getClients, setRealAthletes, subscribeCoach } from "./coach/coachData";
 import { ModuleSwitch, useModule } from "./coach/ModuleSwitch";
+import { InstallHint, NetBar } from "./coach/PhoneNav";
+import { usePhone } from "./coach/phone";
+import "./coach/coach-phone.css";
 import type { StaffRights } from "../lib/nutrition/access";
 import { startNutritionistSync, getNutritionistPhoto, setNutritionistPhoto, stampNutritionist, type CoachSession } from "../lib/auth/coachAuth";
 
@@ -18,6 +21,7 @@ const NutritionModule = lazy(() => import("./coach/nutrition/NutritionModule"));
  */
 export function NutritionConsole({ session, rights, onSignOut }: { session: CoachSession; rights?: StaffRights | null; onSignOut: () => void }) {
   const [, force] = useState(0);
+  const phone = usePhone();
   const [ready, setReady] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [view, setView] = useState<"program" | "info">("program");
@@ -80,7 +84,7 @@ export function NutritionConsole({ session, rights, onSignOut }: { session: Coac
   const [module, setModule] = useModule(!!rights?.nutrition);
   const switcher = rights?.nutrition ? <ModuleSwitch value={module} onPick={setModule} /> : null;
   if (module === "nutrition" && ready) {
-    return <Suspense fallback={<div className="cc" />}><NutritionModule session={session} rights={rights!} clients={clients} selectedId={selected?.athleteId ?? null} onSelect={setSelectedId} onSync={async () => setRealAthletes(await startNutritionistSync())} onSignOut={onSignOut} switcher={switcher} /></Suspense>;
+    return <Suspense fallback={<div className="cc" />}><NutritionModule onTraining={() => setModule("training")} session={session} rights={rights!} clients={clients} selectedId={selected?.athleteId ?? null} onSelect={setSelectedId} onSync={async () => setRealAthletes(await startNutritionistSync())} onSignOut={onSignOut} switcher={switcher} /></Suspense>;
   }
 
   return (
@@ -99,6 +103,7 @@ export function NutritionConsole({ session, rights, onSignOut }: { session: Coac
           <button className="cc-mini" onClick={onSignOut}>Sign out</button>
         </div>
       </header>
+      <NetBar />
 
       {!ready ? (
         <div style={{ display: "grid", placeItems: "center", minHeight: "60vh", color: "var(--muted)" }}>Loading nutrition athletes…</div>
@@ -107,8 +112,15 @@ export function NutritionConsole({ session, rights, onSignOut }: { session: Coac
           No nutrition athletes yet. A coach ticks “Nutrition” on an athlete to share their training here.
         </div>
       ) : (
-        <div style={{ display: "grid", gridTemplateColumns: "250px 1fr", gap: 18, padding: 18, alignItems: "start" }}>
-          <aside className="cc-panel cc-corner" style={{ position: "relative", padding: 10 }}>
+        <div className="cc-follow" style={{ display: "grid", gridTemplateColumns: "250px 1fr", gap: 18, padding: 18, alignItems: "start" }}>
+          {phone ? (
+            <div className="cc-follow-pick">
+              <InstallHint />
+              <select className="cc-day-select" aria-label="Athlete" value={selected?.athleteId ?? ""} onChange={(e) => setSelectedId(e.target.value)}>
+                {clients.map((c) => <option key={c.athleteId} value={c.athleteId}>{c.name}</option>)}
+              </select>
+            </div>
+          ) : <aside className="cc-panel cc-corner" style={{ position: "relative", padding: 10 }}>
             <i />
             <div className="cc-side-k" style={{ padding: "4px 8px 8px" }}>Nutrition athletes · {clients.length}</div>
             {clients.map((c) => (
@@ -122,11 +134,11 @@ export function NutritionConsole({ session, rights, onSignOut }: { session: Coac
                 <span>{c.name}</span>
               </button>
             ))}
-          </aside>
-          <main>
+          </aside>}
+          <main style={{ minWidth: 0 }}>
             {selected && (
               <>
-                <div style={{ display: "flex", gap: 6, marginBottom: 14 }}>
+                <div className="cc-follow-tabs" style={{ display: "flex", gap: 6, marginBottom: 14 }}>
                   <button className="cc-chip" aria-current={view === "program"} onClick={() => setView("program")}>Program</button>
                   <button className="cc-chip" aria-current={view === "info"} onClick={() => setView("info")}>Info &amp; progress</button>
                 </div>

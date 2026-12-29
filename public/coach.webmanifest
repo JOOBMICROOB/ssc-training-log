@@ -1,0 +1,18 @@
+{
+  "id": "/coach",
+  "name": "Specific Strength Coach",
+  "short_name": "SSC Coach",
+  "description": "Specific Strength Coaching: the coach console.",
+  "lang": "en",
+  "start_url": "/coach",
+  "scope": "/coach",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    { "src": "/icon-coach-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-coach-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-coach-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -1,3 +1,4 @@
+import { stopPrivate } from "../../app/coach/coachPrivate";
 import { readCoachRow, writeCoachRow } from "../../app/coach/coachProgramSync";
 import { createClient } from "@supabase/supabase-js";
 import { coachSupabase } from "../supabase";
@@ -29,11 +30,20 @@ export async function getCoachSession(): Promise<CoachSession | null> {
  * on `role`: a coach gets the full console, a nutritionist a read-only board.
  */
 export async function getStaffSession(): Promise<CoachSession | null> {
-  const { data: userRes } = await coachSupabase.auth.getUser();
+  const s = await openStaffSession();
+  return s === "unreachable" ? null : s;
+}
+/**
+ * The same, but it tells "not signed in" apart from "the server can't be reached": without
+ * internet a coach is still signed in, so the sign-in page would be the wrong thing to show.
+ */
+export async function openStaffSession(): Promise<CoachSession | null | "unreachable"> {
+  const { data: userRes, error: noUser } = await coachSupabase.auth.getUser();
   const user = userRes.user;
-  if (!user) return null;
+  if (!user) return noUser && (noUser.name === "AuthRetryableFetchError" || (noUser.status ?? 400) >= 500) ? "unreachable" : null;
   const { data, error } = await q.from("app_profiles").select("role,name,code").eq("user_id", user.id).maybeSingle();
-  if (error || !data || (data.role !== "coach" && data.role !== "nutritionist")) return null;
+  if (error) return "unreachable";
+  if (!data || (data.role !== "coach" && data.role !== "nutritionist")) return null;
   const role = data.role as StaffRole;
   return { userId: user.id, name: data.name ?? (role === "coach" ? "Coach" : "Nutritionist"), code: data.code ?? "", role };
 }
@@ -246,6 +256,7 @@ export async function sharesForAthlete(athleteUserId: string): Promise<string[]>
 }
 
 export async function signOutCoach(): Promise<void> {
+  await stopPrivate(); // while still signed in
   stopSync();
   await coachSupabase.auth.signOut().catch(() => {});
 }

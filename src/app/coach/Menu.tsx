@@ -23,7 +23,7 @@ export function Menu({ button, className = "cc-more", title, children }: { butto
     };
     place();
     box.current.querySelector<HTMLElement>("button:not(:disabled), select")?.focus({ preventScroll: true });
-    const away = (e: Event) => { if (!box.current?.contains(e.target as Node) && !btn.current?.contains(e.target as Node)) close(); };
+    const away = (e: Event) => { const t = e.target as HTMLElement; if (!box.current?.contains(t) && !btn.current?.contains(t) && !t.classList?.contains("cc-menu-shade")) close(); };
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") { e.stopPropagation(); close(); btn.current?.focus(); return; }
       if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
@@ -48,7 +48,11 @@ export function Menu({ button, className = "cc-more", title, children }: { butto
   return (
     <>
       <button ref={btn} type="button" className={className} title={title} aria-label={title} aria-haspopup="menu" aria-expanded={open} onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); }}>{button}</button>
-      {open && createPortal(<div ref={box} className="cc-menu" role="menu" onClick={(e) => e.stopPropagation()}>{children(close)}</div>, btn.current?.closest(".cc") ?? document.body)}
+      {open && createPortal(<>
+        {/* only shown on a phone, where the menu is a window from the bottom: a tap beside it closes it and does nothing else */}
+        <div className="cc-menu-shade" onClick={(e) => { e.stopPropagation(); close(); }} />
+        <div ref={box} className="cc-menu" role="menu" onClick={(e) => e.stopPropagation()}>{children(close)}</div>
+      </>, btn.current?.closest(".cc") ?? document.body)}
     </>
   );
 }
