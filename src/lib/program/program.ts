@@ -590,3 +590,16 @@ export function openWork(s: Session): { sets: number; setsLeft: number; rpeLeft:
   const rpeLeft = sets.filter((st) => st.requiresRpe && st.rpe == null && !st.failed).length;
   return { sets: sets.length, setsLeft: sets.length - logged, rpeLeft };
 }
+
+/** The coach's RPE as one number: "8" → 8, "8,5" → 8.5, a range "7-8" → its middle, 7.5.
+ *  Null when there is no number in it. */
+export function plannedRpe(goal?: string): number | null {
+  const r = parseLoadRange((goal ?? "").replace(/^[^\d]*/, ""));
+  const v = r ? Math.round(r.lo + r.hi) / 2 : NaN; // to the nearest half, like the picker
+  return v >= 1 && v <= 10 ? v : null;
+}
+/** The sets that only miss their RPE (the same ones `openWork` counts), with what the coach asked. */
+export function openRpes(s: Session): { key: string; name: string; goal: string; rpe: number | null }[] {
+  return s.exercises.filter((e) => !e.skipped).flatMap((e) =>
+    e.sets.filter((st) => st.requiresRpe && st.rpe == null && !st.failed).map((st) => ({ key: st.key, name: e.name, goal: st.targetRpe, rpe: plannedRpe(st.targetRpe) })));
+}

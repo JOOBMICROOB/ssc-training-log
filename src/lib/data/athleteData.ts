@@ -25,6 +25,7 @@ import {
   type MainLift,
   fmtLastSet,
   summarizeLastSets,
+  openRpes,
   openWork,
   type SessionOption,
   type ExerciseTemplate,
@@ -653,11 +654,6 @@ export function saveWeighIn(athleteId: string, date: string, kg: number, at = Da
 export function removeWeighIn(athleteId: string, date: string) {
   const data = getDashboard(athleteId);
   save(athleteId, { ...data, bwEntries: data.bwEntries.filter((e) => e.date !== date), bwRemoved: { ...data.bwRemoved, [date]: Date.now() } });
-}
-
-/** Persist the selected graph range so the dashboard sparkline matches 6e. */
-export function setBwRange(athleteId: string, range: BwRange) {
-  save(athleteId, { ...getDashboard(athleteId), bwRange: range });
 }
 
 /**
@@ -1351,6 +1347,26 @@ export function setSessionMeta(
   if (patch.finished === true) { day.autoLocked = false; day.remindAt = undefined; }
   logs[date] = day;
   save(athleteId, { ...data, programLogs: logs });
+}
+
+/**
+ * "Every open RPE was as prescribed": gives each set that only misses its RPE the coach's
+ * number, and finishes the session when nothing is left open. RPEs the athlete rated
+ * themselves, weights, reps and failed sets are never touched. Returns whether it is finished.
+ */
+export function rateAsPlanned(athleteId: string, date: string): boolean {
+  const data = freezeDay(getDashboard(athleteId), date);
+  const logs: ProgramLogs = { ...(data.programLogs ?? {}) };
+  const day: DayLog = { ...(logs[date] ?? {}), editedAt: Date.now() };
+  const sets = { ...(day.sets ?? {}) };
+  for (const o of openRpes(getSessionFor(athleteId, date))) if (o.rpe != null) sets[o.key] = { ...(sets[o.key] ?? {}), rpe: o.rpe };
+  day.sets = sets;
+  logs[date] = day;
+  const complete = sessionComplete({ ...data, programLogs: logs }, logs, date);
+  if (complete) { day.finished = true; day.autoLocked = false; }
+  stampReminder(day, complete);
+  save(athleteId, { ...data, programLogs: logs });
+  return complete;
 }
 
 const TWO_HOURS = 2 * 60 * 60 * 1000;
