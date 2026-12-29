@@ -48,6 +48,7 @@ export const shownMode = (l: Look = getLook()): Mode => (l.mode === "auto" ? (ph
 function paint() {
   const l = getLook(), mode = shownMode(l), root = document.documentElement;
   root.dataset.mode = mode; root.dataset.accent = l[mode];
+  root.style.backgroundColor = ""; // the first-paint colour from index.html: from here on the stylesheet has it
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", mode === "dark" ? "#0E141B" : "#1d2d3d");
 }
 
