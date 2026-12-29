@@ -14,6 +14,10 @@ eigen indeling; een desktop krijgt exact wat hij had. Er is geen tweede app.
 | Notities, to-do's en gearchiveerde atleten op elk toestel van de coach | `src/app/coach/coachPrivate.ts`, `supabase/migrations/0026_coach_private.sql` |
 
 ## Regels
+- De training eerst: op Program staan bovenaan enkel de weken en de dagen. Al de rest (blok, weergave, Progress, weekmenu,
+  Athlete, Calendar, oefeningen) zit achter één knop (`.cc-tools`, `tight` in `ProgramPage.tsx`). Zet daar niets extra boven.
+- Een oefening is op een telefoon een leesregel; aantikken opent de velden.
+- Volgorde van een sessie: de knop in de kop van de dag (`OrderList.tsx`), slepen of pijltjes, ook op desktop.
 - Slepen bestaat niet op een telefoon: alles wat sleept, heeft er ook een knop voor (verplaatsen, kopiëren, toevoegen).
 - Velden die bewaren als je ze verlaat: `useLeaveFields` zorgt dat een iPhone ze ook echt verlaat.
 - Een update herlaadt nooit terwijl er een venster openstaat of iemand typt.

@@ -17,7 +17,7 @@ import { Menu, MenuItem, MenuLine } from "./Menu";
 import { Icon } from "./Icon";
 import { Avatar } from "./Avatar";
 import { Sheet } from "./PhoneNav";
-import { usePhone } from "./phone";
+import { isPhone, usePhone } from "./phone";
 import { openOnToday, slideToToday } from "./openOnToday";
 import { subscribeCoach } from "./coachData";
 import { showToast } from "../athlete/toast";
@@ -63,7 +63,7 @@ type Dialog =
   | { is: "rpe"; at: RowRef; name: string; mode: RpeMode }
   | { is: "library" } | { is: "notes" };
 
-export function ProgramPage({ athleteId, athleteName, avatar, live, coachName = "Coach", readOnly = false }: { athleteId: string; athleteName: string; avatar?: string; live: boolean; coachName?: string; readOnly?: boolean }) {
+export function ProgramPage({ athleteId, athleteName, avatar, live, coachName = "Coach", readOnly = false, pages }: { /** the athlete's other pages, on a phone behind the options */ pages?: { label: string; open: () => void }[];  athleteId: string; athleteName: string; avatar?: string; live: boolean; coachName?: string; readOnly?: boolean }) {
   const [program, setProgram] = useState<Program>(() => loadProgram(athleteId));
   const [exercises, setExercises] = useState<DbExercise[]>(() => loadExercises());
   const now = useRef(program); // the newest program, for handlers that outlive a render
@@ -169,7 +169,9 @@ export function ProgramPage({ athleteId, athleteName, avatar, live, coachName = 
   const [colorCode, setColorCode] = useState(() => localStorage.getItem(COLORCODE_KEY) === "1");
   const [panel, setPanel] = useState(() => !readOnly && localStorage.getItem(PANEL_KEY) === "1");
   const [adding, setAdding] = useState(false); // the same database, as a window on a phone
-  const [diffs, setDiffs] = useState(true);
+  const [diffs, setDiffs] = useState(() => !isPhone());
+  const [tools, setTools] = useState(false); // on a phone everything but the weeks and the training is behind one button
+  const tight = phone && layout === "one" && !tools;
   const [maxes, setMaxes] = useState(false);
   const [suggest, setSuggest] = useState(false);
   const [ramp, setRamp] = useState(false);
@@ -265,6 +267,12 @@ export function ProgramPage({ athleteId, athleteName, avatar, live, coachName = 
       setTarget({ weekId, loc });
       setEditing({ weekId, loc, exId: row.id });
     };
+    /** Another order: a load that hangs on an exercise that now comes later has nothing to hang on. */
+    const ordered = (r: RowRef, next: Program) => {
+      const loose = ops.lostLink(p(), next, r);
+      edit(next);
+      if (loose) showToast(`${exName(loose.name)} was a % lighter than an exercise that now comes after it. Choose a new one, or undo.`, 5000);
+    };
     const isCurrent = (weekId: string) => weekForToday(p(), today()) === weekId;
     return {
       open: (r) => { setEditing(r); if (r) setTarget({ weekId: r.weekId, loc: r.loc }); },
@@ -303,7 +311,7 @@ export function ProgramPage({ athleteId, athleteName, avatar, live, coachName = 
       add: (weekId, loc) => { if (!phone) return start(weekId, loc, blankRow()); setEditing(null); setTarget({ weekId, loc }); setAdding(true); },
       remove: (r) => { edit(ops.removeRow(p(), r)); setEditing(null); },
       dup: (r) => { const id = uid("ex"); edit(ops.dupRow(p(), r, id)); setEditing({ ...r, exId: id }); },
-      nudge: (r, dir) => edit(ops.nudgeRow(p(), r, dir)),
+      nudge: (r, dir) => ordered(r, ops.nudgeRow(p(), r, dir)),
       hover: (d) => {
         const c = dropRef.current;
         if (c === d || (c && d && c.weekId === d.weekId && c.before === d.before && ops.sameLoc(c.loc, d.loc))) return;
@@ -318,7 +326,7 @@ export function ProgramPage({ athleteId, athleteName, avatar, live, coachName = 
         if (!data) return;
         const x = JSON.parse(data) as { row?: RowRef; db?: string };
         const ex = x.db && loadExercises().find((e) => e.id === x.db);
-        if (x.row) edit(ops.dropRow(p(), x.row, at));
+        if (x.row) ordered(x.row, ops.dropRow(p(), x.row, at));
         else if (ex) edit(ops.addRow(p(), at.weekId, at.loc, dbToRow(ex), at.before));
       },
       copyOn: (r) => {
@@ -495,7 +503,7 @@ export function ProgramPage({ athleteId, athleteName, avatar, live, coachName = 
 
   return (
     <ProgramContext.Provider value={ctx}>
-      <div className="cc-page cc-prog">
+      <div className={`cc-page cc-prog${tight ? " cc-tight" : ""}`}>
         <div className="cc-head-row">
           <h1 className="cc-prog-h1"><Avatar src={avatar} name={athleteName} size={40} />{athleteName}</h1>
           {!readOnly && (
@@ -505,6 +513,12 @@ export function ProgramPage({ athleteId, athleteName, avatar, live, coachName = 
           )}
         </div>
 
+        {phone && tools && (pages || !readOnly) && (
+          <div className="cc-tools-row">
+            {pages?.map((x) => <button key={x.label} className="cc-xbtn" onClick={x.open}>{x.label}</button>)}
+            {!readOnly && <button className="cc-xbtn" onClick={() => setAdding(true)}>Exercises</button>}
+          </div>
+        )}
         <div className="cc-prog-bar">
           {renaming ? (
             <input autoFocus className="cc-rename-input" aria-label="Block name" defaultValue={meso.name} onFocus={(e) => e.target.select()} onBlur={(e) => renameBlock(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") { e.currentTarget.value = meso.name; e.currentTarget.blur(); } }} />
@@ -563,11 +577,12 @@ export function ProgramPage({ athleteId, athleteName, avatar, live, coachName = 
             })}
           </div>
           <button className="cc-more" aria-label="Next week" title="Next week (→)" disabled={at < 0 || at >= line.length - 1} onClick={() => hop.current(1)}><Icon name="down" className="sm cc-right" /></button>
+          {phone && <button className="cc-xbtn cc-tools" aria-label="Options" aria-expanded={tools} onClick={() => setTools(!tools)}><Icon name={tools ? "x" : "more"} /></button>}
           {currentId && (layout !== "one" || shown.id !== currentId) && <button className="cc-xbtn cc-wkbar-back" onClick={goToday}>Back to this week</button>}
           {!readOnly && (
             <div className="cc-wkbar-tools">
               <button className="cc-xbtn" aria-label="Undo" disabled={!undoable} onClick={undo} title="Undo the last change (⌘Z)"><Icon name="undo" className="sm" /><span>Undo</span></button>
-              <button className="cc-xbtn" aria-label="Exercises" aria-pressed={phone ? undefined : panel} title="The exercise database, to drag from" onClick={() => { if (phone) { setAdding(true); return; } keep(PANEL_KEY, panel ? "0" : "1"); setPanel(!panel); }}><Icon name="book" className="sm" /><span>Exercises</span></button>
+              <button className="cc-xbtn cc-dbbtn" aria-label="Exercises" aria-pressed={phone ? undefined : panel} title="The exercise database, to drag from" onClick={() => { if (phone) { setAdding(true); return; } keep(PANEL_KEY, panel ? "0" : "1"); setPanel(!panel); }}><Icon name="book" className="sm" /><span>Exercises</span></button>
             </div>
           )}
         </div>
@@ -608,6 +623,9 @@ export function ProgramPage({ athleteId, athleteName, avatar, live, coachName = 
           </Sheet>
         )}
 
+        {tight && !readOnly && live && !editing && !unsent.length && weekSyncStatus(athleteId, shown) === "unsent" && shown.days.some((d) => d.exercises.length) && (
+          <div className="cc-unsent" role="status"><span>{soft(shown.name)} isn't in the app yet</span><button className="cc-mini" onClick={() => api.publish(shown.id)}>Publish</button></div>
+        )}
         {unsent.length > 0 && !editing && (
           <div className="cc-unsent" role="status">
             <span>{phone && unsent.length > 1 ? `${unsent.length} weeks have` : `${andList(unsent.map((w, i) => (i ? lower(w.name) : soft(w.name))))} ${unsent.length === 1 ? "has" : "have"}`} changes {athleteName} doesn't see yet</span>

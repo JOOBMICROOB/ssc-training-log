@@ -1933,3 +1933,15 @@ input.cc-in[type="number"]::-webkit-inner-spin-button { display: none; }
   .cc-prog .cc-wk-days > .cc-view-day, .cc-prog .cc-wk-days > .cc-view-day.cc-day-wide { flex: 0 0 min(320px, 84vw); }
   .cc-prog .cc-wk-metric { flex: 1 1 42%; }
 }
+
+/* the order of a session (OrderList.tsx) */
+.cc-prog .cc-view-day-head > .cc-more + .cc-more { margin-left: -4px; } .cc-order-done { flex: none; margin: 0 6px; }
+.cc-order { position: relative; padding: 4px 0; user-select: none; -webkit-user-select: none; }
+.cc-order-row { position: relative; display: flex; align-items: center; gap: 2px; min-height: 58px; padding: 0 6px 0 2px; background: var(--n-bg); transition: transform .16s; }
+.cc-order-row + .cc-order-row { border-top: 1px solid var(--n-line); }
+.cc-order-row.cc-held { z-index: 2; border-radius: 14px; background: var(--n-tint); transition: none; }
+.cc-order-row .t { flex: 1; min-width: 0; } .cc-order-row b, .cc-order-row small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc-order-row b { font: 600 15px/1.35 var(--n-f); } .cc-order-row small { font: 400 13px/1.35 var(--n-f); color: var(--n-ink3); }
+.cc-order-row button { flex: none; width: 36px; height: 44px; display: grid; place-items: center; border: 0; background: none; color: var(--n-ink2); cursor: pointer; } .cc-order-row button:disabled { opacity: .25; cursor: default; }
+.cc-order-row .cc-grip { width: 44px; height: 56px; cursor: grab; touch-action: none; color: var(--n-ink3); }
+@media (prefers-reduced-motion: reduce) { .cc-order-row { transition: none; } }

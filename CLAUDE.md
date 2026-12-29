@@ -94,7 +94,8 @@ athletes are Dutch.
 
 - The coach console on a phone (docs/coach-mobiel.md): same console, other layout under 860 px (`usePhone`,
   `coach-phone.css`; change the line in both). `/coach` has its own page (`coach.html`), icon and manifest. No
-  dragging on a phone: whatever drags needs a button too. Private notes / to-dos / archived athletes go through
+  dragging on a phone except `OrderList.tsx` (the order of a session): whatever drags needs a button too. On Program only the weeks
+  and days sit above the training, the rest is behind one button. Private notes / to-dos / archived athletes go through
   `coachPrivate.ts` (table `coach_private`, 0026), never through `app_state`: other coaches can read that.
 - supabase-js does not throw: a failed read or save comes back as `error`. Always check it.
 

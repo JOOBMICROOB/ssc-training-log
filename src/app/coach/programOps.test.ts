@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import * as ops from "./programOps";
+import { landing } from "./OrderList";
 import { toTemplate, type Program, type ExRow, type Week, type Day } from "./coachProgram";
 
 const row = (id: string, name: string, over: Partial<ExRow> = {}): ExRow => ({ id, name, cue: "", video: "", sets: 3, reps: "5", intensity: "rpe", value: "7", scheme: "Top set", mainLift: null, ...over });
@@ -108,5 +109,23 @@ describe("weeks and days", () => {
     expect(ops.smartScheme([row("a", "SQUAT"), row("b", "PAUSED SQUAT")], "b")).toEqual({ scheme: "Working set" });
     expect(ops.smartScheme([row("a", "LATERAL RAISE")], "a")).toEqual({ scheme: "Accessory", intensity: "failure", value: "" });
     expect(ops.smartScheme([row("a", "LATERAL RAISE", { intensity: "fixed", value: "8" })], "a")).toEqual({ scheme: "Accessory" });
+  });
+});
+
+describe("the order of a session", () => {
+  const boxes = [0, 58, 116, 174].map((top) => ({ top, height: 58 }));
+  it("a dragged line lands past every neighbour whose middle it passed", () => {
+    expect(landing(boxes, 0, 20)).toBe(0);
+    expect(landing(boxes, 0, 60)).toBe(1);
+    expect(landing(boxes, 0, 900)).toBe(3);
+    expect(landing(boxes, 3, -120)).toBe(1);
+    expect(landing(boxes, 2, -900)).toBe(0);
+  });
+  it("says which load lost the exercise it hung on", () => {
+    const p = prog(), r = { weekId: "w1", loc: monday(1), exId: "a1" };
+    expect(ops.lostLink(p, ops.nudgeRow(p, r, 1), r)).toBeUndefined(); // still before the linked one
+    const last = ops.dropRow(p, r, { weekId: "w1", loc: monday(1), before: null });
+    expect(mon(last, 1).map((e) => e.id)).toEqual(["b1", "c1", "a1"]);
+    expect(ops.lostLink(p, last, r)?.id).toBe("c1");
   });
 });

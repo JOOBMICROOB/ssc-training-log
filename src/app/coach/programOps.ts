@@ -73,6 +73,13 @@ export const nudgeRow = (p: Program, r: RowRef, dir: -1 | 1) =>
     [out[i], out[j]] = [out[j], out[i]];
     return out;
   });
+/** After another order: the exercise whose load hung on one that now comes later, if any. */
+export const lostLink = (before: Program, after: Program, r: RowRef): ExRow | undefined => {
+  const a = findWeek(before, r.weekId), b = findWeek(after, r.weekId);
+  if (!a || !b) return undefined;
+  const old = new Map(listOf(a.week, r.loc).map((e) => [e.id, e]));
+  return listOf(b.week, r.loc).find((e) => e.linkEi == null && old.get(e.id)?.linkEi != null);
+};
 /** Drag & drop: inside one week an exercise moves; dropped in another week it's a copy. */
 export function dropRow(p: Program, from: RowRef, to: { weekId: string; loc: Loc; before: string | null }): Program {
   const src = findWeek(p, from.weekId);

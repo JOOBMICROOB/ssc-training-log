@@ -35,7 +35,7 @@ import { NutritionConsole } from "./NutritionConsole";
 import { loadStaffRights, type StaffRights } from "../lib/nutrition/access";
 import { ModuleSwitch, useModule } from "./coach/ModuleSwitch";
 import { startPrivate, syncPrivate } from "./coach/coachPrivate";
-import { InstallHint, InstallSheet, MoreItem, MoreWho, NetBar, PhoneNav, PhoneNote, canInstall } from "./coach/PhoneNav";
+import { InstallHint, InstallSheet, MoreItem, MoreWho, NetBar, PhoneFold, PhoneNav, PhoneNote, canInstall } from "./coach/PhoneNav";
 import { isPhone, useKeyboardRoom, useLeaveFields, usePhone } from "./coach/phone";
 import { coachSupabase } from "../lib/supabase";
 import { setAthleteCoachLabel } from "../lib/data/athleteData";
@@ -452,7 +452,7 @@ function ConsoleShell({ session, rights, onSignOut }: { session: CoachSession; r
       </header>
 
       {/* On a phone the Dashboard pages are in the bottom bar and under More. */}
-      {!(phone && heading === "dashboard") && (
+      {!(phone && (heading === "dashboard" || (sub === "program" && selected && canEditSelected))) && (
         <div className="cc-subnav">
           {SUBNAV[heading].map(([s, label]) => (
             <button key={s} className="cc-subtab" aria-current={sub === s} onClick={() => setSub(s)}>
@@ -493,6 +493,7 @@ function ConsoleShell({ session, rights, onSignOut }: { session: CoachSession; r
           avatar={selected.avatar}
           live={selected.live}
           coachName={session.name}
+          pages={[{ label: "Athlete", open: () => setSub("athlete") }, { label: "Calendar", open: () => setSub("calendar") }]}
         />
       )}
       {heading === "program" && sub === "calendar" && selected && canEditSelected && (
@@ -701,7 +702,7 @@ function ClientsView({
         </div>
       </div>
 
-      <div className="cc-filters">
+      <PhoneFold title={`${scope === "all" ? "All coaches" : COACHES.find((c) => c.id === scope)?.name.split(" ")[0] ?? "Coach"}, ${{ all: "everyone", due: "needs a week", overdue: "overdue" }[dueFilter]}`}><div className="cc-filters">
         <div className="cc-chips">
           <button className="cc-chip" aria-current={scope === "all"} onClick={() => setScope("all")}>All coaches</button>
           {COACHES.map((c) => (
@@ -718,7 +719,7 @@ function ClientsView({
             <option value="urgent">Needs program first</option><option value="name">By name</option><option value="adherence">By adherence</option>
           </select>
         </div>
-      </div>
+      </div></PhoneFold>
 
       <div className="cc-board-head">
         <span>Athlete</span><span>Session</span><span>Last logged</span><span>Adherence</span><span>Program</span><span className="cc-cn">Note</span><span />

@@ -136,7 +136,7 @@
   .cc-att .cc-mini { padding: 9px 14px !important; margin-left: 0 !important; }
 
   /* ---- program ---- */
-  .cc-prog > .cc-head-row:has(.cc-prog-act) { display: none; } /* the name is on top already, "Publish the block" is in the Block menu */
+  .cc-prog > .cc-head-row { display: none; } /* the name is on top already, "Publish the block" is in the Block menu */
   .cc-prog-bar { margin-top: 0; flex-wrap: nowrap; } .cc-prog-block { flex: 1 1 0; min-width: 0; text-overflow: ellipsis; } .cc-prog-bar .cc-chip { flex: none; padding: 8px 10px; } .cc-prog-bar .cc-rename-input { flex: 1 1 0; width: auto; min-width: 0; height: 46px; }
   .cc .cc-wkbar { top: 0; flex-wrap: wrap; gap: 4px; margin: 8px calc(-1 * var(--sar)) 0 calc(-1 * var(--sal)); padding: calc(6px + var(--sat)) var(--sar) 6px var(--sal); }
   .cc-wkbar > .cc-more { display: none; } .cc-wkbar .cc-wkbar-list { flex: 1 1 0; } .cc-wkbar-list button { min-width: 74px; padding: 5px 12px; }
@@ -151,7 +151,7 @@
   .cc-daystrip .now { box-shadow: inset 0 0 0 1.5px var(--n-accent); color: var(--n-accent); }
   .cc-prog .cc-wk-days { flex-direction: column; overflow: visible; padding: 0; gap: 12px; }
   .cc-prog .cc-wk-days > .cc-view-day, .cc-prog .cc-wk-days > .cc-view-day.cc-day-wide { flex: none; width: 100%; min-width: 0; scroll-margin-top: calc(74px + var(--sat)); overflow: visible; }
-  .cc-prog .cc-wk-days > .cc-view-day.cc-view-rest { flex: none; flex-direction: row; align-items: center; align-self: stretch; gap: 10px; min-height: 52px; padding: 4px 52px 4px 16px; border-style: dashed; }
+  .cc-prog .cc-wk-days > .cc-view-day.cc-view-rest { flex: none; flex-direction: row; align-items: center; align-self: stretch; gap: 10px; min-height: 44px; padding: 0 52px 0 16px; border: 0; background: none; }
   .cc-rest-add { width: 44px; height: 44px; top: 50%; margin-top: -22px; opacity: 1; }
   .cc-prog .cc-view-day-head { padding: 4px 4px 4px 16px; } .cc-day-name { font-size: 16.5px; } .cc-prog .cc-view-ex { padding: 12px 16px; } .cc-prog .cc-view-ex-name { font-size: 16.5px; } .cc-add-row { min-height: 52px; font-size: 15.5px; }
   .cc-q input { min-width: 38px; min-height: 44px; font-size: 17px !important; background: var(--n-soft); } .cc-q { gap: 5px; margin-left: 0; } .cc-q-load { margin-left: 3px; } .cc-pick { min-height: 44px; font-size: 15px; } .cc-editing .cc-q input { background: var(--n-soft); } .cc-prog .cc-pick.cc-view-ex-scheme { min-height: 36px; margin: -7px -8px 0 0; }
@@ -165,6 +165,16 @@
   .cc-modal .cc-exp .cc-db-filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -4px; } .cc-modal .cc-exp .cc-db-filters button { flex: none; min-height: 40px; }
   .cc-modal .cc-exp-list button { min-height: 50px; font-size: 16px; } .cc-modal .cc-exp-list button:hover { background: none; } .cc-modal .cc-exp-list button:active { background: var(--n-tint); } .cc-modal .cc-exp .cc-fullbtn { flex: 1 1 0; width: auto; background: var(--n-soft); min-height: 48px; }
   .cc-modal .cc-stepper button { width: 46px; height: 46px; } .cc-lib > div { flex-wrap: wrap; } .cc-modal .cc-seg-row { flex-wrap: wrap; } .cc-modal .cc-seg-row .cc-stepper { margin-left: auto; } .cc-modal .cc-mini { white-space: normal; }
+
+  /* the training first: the weeks, the days, the sessions. Everything else is behind "Options" */
+  .cc-tight .cc-prog-bar, .cc-tight .cc-wk-head { display: none; }
+  .cc-wkbar .cc-dbbtn { display: none; } .cc-wkbar-tools .cc-xbtn:disabled { display: none; }
+  .cc-wkbar .cc-tools { flex: none; width: 44px; min-height: 44px; padding: 0; justify-content: center; border-radius: 14px; } .cc-wkbar .cc-tools[aria-expanded="true"] { background: var(--n-tint); color: var(--n-on-tint); }
+  .cc-tools-row { display: flex; gap: 6px; margin-bottom: 8px; } .cc-tools-row .cc-xbtn { flex: 1 1 0; min-height: 44px; justify-content: center; }
+  .cc-prog { display: flex; flex-direction: column; padding-top: 4px; } .cc-prog .cc-wkbar { order: -1; margin-top: 0; } /* the options open under the weeks */
+  .cc-prog > .cc-tools-row { margin-top: 4px; }
+  .cc-prog .cc-can-edit { min-height: 44px; } .cc-prog .cc-view-line { font-size: 15.5px; color: var(--n-ink2); }
+  .cc-page > .cc-fold { margin: 14px 0 4px; } .cc-fold .cc-filters { margin: 0; padding: 0 12px 12px; }
 
   /* ---- nutrition, and the nutritionist who follows along ---- */
   .cn-access .cn-table label { display: inline-grid; place-items: center; min-width: 48px; min-height: 46px; } .cn .cn-foods :is(th, td) { padding-left: 5px; }

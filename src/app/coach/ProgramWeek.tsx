@@ -20,6 +20,7 @@ import { DiffLine } from "./DiffLine";
 import { ExDetail } from "./ExDetail";
 import { Icon } from "./Icon";
 import { Menu, MenuItem, MenuLine } from "./Menu";
+import { OrderList } from "./OrderList";
 
 /** One week of the program page: the review view, and (for a coach) every edit in the same place. */
 
@@ -308,6 +309,9 @@ function RowEditor({ at, row, rows, full, done, lastWeek, week, children }: { we
   );
 }
 
+/** The plan as one line to read. On a phone a tap on the exercise opens the fields. */
+const PlanLine = ({ row }: { row: ExRow }) => <div className="cc-vs-target cc-view-line">{row.sets} × {setLine(row.intensity === "seconds" || isAmrapReps(row.reps) ? "" : row.reps, rowTarget(row))}</div>;
+
 /* ------------------------------------------------------------- one exercise --- */
 function ExItem({ ex, at, rows, editing, before, showDiff, diff, prevName, done, lastWeek, week }: {
   week?: Week;
@@ -351,10 +355,11 @@ function ExItem({ ex, at, rows, editing, before, showDiff, diff, prevName, done,
               <span className="cc-exd-caret">{history ? "▾" : "▸"}</span>{exName(ex.name)}
             </button>
           ) : <span className="cc-view-ex-name">{exName(ex.name)}</span>}
-          {canEdit ? <SchemePick at={at!} row={ex.row!} full={full} /> : <span className="cc-view-ex-scheme">{ex.scheme}</span>}
+          {canEdit && !phone ? <SchemePick at={at!} row={ex.row!} full={full} /> : <span className="cc-view-ex-scheme">{ex.scheme}</span>}
         </div>
       )}
-      {canEdit && !editing && <Quick at={at!} row={ex.row!} full={full} />}
+      {canEdit && !editing && !phone && <Quick at={at!} row={ex.row!} full={full} />}
+      {canEdit && !editing && phone && !showSets && <PlanLine row={ex.row!} />}
       {canEdit && editing && (
         <RowEditor at={at!} row={ex.row!} rows={rows} full={full} done={!!done} lastWeek={lastWeek?.() ?? null} week={week}>
           <div className="cc-q-row"><Quick at={at!} row={ex.row!} full={full} /><SchemePick at={at!} row={ex.row!} full={full} /></div>
@@ -394,16 +399,17 @@ function ExItem({ ex, at, rows, editing, before, showDiff, diff, prevName, done,
           ))}
         </div>
       )}
-      {!ex.sets.length && ex.row && !canEdit && <div className="cc-vs-target cc-view-line">{ex.row.sets} × {setLine(ex.row.intensity === "seconds" || isAmrapReps(ex.row.reps) ? "" : ex.row.reps, rowTarget(ex.row))}</div>}
+      {!ex.sets.length && ex.row && !canEdit && <PlanLine row={ex.row} />}
     </div>
   );
 }
 const asView = (r: ExRow): ViewEx => ({ rowId: r.id, row: r, name: r.name, mainLift: r.mainLift, colorGroup: movementGroup(r), scheme: r.scheme, sets: [], canSuggest: false, suggest: "" });
 
 /** Option B or the pain alternative: the same exercises, one line each. */
-function ExList({ weekId, loc, rows, editing, drop, week }: { week?: Week; weekId: string; loc: Loc; rows: ExRow[]; editing: string | null; drop: Drop | null }) {
+function ExList({ weekId, loc, rows, editing, drop, week, ordering = false }: { ordering?: boolean; week?: Week; weekId: string; loc: Loc; rows: ExRow[]; editing: string | null; drop: Drop | null }) {
   const { api } = useProgram();
   const here = drop && sameLoc(drop.loc, loc) ? drop : null;
+  if (ordering && api) return <OrderList api={api} weekId={weekId} loc={loc} rows={rows} />;
   return (
     <div {...dropZone(api, { weekId, loc, before: null })}>
       {rows.map((r) => (
@@ -416,6 +422,11 @@ function ExList({ weekId, loc, rows, editing, drop, week }: { week?: Week; weekI
 const AddButton = ({ on, onClick }: { on: boolean; onClick: () => void }) => (
   <button type="button" className={`cc-add-row${on ? " cc-drop-line" : ""}`} onClick={onClick}><Icon name="plus" className="sm" />Exercise</button>
 );
+/** In the head of a session: put the exercises in another order. */
+function OrderButton({ on, set, what }: { on: boolean; set: (on: boolean) => void; what: string }) {
+  const { api } = useProgram();
+  return <button type="button" className={on ? "cc-mini cc-mini-solid cc-order-done" : "cc-more"} aria-pressed={on} title={on ? "Done" : "Change the order"} aria-label={on ? "Done ordering" : `Change the order of ${what}`} onClick={() => { (document.activeElement as HTMLElement | null)?.blur(); api!.open(null); set(!on); }}>{on ? "Done" : <Icon name="swap" className="sm" />}</button>;
+}
 const dropZone = (api: Api | null, to: Drop) => (api ? {
   onDragOver: (e: React.DragEvent) => { e.preventDefault(); e.stopPropagation(); api.hover(to); },
   onDrop: (e: React.DragEvent) => { e.preventDefault(); e.stopPropagation(); api.drop(to, e.dataTransfer.getData(DRAG)); },
@@ -480,12 +491,14 @@ function DayCard({ dv, week, prevWeek, editing, drop, onPlan }: { dv: ViewDay; w
   const { api, athleteId, live, diffs } = useProgram();
   const [noting, setNoting] = useState(false);
   const [newCardio, setNewCardio] = useState(false);
+  const [wantsOrder, setOrdering] = useState(false);
   const loc: Loc = { dayId: dv.dayId };
   const day = week.days.find((d) => d.id === dv.dayId)!;
   const today = dv.date === localIso(new Date());
   const here = drop && sameLoc(drop.loc, loc) ? drop : null;
   const ed = (l: Loc) => (editing && sameLoc(editing.loc, l) ? editing.exId : null);
   const edMain = ed(loc), edAlt = ed({ ...loc, alt: true });
+  const canOrder = !!api && !dv.swap && (day.exercises.length > 1 || (day.alt?.length ?? 0) > 1), ordering = canOrder && wantsOrder && !edMain && !edAlt;
   const addCardio = () => { setNewCardio(true); api!.addCardio(week.id, dv.dayId); };
 
   if (dv.rest) return (
@@ -507,7 +520,8 @@ function DayCard({ dv, week, prevWeek, editing, drop, onPlan }: { dv: ViewDay; w
     <div className={`cc-view-day${today ? " cc-view-today" : ""}${edMain || edAlt ? " cc-day-wide" : ""}${here ? " cc-drop-on" : ""}`} data-day={dv.weekday} {...(dv.swap ? {} : dropZone(api, { weekId: week.id, loc, before: null }))}>
       <div className="cc-view-day-head">
         <span className="cc-day-name">{WEEKDAY_NAME[dv.weekday]}{dv.date ? ` · ${fmtDay(dv.date)}` : ""}{today && <span className="cc-today-tag">Today</span>}{dv.done && !dv.swap && <span className="cc-done-tag">Logged</span>}</span>
-        {api && (
+        {canOrder && <OrderButton on={ordering} set={setOrdering} what={WEEKDAY_NAME[dv.weekday]} />}
+        {api && !ordering && (
           <Menu title={`${WEEKDAY_NAME[dv.weekday]} options`} button={<Icon name="more" className="sm" />}>
             {(close) => {
               const go = (fn: () => void) => () => { close(); fn(); };
@@ -537,7 +551,8 @@ function DayCard({ dv, week, prevWeek, editing, drop, onPlan }: { dv: ViewDay; w
       </div>
       {(noting || dv.note.trim()) && <Note key={String(noting)} start={noting} value={dv.note} onChange={(v) => api!.dayNote(week.id, dv.dayId, v)} onRemove={() => { setNoting(false); api!.dayNote(week.id, dv.dayId, undefined); }} />}
       {dv.cardio.map((c, i) => <Cardio key={c.id} c={c} weekId={week.id} dayId={dv.dayId} start={newCardio && i === dv.cardio.length - 1} />)}
-      {dv.exercises.map((ex, i) => (
+      {ordering && <OrderList api={api!} weekId={week.id} loc={loc} rows={day.exercises} />}
+      {!ordering && dv.exercises.map((ex, i) => (
         <ExItem
           key={ex.rowId} ex={ex} at={ex.row ? { weekId: week.id, loc, exId: ex.rowId } : null} rows={day.exercises}
           editing={!!ex.row && edMain === ex.rowId} before={here?.before === ex.rowId}
@@ -545,18 +560,18 @@ function DayCard({ dv, week, prevWeek, editing, drop, onPlan }: { dv: ViewDay; w
           lastWeek={() => lastWeekLine(prevWeek, dv.weekday, day.exercises, i, athleteId, live)} week={week}
         />
       ))}
-      {diffs && prevWeek && dv.diff.removed.map((r) => (
+      {diffs && prevWeek && !ordering && dv.diff.removed.map((r) => (
         <div key={`rm_${r.id}`} className="cc-view-ex cc-ex-removed">
           <span className="cc-removed-chip">Removed</span>
           <span className="cc-removed-name">{exName(r.name)}</span>
           <span className="cc-removed-meta">was {r.sets}×{r.reps} · {rowPresc(r)}</span>
         </div>
       ))}
-      {api && !dv.swap && <AddButton on={!!here && here.before === null} onClick={() => api.add(week.id, loc)} />}
+      {api && !dv.swap && !ordering && <AddButton on={!!here && here.before === null} onClick={() => api.add(week.id, loc)} />}
       {day.alt && !dv.swap && (
         <div className="cc-view-alt">
           <div className="cc-view-alt-head"><span className="cc-alt-badge">Option B</span>the athlete can pick this instead</div>
-          <ExList weekId={week.id} loc={{ ...loc, alt: true }} rows={day.alt} editing={edAlt} drop={drop} week={week} />
+          <ExList weekId={week.id} loc={{ ...loc, alt: true }} rows={day.alt} editing={edAlt} drop={drop} week={week} ordering={ordering} />
         </div>
       )}
     </div>
@@ -597,6 +612,7 @@ export const WeekBlock = memo(function WeekBlock({ week, prevWeek, current, layo
   const [planOnly, setPlanOnly] = useState<Set<number>>(new Set());
   const [renaming, setRenaming] = useState(false);
   const [painNoting, setPainNoting] = useState(false);
+  const [painOrder, setPainOrder] = useState(false);
   // `rev` counts what changes outside the program itself: new logs, a publish.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const days = useMemo(() => buildDays(week, live, athleteId, prevWeek, planOnly), [week, live, athleteId, prevWeek, planOnly, rev]);
@@ -693,6 +709,7 @@ export const WeekBlock = memo(function WeekBlock({ week, prevWeek, current, layo
               <div className={`cc-view-day cc-view-pain${painEd ? " cc-day-wide" : ""}`}>
                 <div className="cc-view-day-head">
                   <span className="cc-day-name">Pain alternative</span>
+                  {api && week.pain.length > 1 && <OrderButton on={painOrder && !painEd} set={setPainOrder} what="the pain alternative" />}
                   {api && (
                     <Menu title="Pain alternative options" button={<Icon name="more" className="sm" />}>
                       {(close) => <>
@@ -704,7 +721,7 @@ export const WeekBlock = memo(function WeekBlock({ week, prevWeek, current, layo
                   <span className="cc-view-day-meta">Any day this week, once</span>
                 </div>
                 {(painNoting || week.painNote?.trim()) && <Note key={String(painNoting)} start={painNoting} value={week.painNote ?? ""} onChange={(v) => api!.painNote(week.id, v)} onRemove={() => { setPainNoting(false); api!.painNote(week.id, ""); }} />}
-                <ExList weekId={week.id} loc={{ pain: true }} rows={week.pain} editing={painEd} drop={drop} />
+                <ExList weekId={week.id} loc={{ pain: true }} rows={week.pain} editing={painEd} drop={drop} ordering={painOrder && !painEd} />
               </div>
             )}
           </div>
