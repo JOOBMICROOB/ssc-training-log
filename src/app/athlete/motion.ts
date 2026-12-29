@@ -75,6 +75,33 @@ export function pop(el: Element, from = 0.5) {
   play(el, [{ transform: `scale(${from})` }, { transform: "scale(1)" }], { duration: 300, easing: EASE_SPRING });
 }
 
+/** Coloured pieces thrown from the middle of `el`; each says where it goes and how it falls. */
+function pieces(el: Element | null, count: number, ms: number, way: (i: number) => { x: number; y: number; fall: number; turn: number; late?: number }) {
+  if (!el || reducedMotion() || typeof el.animate !== "function") return;
+  const r = el.getBoundingClientRect(), box = document.createElement("div"), colours = ["green", "blue", "gold", "violet", "cyan", "coral"];
+  box.style.cssText = `position:fixed;left:${r.left + r.width / 2}px;top:${r.top + r.height / 2}px;z-index:9998;pointer-events:none`;
+  box.setAttribute("aria-hidden", "true");
+  document.body.appendChild(box);
+  for (let i = 0; i < count; i++) {
+    const s = document.createElement("i"), w = 6 + (i % 3) * 2, { x, y, fall, turn, late = 0 } = way(i);
+    s.style.cssText = `position:absolute;width:${w}px;height:${i % 2 ? w : w * 1.8}px;border-radius:${i % 2 ? "50%" : "2px"};background:var(--c-${colours[Math.floor((i / count) * 6)]})`;
+    box.appendChild(s);
+    s.animate([
+      { transform: "translate(-50%,-50%) scale(.3)", opacity: 1 },
+      { transform: `translate(${x}px,${y}px) rotate(${turn}deg)`, opacity: 1, offset: 0.55, easing: "ease-in" },
+      { transform: `translate(${x * 1.1}px,${y + fall}px) rotate(${turn * 1.8}deg) scale(.6)`, opacity: 0 },
+    ], { duration: ms, delay: late, easing: "cubic-bezier(.16,1,.3,1)", fill: "both" });
+  }
+  setTimeout(() => box.remove(), ms + 200);
+  try { navigator.vibrate?.(14); } catch { /* not supported */ }
+}
+
+/** A shower of confetti thrown up from `el`: a session that is finished. */
+export const confetti = (el: Element | null) => pieces(el, 48, 1500, (i) => {
+  const a = (((i * 29) % 48) / 47) * 1.9 + 0.62, far = 130 + ((i * 83) % 260); // a fan, mostly upwards
+  return { x: -Math.cos(a) * far * 0.8, y: -Math.sin(a) * far, fall: 150 + ((i * 31) % 90), turn: (i % 2 ? 1 : -1) * (120 + ((i * 47) % 200)), late: (i * 13) % 120 };
+});
+
 // --- repaint with memory ----------------------------------------------------------
 
 type Snap = { rects: Map<string, number>; bars: Map<string, number>; done: Set<string>; open: Set<string>; seen: Set<string> };
