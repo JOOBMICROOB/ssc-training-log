@@ -103,7 +103,7 @@ export async function seed(db) {
   }
   for (const a of ATHLETES) {
     id.set(a.code, await createUser(db, { email: `${a.code.toLowerCase()}@ssc.app`, password: PASSWORD, meta: { role: "athlete", code: a.code, name: a.name, coach_user_id: id.get(a.coach) } }));
-    await db.query("update app_profiles set training = $2, nutrition = $3 where user_id = $1", [id.get(a.code), a.training, a.nutrition]);
+    await db.query("update app_profiles set training = $2, nutrition = $3, tracking = $3 where user_id = $1", [id.get(a.code), a.training, a.nutrition]);
   }
   for (const a of ["LENA", "MILAN"]) await db.query("insert into app_shared_athletes (athlete_user_id, coach_user_id) values ($1, $2)", [id.get(a), id.get("FOOD")]);
 

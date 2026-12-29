@@ -29,7 +29,7 @@ export default function NutritionModule({ session, rights, clients, selectedId, 
   const [page, setPage] = useState<Page>(() => { try { const p = sessionStorage.getItem(KEY) as Page | null; return p === "athlete" || p === "foods" || p === "recipes" ? p : "overview"; } catch { return "overview"; } }), [busy, setBusy] = useState(false), [q, setQ] = useState("");
   useEffect(() => { try { sessionStorage.setItem(KEY, page); } catch { /* fine */ } window.scrollTo(0, 0); }, [page]);
   useEffect(() => { void (c.foods.loaded ? Promise.resolve() : c.foods.open()).then(() => c.foods.sync()); if (!c.library.loaded) void c.library.open(); void c.load(); const on = () => { if (document.visibilityState === "visible") void c.load(); }; document.addEventListener("visibilitychange", on); return () => document.removeEventListener("visibilitychange", on); }, [c]);
-  const mine = useMemo(() => clients.filter((x) => x.nutrition).sort((a, b) => a.name.localeCompare(b.name)), [clients]), selected = mine.find((x) => x.athleteId === selectedId) ?? mine[0];
+  const mine = useMemo(() => clients.filter((x) => x.tracking).sort((a, b) => a.name.localeCompare(b.name)), [clients]), selected = mine.find((x) => x.athleteId === selectedId) ?? mine[0];
   const refresh = async () => { setBusy(true); await Promise.all([onSync(), c.load(true)]); setBusy(false); };
   const pages: [Page, string][] = [["overview", "Overview"], ["athlete", "Athlete"], ["foods", "Food database"], ["recipes", "Recipes"], ...(rights.admin ? [["access", "Access"] as [Page, string]] : [])];
   return (
@@ -42,7 +42,7 @@ export default function NutritionModule({ session, rights, clients, selectedId, 
         <Menu className="cc-athlete-chip" title={`${session.name}, account`} button={<Avatar src={/^noa/i.test(session.name) ? "/assets/coach-noa.jpg" : undefined} name={session.name} size={44} />}>{(close) => <><div className="cc-menu-who">{session.name}</div><MenuItem icon="out" onClick={() => { close(); kept = null; onSignOut(); }}>Sign out</MenuItem></>}</Menu>
       </header>
       {page === "overview" && <Overview clients={mine} onOpen={(id) => { onSelect(id); setPage("athlete"); }} />}
-      {page === "athlete" && (selected ? <AthleteNutrition key={selected.athleteId} client={selected} /> : <div className="cc-page"><h1>No athletes with Nutrition yet</h1><p className="cc-sub">Turn it on for an athlete first.</p></div>)}
+      {page === "athlete" && (selected ? <AthleteNutrition key={selected.athleteId} client={selected} /> : <div className="cc-page"><h1>No athletes with Nutrition yet</h1><p className="cc-sub">The head coach turns it on under Access.</p></div>)}
       {page === "foods" && <FoodDatabase clients={mine} />}
       {page === "recipes" && <RecipeLibrary />}
       {page === "access" && rights.admin && <Access me={session.userId} onChanged={() => void onSync()} />}

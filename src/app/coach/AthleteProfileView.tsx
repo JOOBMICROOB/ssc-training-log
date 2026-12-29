@@ -202,7 +202,7 @@ function FullProfile({ client, coachUserId, onRosterChange }: { client: ClientRo
         {live && (
           <label style={{ display: "flex", alignItems: "center", gap: 9, margin: "0 0 16px", cursor: "pointer" }}>
             <input type="checkbox" checked={nutri} onChange={toggleNutri} />
-            <span className="cc-side-k" style={{ marginBottom: 0 }}>Nutrition: the athlete gets the Nutrition module, the nutritionist follows along</span>
+            <span className="cc-side-k" style={{ marginBottom: 0 }}>Nutrition — share training (read-only) with the nutritionist</span>
           </label>
         )}
 

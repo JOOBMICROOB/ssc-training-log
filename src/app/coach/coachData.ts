@@ -81,6 +81,7 @@ export type ClientRow = {
   shared?: boolean; // in this coach's roster because another coach shared them (not owned)
   owned?: boolean; // this coach owns the athlete (can edit their program)
   nutrition?: boolean; // athlete also does nutrition → followed by the nutritionist
+  tracking?: boolean; // athlete has the Nutrition module
   streak: number; // athlete's current logging streak (0 = none)
   opts: MeetOpt[];
 };
@@ -88,7 +89,7 @@ export type ClientRow = {
 // Real, cloud-synced athletes the coach owns (from app_profiles). The console
 // fills this after startCoachSync so getClients can turn each into a live row —
 // this is how a newly created account appears on the board.
-export type RealAthlete = { athleteId: string; userId: string; name: string; coachId?: string; shared?: boolean; owned?: boolean; ownerId?: string | null; nutrition?: boolean };
+export type RealAthlete = { athleteId: string; userId: string; name: string; coachId?: string; shared?: boolean; owned?: boolean; ownerId?: string | null; nutrition?: boolean; tracking?: boolean };
 let realAthletes: RealAthlete[] = [];
 export function setRealAthletes(list: RealAthlete[]) {
   realAthletes = list;
@@ -329,6 +330,7 @@ export function getClients(coachId?: string, opts?: { includeDisabled?: boolean 
       shared: a.shared,
       owned: a.owned,
       nutrition: a.nutrition,
+      tracking: a.tracking,
     });
   }
 

@@ -144,7 +144,9 @@ export function AthleteApp() {
   const showFrame = !!session && screen !== "login";
   const inNutrition = showFrame && module === "nutrition" && !!modules;
 
-  useLayoutEffect(() => keepUpright(), []);
+  // Staying upright is being tested together with Nutrition; everyone else keeps the prompt below.
+  const upright = !!modules?.nutrition;
+  useLayoutEffect(() => (upright ? keepUpright() : undefined), [upright]);
 
   // While a full-bleed frame is showing, lock the document (html/body) so the page
   // itself can't scroll — the shell is pinned with position:fixed and only the
@@ -314,6 +316,15 @@ export function AthleteApp() {
           </nav>
         </div>
       )}
+      {/* Portrait-only app: on a phone held sideways, cover the tacky stretched
+          layout with a clean "rotate back" prompt (the manifest already locks the
+          installed PWA to portrait; this covers the plain browser tab). */}
+      {!upright && <div className="rotate-guard" aria-hidden="true">
+        <div className="rotate-guard-inner">
+          <span className="rotate-guard-icon">↻</span>
+          <span className="rotate-guard-text">Rotate your phone to portrait</span>
+        </div>
+      </div>}
     </div>
   );
 }

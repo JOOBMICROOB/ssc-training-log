@@ -56,7 +56,7 @@ export async function signInStaff(email: string, password: string): Promise<{ ok
   return { ok: true, role: session.role };
 }
 
-export type CoachAthlete = { athleteId: string; userId: string; name: string; shared: boolean; owned: boolean; ownerId: string | null; nutrition: boolean };
+export type CoachAthlete = { athleteId: string; userId: string; name: string; shared: boolean; owned: boolean; ownerId: string | null; nutrition: boolean; tracking: boolean };
 
 // Broad, untyped view of coachSupabase for the tables the generated types predate.
 const cs = coachSupabase as unknown as {
@@ -83,6 +83,9 @@ const cs = coachSupabase as unknown as {
  * cache catches up.
  */
 async function fetchAthleteProfiles(): Promise<Record<string, string>[]> {
+  // `tracking` came with 0025: a database without it still gives the roster it always gave.
+  const all = await cs.from("app_profiles").select("code,name,user_id,coach_user_id,nutrition,tracking").eq("role", "athlete");
+  if (!all.error && all.data) return all.data;
   const withNutri = await cs.from("app_profiles").select("code,name,user_id,coach_user_id,nutrition").eq("role", "athlete");
   if (!withNutri.error && withNutri.data) return withNutri.data;
   const base = await cs.from("app_profiles").select("code,name,user_id,coach_user_id").eq("role", "athlete");
@@ -111,6 +114,7 @@ export async function startCoachSync(coachUserId: string): Promise<CoachAthlete[
     owned: r.coach_user_id === coachUserId,
     shared: sharedIds.has(r.user_id),
     nutrition: !!(r as Record<string, unknown>).nutrition,
+    tracking: !!(r as Record<string, unknown>).tracking,
   }));
   // Own + shared connect live (editable); everyone else is a one-shot read for the
   // board/summary only.
@@ -131,8 +135,8 @@ export async function startNutritionCoachSync(coachUserId: string): Promise<Coac
   const [profs, shares] = await Promise.all([fetchAthleteProfiles(), cs.from("app_shared_athletes").select("athlete_user_id").eq("coach_user_id", coachUserId)]);
   const sharedIds = new Set((shares.data ?? []).map((s) => s.athlete_user_id));
   const list = profs
-    .filter((r) => (r as Record<string, unknown>).nutrition && (r.coach_user_id === coachUserId || sharedIds.has(r.user_id)))
-    .map((r): CoachAthlete => ({ athleteId: r.code, userId: r.user_id, name: r.name, ownerId: r.coach_user_id ?? null, owned: r.coach_user_id === coachUserId, shared: sharedIds.has(r.user_id), nutrition: true }));
+    .filter((r) => (r as Record<string, unknown>).tracking && (r.coach_user_id === coachUserId || sharedIds.has(r.user_id)))
+    .map((r): CoachAthlete => ({ athleteId: r.code, userId: r.user_id, name: r.name, ownerId: r.coach_user_id ?? null, owned: r.coach_user_id === coachUserId, shared: sharedIds.has(r.user_id), nutrition: !!(r as Record<string, unknown>).nutrition, tracking: true }));
   await hydrateAthletesReadonly(list);
   return list;
 }
@@ -153,6 +157,7 @@ export async function startNutritionistSync(): Promise<CoachAthlete[]> {
     owned: false,
     shared: false,
     nutrition: true,
+    tracking: !!(r as Record<string, unknown>).tracking,
   }));
   await hydrateAthletesReadonly(list);
   return list;

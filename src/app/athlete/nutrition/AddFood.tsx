@@ -67,6 +67,7 @@ export function AddFood({ date, meal: slot, onPick, onClose }: { date?: string; 
             <button className="nu-copy" onClick={() => setForm({})}><I n="edit" />New food from a label</button>
             <button className="nu-copy" onClick={() => setQuick(true)}><I n="plus" />Only calories, no product</button>
           </div>
+          <p className="n-s" style={{ margin: "18px 0 0" }}>Part of the product data comes from <a href="https://openfoodfacts.org" target="_blank" rel="noopener noreferrer" style={{ color: "inherit" }}>Open Food Facts</a>, under the <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer" style={{ color: "inherit" }}>Open Database License</a>.</p>
         </>}
       </div>
       {added.length > 0 && <div className="nu-dock"><button className="n-btn" onClick={() => close()}>{onPick ? "Done" : addedNow.length ? `Done · ${addedNow.length} added, ${kcalText(kcal)} kcal` : "Done"}</button></div>}
