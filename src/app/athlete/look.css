@@ -37,6 +37,10 @@
   --n-good: #7FD3A6; --n-goodbg: #203A2E; --n-warn: #EDBB6A; --n-warnbg: #3D301C; --n-bad: #F2A0A0; --n-badbg: #432528;
   --n-top: #141418;
 }
+/* --n-top is the strip behind the clock of the installed iPhone app. Up to iOS 18 the clock is
+   white, so the strip is dark. From iOS 26 on, iOS lays a light haze over it and picks a dark
+   clock: there the strip takes the page's own colour, otherwise it turns grey. */
+@supports (-webkit-touch-callout: none) and (animation-timeline: scroll()) { :root, [data-theme] { --n-top: var(--n-bg); } }
 
 /* ---------- base ---------- */
 .n, .n-shade { font: 400 15px/1.45 var(--n-f); color: var(--n-ink); letter-spacing: 0; }
