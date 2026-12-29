@@ -35,7 +35,17 @@ export const GROUPS: { title: string; sub?: string; fields: CheckinField[] }[] =
   { title: "Additional cardio", sub: "Only what you did on top of your plan.", fields: ["cardio_min", "cardio_kcal"] },
 ];
 export const ASKED = GROUPS.flatMap((g) => g.fields);
-export const answered = (c: Checkin) => ASKED.filter((f) => c[f] != null).length;
+/** Asked, but a day without them is still complete: they only count on days it happened. */
+const EXTRA: CheckinField[] = ["strength", "endurance", "cardio_min", "cardio_kcal"];
+/** The questions this athlete gets: the coach can leave some out. */
+export const askedOf = (off: CheckinField[] = []) => ASKED.filter((f) => !off.includes(f));
+export type CheckinStatus = { state: "done" | "part" | "none" | "off"; filled: number; of: number };
+export const STATUS_TEXT: Record<CheckinStatus["state"], string> = { done: "Completed", part: "Incomplete", none: "Not Completed", off: "Unavailable" };
+/** How far the check-in of a day is, counted over the questions this athlete gets. */
+export function checkinStatus(on: boolean, c: Checkin, off?: CheckinField[]): CheckinStatus {
+  const asked = askedOf(off), must = asked.filter((f) => !EXTRA.includes(f)), list = must.length ? must : asked, filled = list.filter((f) => c[f] != null).length, any = asked.some((f) => c[f] != null);
+  return { state: !on || !asked.length ? "off" : filled === list.length ? "done" : any ? "part" : "none", filled, of: list.length };
+}
 export const inRange = (f: CheckinField, v: number | null | undefined) => v == null || (v >= (CHECKIN[f].min ?? 0) && v <= (CHECKIN[f].max ?? Infinity));
 
 /** One answer, short enough for a table. */

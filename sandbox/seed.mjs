@@ -176,6 +176,7 @@ export async function seed(db) {
   ]);
   await put("nutri_settings", ["LENA", "MILAN", "OSCAR", "YUNA"].map((c) => ({ user_id: id.get(c), data: { startedAt: new Date().toISOString(), ...(c === "LENA" ? { favorites: [food("Rolled oats").id, food("Skyr plain").id] } : {}) }, client_at: 1, updated_at: new Date().toISOString() })));
   await addSamples(db);
+  await addGuides(db);
   return id;
 }
 
@@ -203,15 +204,47 @@ export async function addSamples(db) {
   const meal = (name, slot, items, note) => ({ id: randomUUID(), name, slot, items: items.map(([f, g]) => item(f, g)), ...(note ? { note } : {}) }), B = MENU.breakfast, L = MENU.lunch, D = MENU.dinner, S = MENU.snacks;
   const plan = (who, sort, name, note, meals) => ({ id: randomUUID(), user_id: id.get(who), name, note, sort, meals, created_by: id.get("HEAD"), ...stamp });
   await put("nutri_meal_plans", [
-    plan("LENA", 0, "Standard Meal Plan", "", [meal("Breakfast", "breakfast", B[0]), meal("Lunch", "lunch", L[0]), meal("Dinner", "dinner", D[0]), meal("Snack", "snacks", S[0])]),
+    plan("LENA", 0, "Standard", "", [meal("Breakfast", "breakfast", B[0]), meal("Lunch", "lunch", L[0]), meal("Dinner", "dinner", D[0]), meal("Snack", "snacks", S[0])]),
     plan("LENA", 1, "Training Day", "Most carbs around training.", [meal("Breakfast", "breakfast", B[0]), meal("Lunch", "lunch", L[2]), meal("Pre-workout", "", [["Banana", 120], ["Rice cakes", 24], ["Strawberry jam", 20]], "60 to 90 minutes before training."), meal("Dinner", "dinner", D[2]), meal("Evening snack", "snacks", S[0])]),
     plan("LENA", 2, "Rest Day", "", [meal("Breakfast", "breakfast", B[1]), meal("Lunch", "lunch", L[1]), meal("Dinner", "dinner", D[1]), meal("Snack", "snacks", S[2])]),
     plan("LENA", 3, "Competition Week", "Nothing new this week: only foods you know.", [meal("Breakfast", "breakfast", B[2]), meal("Lunch", "lunch", L[0]), meal("Dinner", "dinner", D[2]), meal("Snack", "snacks", S[1])]),
-    plan("MILAN", 0, "Standard Meal Plan", "", [meal("Breakfast", "breakfast", B[1]), meal("Lunch", "lunch", L[2]), meal("Dinner", "dinner", D[1]), meal("Snack", "snacks", S[0])]),
-    plan("MILAN", 1, "Alternative Meal Plan", "For days away from home.", [meal("Breakfast", "breakfast", B[2]), meal("Lunch", "lunch", L[1]), meal("Dinner", "dinner", D[2])]),
+    plan("MILAN", 0, "Standard", "", [meal("Breakfast", "breakfast", B[1]), meal("Lunch", "lunch", L[2]), meal("Dinner", "dinner", D[1]), meal("Snack", "snacks", S[0])]),
+    plan("MILAN", 1, "Alternative", "For days away from home.", [meal("Breakfast", "breakfast", B[2]), meal("Lunch", "lunch", L[1]), meal("Dinner", "dinner", D[2])]),
   ]);
   const monday = day(7 - ((wd(day(0)) + 6) % 7)), lena = id.get("LENA");
   await put("nutri_notes", [{ id: `${lena.slice(0, 24)}${monday.replace(/-/g, "")}0000`, user_id: lena, author: lena, author_name: "Lena Prep", from_athlete: true, kind: "message", text: "Restaurant: birthday dinner on Friday, three courses.\nBusy workdays: Tuesday and Wednesday I eat lunch on the road.", created_at: new Date(Date.now() - 5 * 36e5).toISOString(), seen_at: null, week: monday, ...stamp }]);
+  return true;
+}
+/** Guidelines, options in the template and library recipes (0024). Runs once, and only adds. */
+export async function addGuides(db) {
+  if ((await db.query("select 1 from nutri_library limit 1")).rows.length) return false;
+  const id = new Map((await db.query("select code, user_id from app_profiles")).rows.map((r) => [r.code, r.user_id]));
+  const supp = (name, dose, unit, timing, frequency, note = "") => ({ id: randomUUID(), name, dose, unit, timing, frequency, note });
+  const guide = {
+    LENA: {
+      rpe: { rpe8: { from: 30, timing: "60 to 90 minutes before training", note: "On top of the pre-workout snack." }, rpe9: { from: 50, to: 70, timing: "Half before training, half during", note: "Sports drink or gummies work well: easy to digest." } },
+      hydration: { daily: { from: 2500, to: 3000, per: "a day", timing: "Spread over the day", note: "A glass with every meal and snack gets you most of the way." }, pre: { from: 400, to: 600, per: "a session", timing: "In the 2 hours before training" }, strength: { from: 500, to: 750, per: "an hour", timing: "Small sips between sets" }, endurance: { from: 600, to: 900, per: "an hour", timing: "Every 15 minutes", note: "Add electrolytes when it takes longer than an hour." } },
+      food: { fiberTraining: { from: 25, to: 30, note: "Keep the meal right before training low in fiber." }, fiberRest: { from: 30, to: 38 }, preSnack: { from: 25, to: 35, timing: "30 to 60 minutes before", note: "A banana or rice cakes with jam." }, preMeal: { from: 70, to: 90, timing: "2 to 3 hours before", note: "Rice, pasta or bread with some protein. Keep the fat low." }, postCarbs: { from: 60, to: 80, timing: "Within 2 hours" }, postProtein: { from: 30, to: 40, timing: "Within 2 hours" } },
+      supplements: [supp("Creatine", 5, "g", "With breakfast", "Every day", "The moment doesn't matter much, as long as you take it."), supp("Caffeine", 200, "mg", "45 minutes before training", "Before heavy sessions", "Not after 16:00, so you still sleep."), supp("Vitamin D", 1000, "IU", "With a meal", "Every day")],
+    },
+    MILAN: { hydration: { daily: { from: 3000, per: "a day" } }, supplements: [supp("Vitamin D", 1000, "IU", "With breakfast", "Every day")], checkin: { off: ["hrv", "strength", "endurance"] } },
+  };
+  for (const [who, g] of Object.entries(guide)) await db.query("update nutri_settings set coach = $2::text::jsonb where user_id = $1 and coach = '{}'::jsonb", [id.get(who), JSON.stringify(g)]);
+
+  const items = (l) => l.map(([f, g]) => item(f, g)), option = (l, note) => ({ id: randomUUID(), items: items(l), ...(note ? { note } : {}) }), { breakfast: B, lunch: L, dinner: D, snacks: S } = MENU;
+  const more = { Breakfast: [option(B[1]), option(B[2], "Quick one for early mornings.")], Lunch: [option(L[1], "Easy to take along."), option(L[2])], Dinner: [option(D[1]), option(D[2])], Snack: [option(S[1]), option(S[2])] };
+  const { rows } = await db.query("select id, meals from nutri_meal_plans where user_id = $1 and not deleted order by sort limit 1", [id.get("LENA")]);
+  if (rows[0]) await db.query("update nutri_meal_plans set meals = $2::text::jsonb, client_at = client_at + 1 where id = $1", [rows[0].id, JSON.stringify(rows[0].meals.map((m) => (more[m.name] && !m.options ? { ...m, options: more[m.name] } : m)))]);
+
+  const recipe = (name, category, servings, minutes, l, steps) => ({ id: randomUUID(), name, category, servings, minutes, items: items(l), steps, image: null, archived: false, created_by: id.get("FOOD"), client_at: 1, updated_at: new Date().toISOString() });
+  const list = [
+    recipe("Overnight oats with banana", "Breakfast", 1, 5, [["Rolled oats", 70], ["Semi-skimmed milk", 200], ["Greek yoghurt 10%", 80], ["Banana", 100]], "Mix the oats, milk and yoghurt in a jar.\nLeave it in the fridge overnight.\nSlice the banana on top."),
+    recipe("Tuna and bean wrap", "Lunch", 2, 10, [["Wrap, wholegrain", 124], ["Tuna in water", 208], ["Kidney beans, tin", 150], ["Tomato", 100]], "Drain the tuna and the beans and mash them lightly.\nDivide over the wraps with the tomato and roll them up."),
+    recipe("Chicken stir-fry with rice", "Dinner", 4, 25, [["White rice, dry", 340], ["Chicken breast, raw", 680], ["Mixed stir-fry vegetables", 900], ["Olive oil", 30]], "Boil the rice.\nFry the chicken in the oil until golden.\nAdd the vegetables for the last five minutes."),
+    recipe("Quark with apple", "Snack", 1, 5, [["Low-fat quark", 250], ["Apple", 150]], ""),
+    recipe("Rice cakes with jam", "Pre-workout", 1, 2, [["Rice cakes", 32], ["Strawberry jam", 40]], "Eat them 30 to 60 minutes before training."),
+  ], cols = Object.keys(list[0]).join(", ");
+  await db.query(`insert into nutri_library (${cols}) select ${cols} from jsonb_populate_recordset(null::nutri_library, $1::text::jsonb)`, [JSON.stringify(list)]);
   return true;
 }
 const M_BRAND = "Sample Foods";

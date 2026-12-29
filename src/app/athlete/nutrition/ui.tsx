@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { icon, type IconName } from "../icons";
 import { parseNum } from "../../../lib/nutrition/calc";
 import { reducedMotion } from "../motion";
+import { appPoint, appRect } from "../upright";
 
 /** Small building blocks in the app's own look (look.css). */
 export const I = ({ n, sm, cls = "" }: { n: IconName; sm?: boolean; cls?: string }) => <span className="nu-ic" dangerouslySetInnerHTML={{ __html: icon(n, `${sm ? "sm" : ""} ${cls}`) }} />;
@@ -12,13 +13,13 @@ export type Tone = "green" | "blue" | "gold" | "violet" | "cyan" | "coral";
 export const Tile = ({ n, tone }: { n: IconName; tone: Tone }) => <span className={`c-ic c-${tone}`}><I n={n} /></span>;
 
 /** Each meal its own icon and colour, for athlete and coach; a meal someone made up gets the plate. */
-const MEAL_LOOK: Record<string, [IconName, Tone]> = { breakfast: ["rise", "gold"], lunch: ["sun", "green"], dinner: ["moon", "violet"], snacks: ["apple", "coral"] };
+const MEAL_LOOK: Record<string, [IconName, Tone]> = { breakfast: ["rise", "gold"], snack_am: ["apple", "coral"], lunch: ["sun", "green"], snack_pm: ["apple", "coral"], dinner: ["moon", "violet"], snack_late: ["apple", "coral"], snacks: ["apple", "coral"] };
 export const mealLook = (id: string): [IconName, Tone] => MEAL_LOOK[id] ?? ["food", "blue"];
 
 /** A few sparks from the middle of `el`: a goal that was just reached. */
 export function sparks(el: Element | null) {
   if (!el || reducedMotion() || typeof el.animate !== "function") return;
-  const r = el.getBoundingClientRect(), box = document.createElement("div");
+  const r = appRect(el), box = document.createElement("div");
   box.style.cssText = `position:fixed;left:${r.left + r.width / 2}px;top:${r.top + r.height / 2}px;z-index:9998;pointer-events:none`;
   box.setAttribute("aria-hidden", "true"); document.body.appendChild(box);
   ["green", "blue", "gold", "violet", "cyan", "coral"].flatMap((c) => [c, c, c]).forEach((c, i, all) => {
@@ -29,6 +30,14 @@ export function sparks(el: Element | null) {
   });
   setTimeout(() => box.remove(), 800);
   try { navigator.vibrate?.(14); } catch { /* not supported */ }
+}
+
+/** Opens and closes with a small movement; what is closed can't be reached with the keyboard either. */
+export const Fold = ({ open, children }: { open: boolean; children: ReactNode }) => <div className={`nu-fold${open ? " open" : ""}`}><div>{children}</div></div>;
+const folds = new Map<string, boolean>(); // stays as it was left while the app is open
+export function useFold(key: string, first = true): [boolean, (open: boolean) => void] {
+  const [, draw] = useState(0);
+  return [folds.get(key) ?? first, (open) => { folds.set(key, open); draw((x) => x + 1); }];
 }
 
 /** A number that counts on to its new value. The real value is in the page at once for a screen reader. */
@@ -116,7 +125,7 @@ export const niceTicks = (lo: number, hi: number, n = 3) => { const s = niceStep
 /** Follow a finger or the mouse: which of `n` points is nearest. */
 function useScrub(n: number, left: number, width: number) {
   const [at, setAt] = useState<number | null>(null);
-  const move = (e: React.PointerEvent<SVGSVGElement>) => { const r = e.currentTarget.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width) * (left + width + 4) - left; setAt(Math.max(0, Math.min(n - 1, n < 2 ? 0 : Math.round((x / width) * (n - 1))))); };
+  const move = (e: React.PointerEvent<SVGSVGElement>) => { const r = appRect(e.currentTarget), x = ((appPoint(e).x - r.left) / r.width) * (left + width + 4) - left; setAt(Math.max(0, Math.min(n - 1, n < 2 ? 0 : Math.round((x / width) * (n - 1))))); };
   return { at: at != null && at < n ? at : null, on: { onPointerDown: move, onPointerMove: move, onPointerLeave: () => setAt(null), onPointerCancel: () => setAt(null) } };
 }
 

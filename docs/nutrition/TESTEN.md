@@ -74,15 +74,21 @@ atleten tegelijk gebruik je een prive-venster.
 6. head@: Food database, voeg een product toe, probeer een import.
 7. TESS en trainer@: nergens iets van Nutrition te zien.
 
-## Check-in en meal plans (29 december 2026)
+## Check-in, Mealplan en Recipes (29 december 2026)
 
-1. LENA, **Check-in** (hartje onderaan): vul de dag in, voeg een endurance-sessie en een sweat test
-   toe, en schrijf een notitie voor volgende week.
-2. LENA, **Plan** rechtsboven: kies Training Day of Rest Day. Het dagboek toont de maaltijden van
-   die versie als "From your plan". De plus bij een maaltijd logt ze met alle hoeveelheden.
-3. LENA: tik op **kcal left** voor alle voedingswaarden.
-4. head@, Athlete, LENA: de kaart Check-in (met de schakelaar), Notes for the week en Meal plan.
-   Pas een hoeveelheid aan: LENA ziet ze na verversen, wat al gelogd is blijft staan.
+1. LENA, **Diary**: de kaart Daily Check-Ins toont Completed, Incomplete, Not Completed of (als de
+   coach ze uitzette) Unavailable. Tik op de titel van een maaltijd om die in te klappen.
+2. LENA, waterknop onder de cijfers: tikken = 250 ml erbij, de drie puntjes = het getal aanpassen.
+   Het water golft even na een tik of als de gsm hard beweegt; anders is het een lijn. Een iPhone
+   geeft beweging alleen door na toestemming: drie puntjes, "Let the water move with your phone".
+3. LENA, **Mealplan**: Template (kies een versie en per maaltijd een optie, de plus logt ze),
+   Guidelines (doel en bereik van 15%, RPE 8 en 9, hydratatie, voeding) en Supplements.
+4. LENA, **Recipes**: Library is van de coaches, Mine/Meals/Foods is van de atleet zelf.
+5. LENA, **Check-in**: vul de dag in, een endurance-sessie, een sweat test en een notitie.
+6. head@, Athlete, LENA: **Guidelines** en **Template** in de rechterkolom, **Choose questions** in de
+   kaart Check-in. Pas iets aan: LENA ziet het na verversen, wat gelogd is blijft staan.
+7. head@, **Recipes**: maak een recept. Elke atleet met Nutrition ziet het onder Library.
+8. Draai je telefoon (draaislot uit): de app draait niet mee, ook Training niet.
 
 ## Barcode scannen
 

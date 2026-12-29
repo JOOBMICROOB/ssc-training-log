@@ -1,3 +1,5 @@
+import { appRect } from "./upright";
+
 /**
  * Small, tactile motion for the athlete app.
  *
@@ -81,7 +83,7 @@ type Snap = { rects: Map<string, number>; bars: Map<string, number>; done: Set<s
 
 function snapshot(root: HTMLElement): Snap {
   const s: Snap = { rects: new Map(), bars: new Map(), done: new Set(), open: new Set(), seen: new Set() };
-  root.querySelectorAll<HTMLElement>("[data-flip]").forEach((el) => s.rects.set(el.dataset.flip!, el.getBoundingClientRect().top));
+  root.querySelectorAll<HTMLElement>("[data-flip]").forEach((el) => s.rects.set(el.dataset.flip!, appRect(el).top));
   root.querySelectorAll<HTMLElement>("[data-bar]").forEach((el) => s.bars.set(el.dataset.bar!, Number(el.dataset.pct)));
   root.querySelectorAll<HTMLElement>("[data-tick]").forEach((el) => { s.seen.add(el.dataset.tick!); if (el.dataset.on === "1") s.done.add(el.dataset.tick!); });
   root.querySelectorAll<HTMLElement>("[data-reveal]").forEach((el) => s.open.add(el.dataset.reveal!));
@@ -122,7 +124,7 @@ export function repaint(root: HTMLElement, html: string, scope = "", committed: 
   root.querySelectorAll<HTMLElement>("[data-flip]").forEach((el) => {
     const was = before.rects.get(el.dataset.flip!);
     if (was == null) return;
-    const dy = was - el.getBoundingClientRect().top;
+    const dy = was - appRect(el).top;
     if (Math.abs(dy) > 1) play(el, [{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: 280, easing: EASE_OUT });
   });
   root.querySelectorAll<HTMLElement>("[data-reveal]").forEach((el) => {

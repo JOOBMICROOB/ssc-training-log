@@ -1,3 +1,5 @@
+import { appPoint } from "./upright";
+
 /**
  * Pull-to-refresh for the athlete app — shared by every screen.
  *
@@ -63,17 +65,18 @@ export function wirePullToRefresh(scroll: HTMLElement, onRefresh: () => void | P
     // Only ARM when the content is already sitting at the very top. A touch that
     // begins mid-page (even during a scroll-up) never arms — so the refresh can't
     // pop up while you're just scrolling back up; you have to be at the top.
-    if (!refreshing && scroll.scrollTop <= 0) { startY = e.touches[0].clientY; startX = e.touches[0].clientX; pulling = true; engaged = false; pull = 0; armed = false; }
+    if (!refreshing && scroll.scrollTop <= 0) { const p = appPoint(e.touches[0]); startY = p.y; startX = p.x; pulling = true; engaged = false; pull = 0; armed = false; }
   };
   const onMove = (e: TouchEvent) => {
     if (!pulling) return;
     if (scroll.scrollTop > 0) { pulling = false; if (engaged) reset(); return; }
-    pull = e.touches[0].clientY - startY;
+    const p = appPoint(e.touches[0]);
+    pull = p.y - startY;
     // Only take over once it's a clear, DELIBERATE downward pull from the top (not a
     // horizontal swipe or the tail of a scroll-up flick). A larger threshold means a
     // small settle at the top won't trigger it. Until then, native scroll runs.
     if (!engaged) {
-      const dx = e.touches[0].clientX - startX;
+      const dx = p.x - startX;
       if (pull < 0) { pulling = false; return; } // moved up at all — hand off to native
       if (pull > 26 && pull > Math.abs(dx) * 1.5) { engaged = true; scroll.style.willChange = "transform"; }
       else return;

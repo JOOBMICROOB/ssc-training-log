@@ -1,7 +1,7 @@
 import { existsSync, rmSync } from "node:fs";
 import { createBackend } from "./backend.mjs";
 import { serveHttps } from "./https.mjs";
-import { ATHLETES, PASSWORD, STAFF, addNewFoods, addSamples, seed } from "./seed.mjs";
+import { ATHLETES, PASSWORD, STAFF, addGuides, addNewFoods, addSamples, seed } from "./seed.mjs";
 
 const DIR = new URL("../.local-db", import.meta.url).pathname;
 
@@ -13,7 +13,7 @@ export function sandbox() {
     const api = await createBackend({ dir: DIR, log: (m) => console.log(`  [sandbox] ${m}`) });
     const { rows } = await api.db.query("select count(*)::int as n from auth.users");
     if (!rows[0].n) { await seed(api.db); console.log("  [sandbox] new test database made"); }
-    else { const added = await addNewFoods(api.db); if (added.length) console.log(`  [sandbox] products added: ${added.join(", ")}`); if (await addSamples(api.db)) console.log("  [sandbox] check-ins and meal plans added"); }
+    else { const added = await addNewFoods(api.db); if (added.length) console.log(`  [sandbox] products added: ${added.join(", ")}`); if (await addSamples(api.db)) console.log("  [sandbox] check-ins and meal plans added"); if (await addGuides(api.db)) console.log("  [sandbox] guidelines and recipes added"); }
     console.log(`\n  Test accounts (password for all: ${PASSWORD})\n  Athlete app  /       ${ATHLETES.map((a) => a.code).join(" · ")}\n  Coach        /coach  ${STAFF.map((s) => s.email).join(" · ")}\n`);
     const stop = () => { void api.close().finally(() => process.exit(0)); };
     process.once("SIGINT", stop); process.once("SIGTERM", stop);

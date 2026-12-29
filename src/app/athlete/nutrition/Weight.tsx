@@ -4,20 +4,25 @@ import { addDays, kgText, planOn, signed } from "../../../lib/nutrition/calc";
 import { avg7, changeOver, classOutlook, monthlyAverages, trendSeries, weeklyAverages, weeklyRate } from "../../../lib/nutrition/weight";
 import { WeighSheet } from "./DaySheets";
 import { longDate, shortDate, useNutri } from "./state";
+import { Trends } from "./Trends";
 import { Empty, I, Seg, TrendChart, type Mark } from "./ui";
 
 type Range = "28" | "91" | "182" | "all";
+/** Weigh-ins and what they do over time, next to the averages of food and water. */
+export function WeightTrends({ onDay }: { onDay: (d: string) => void }) {
+  const [tab, setTab] = useState<"weight" | "trends">("weight");
+  return <><h1>Weight & Trends</h1><Seg label="Show" value={tab} options={[["weight", "Weight"], ["trends", "Food and water"]]} onPick={setTab} style={{ margin: "16px 0 4px" }} />{tab === "weight" ? <Weight /> : <Trends onDay={onDay} />}</>;
+}
 /** Weight as a line, not as a number to worry about: the 7-day average leads everywhere. */
-export function Weight() {
+function Weight() {
   const n = useNutri(), { weights: w, classLimit, className, meet } = n.data, [range, setRange] = useState<Range>("91"), [weigh, setWeigh] = useState<string | null>(null), [per, setPer] = useState<"week" | "month">("week"), [all, setAll] = useState(false);
   const plan = planOn(n.data.plans, n.today), now = w.length ? avg7(w, n.today) ?? avg7(w, w[w.length - 1].date) : null, rate = weeklyRate(w, n.today);
   const from = w.length ? (range === "all" ? w[0].date : [addDays(n.today, 1 - +range), w[0].date].sort()[1]) : n.today, points = useMemo(() => trendSeries(w, from, n.today), [w, from, n.today]);
   const marks: Mark[] = [...(classLimit ? [{ value: classLimit, label: `${className}`, strong: true }] : []), ...(plan?.goal?.kg && plan.goal.kg !== classLimit ? [{ value: +plan.goal.kg, label: `Goal ${kgText(+plan.goal.kg)}` }] : [])];
   const change = changeOver(w, from, n.today), rows = (per === "week" ? weeklyAverages(w, n.side.startsOn) : monthlyAverages(w)).reverse(), look = meet && classLimit ? classOutlook(w, classLimit, meet.date, n.today) : null, today = w.find((x) => x.date === n.today);
-  if (!w.length) return <><h1>Weight</h1><Empty ic="scale" tone="blue" title="No weigh-ins yet"><p>Weigh a few mornings a week. One number says little, the average says a lot.</p><button className="n-btn" onClick={() => setWeigh(n.today)}>Log weight</button></Empty>{weigh && <WeighSheet date={weigh} onClose={() => setWeigh(null)} />}</>;
+  if (!w.length) return <><Empty ic="scale" tone="blue" title="No weigh-ins yet"><p>Weigh a few mornings a week. One number says little, the average says a lot.</p><button className="n-btn" onClick={() => setWeigh(n.today)}>Log weight</button></Empty>{weigh && <WeighSheet date={weigh} onClose={() => setWeigh(null)} />}</>;
   return <>
-    <h1>Weight</h1>
-    <div className="nu-hero n-between n-num" style={{ marginTop: 16, alignItems: "flex-end" }}>
+    <div className="nu-hero n-between n-num" style={{ marginTop: 12, alignItems: "flex-end" }}>
       <div><div className="n-big" style={{ fontSize: 40 }}>{now == null ? "—" : kgText(now)} <small style={{ fontSize: 17, fontWeight: 500 }}>kg</small></div><span className="n-s">7-day average{today ? `, ${kgText(today.kg)} today` : ""}</span></div>
       <div style={{ textAlign: "right" }}><b style={{ fontWeight: 600 }}>{rate == null || now == null ? "" : `${signed((rate / now) * 100)}%`}</b><br /><span className="n-s">{rate == null ? "Trend after 2 weeks" : "a week"}</span></div>
     </div>

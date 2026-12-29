@@ -89,6 +89,12 @@ athletes are Dutch.
   Logging a plan meal makes ordinary diary lines with `plan_meal`; never copy plans into recipes.
 - Check-ins, endurance and sweat tests: only a coach switches them on (`checkin_on`, enforced by the
   database). Evening weight is a check-in answer, the one exception to the `bwEntries` rule.
+- What the coach advises (RPE carbs, hydration, fiber, supplements, which check-in questions) is per
+  athlete in `nutri_settings.coach` (0024), only written through `nutri_set_coach`; nothing built in,
+  empty = not shown. Template options: `meals[].options`, the meal itself is option 1 (`optionsOf`).
+- Library recipes (`nutri_library`) are the coaches'; an athlete's own stay in `nutri_recipes`.
+- The athlete app never turns with the phone: `src/app/athlete/upright.ts` turns the page back. Code that
+  measures the screen uses `appPoint` / `appRect`; CSS uses `--app-h`, `--sat`, `--sab`, not `env()`/`dvh`.
 - Diary lines keep a copy of the food's values; calories come from the label, never from 4/4/9.
 - Local test version with its own database and fictional accounts: `npm run sandbox` (5174),
   `sandbox:reset` (fresh data), `sandbox:pwa` (built app, 5175). Never real names in `sandbox/`.

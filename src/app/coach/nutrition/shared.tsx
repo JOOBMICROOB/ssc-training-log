@@ -12,6 +12,7 @@ export function useCoach(): CoachNutri {
   const c = useContext(CoachCtx)!;
   useSyncExternalStore(c.subscribe, c.snapshot);
   useSyncExternalStore(c.foods.subscribe, c.foods.snapshot);
+  useSyncExternalStore(c.library.subscribe, c.library.snapshot);
   return c;
 }
 export type View = { client: ClientRow; userId: string; person: Person; side: TrainingSide; data: AthleteData };

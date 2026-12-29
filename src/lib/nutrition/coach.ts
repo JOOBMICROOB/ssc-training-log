@@ -1,9 +1,9 @@
 import type { Kv } from "./kv";
 import { addDays, localIso } from "./calc";
 import { sortPlans } from "./mealPlans";
-import { SharedFoods } from "./sharedFoods";
+import { SharedFoods, SharedRecipes } from "./sharedFoods";
 import { fetchAll, type Sb } from "./store";
-import type { DayRow, DayTotals, Entry, Food, MealPlan, Note, Plan, Session, SettingsData } from "./types";
+import type { DayRow, DayTotals, Entry, Food, Guide, LibraryRecipe, MealPlan, Note, Plan, Session, SettingsData } from "./types";
 
 /**
  * The coach's side of Nutrition. Reads little and keeps it in memory (never on the
@@ -16,10 +16,10 @@ import type { DayRow, DayTotals, Entry, Food, MealPlan, Note, Plan, Session, Set
 export type Person = {
   plans: Plan[]; totals: Map<string, DayTotals>; days: Map<string, DayRow>; notes: Note[];
   settings: SettingsData; entries: Map<string, Entry[]>;
-  checkinOn: boolean | null; sessions: Session[]; mealPlans: MealPlan[]; // read when the athlete is opened; null = not yet
+  checkinOn: boolean | null; guide: Guide; sessions: Session[]; mealPlans: MealPlan[]; // read when the athlete is opened; null = not yet
   from: string; // how far back totals and days are complete
 };
-const blank = (from: string): Person => ({ plans: [], totals: new Map(), days: new Map(), notes: [], settings: {}, entries: new Map(), checkinOn: null, sessions: [], mealPlans: [], from });
+const blank = (from: string): Person => ({ plans: [], totals: new Map(), days: new Map(), notes: [], settings: {}, entries: new Map(), checkinOn: null, guide: {}, sessions: [], mealPlans: [], from });
 export const OVERVIEW_DAYS = 35;
 export const PERSON_DAYS = 182;
 const FRESH_MS = 3 * 60_000, CHUNK = 7; // a week at a time, so the 1000-row limit is never near
@@ -36,8 +36,9 @@ export class CoachNutri {
   private subs = new Set<() => void>();
   private version = 0;
   readonly foods: SharedFoods;
+  readonly library: SharedRecipes;
   loaded = false; failed = false;
-  constructor(private sb: Sb, kv: Kv, readonly me: { userId: string; name: string }) { this.foods = new SharedFoods(sb, kv); }
+  constructor(private sb: Sb, kv: Kv, readonly me: { userId: string; name: string }) { this.foods = new SharedFoods(sb, kv); this.library = new SharedRecipes(sb, kv); }
 
   subscribe = (cb: () => void) => { this.subs.add(cb); return () => { this.subs.delete(cb); }; };
   snapshot = () => this.version;
@@ -104,7 +105,7 @@ export class CoachNutri {
       const p = this.touch(userId, from);
       p.totals = new Map(totals.map((t) => [t.date, t])); p.days = new Map(days.map((d) => [d.date, d]));
       p.notes = notes.filter((x) => !x.deleted); p.from = from;
-      p.settings = (settings.data?.[0]?.data as SettingsData | undefined) ?? {}; p.checkinOn = !!settings.data?.[0]?.checkin_on;
+      p.settings = (settings.data?.[0]?.data as SettingsData | undefined) ?? {}; p.checkinOn = !!settings.data?.[0]?.checkin_on; p.guide = (settings.data?.[0]?.coach as Guide | undefined) ?? {};
       p.sessions = sessions.filter((x) => !x.deleted); p.mealPlans = sortPlans(mealPlans.filter((x) => !x.deleted));
       this.emit();
       return true;
@@ -145,6 +146,20 @@ export class CoachNutri {
     try { const { error } = await this.sb.rpc("nutri_set_checkin", { target: userId, val: on }); if (error) return friendly(error.message); } catch (e) { return friendly((e as Error).message ?? ""); }
     this.touch(userId, localIso()).checkinOn = on; this.emit();
     return null;
+  }
+  /** Only the parts in `part` change; the rest of the guidelines stays as it is. */
+  async saveGuide(userId: string, part: Guide): Promise<string | null> {
+    try { const { error } = await this.sb.rpc("nutri_set_coach", { target: userId, val: part }); if (error) return friendly(error.message); } catch (e) { return friendly((e as Error).message ?? ""); }
+    const p = this.touch(userId, localIso()); p.guide = { ...p.guide, ...part }; this.emit();
+    return null;
+  }
+  /** `image` undefined = leave the photo as it is. */
+  async saveRecipe(r: Omit<LibraryRecipe, "client_at" | "updated_at" | "image"> & { image?: string | null }): Promise<string | null> {
+    const row: Record<string, unknown> = { ...r, client_at: Date.now() };
+    delete row.updated_at; if (r.image === undefined) delete row.image;
+    const bad = await this.save("nutri_library", row);
+    if (!bad) this.library.keep({ ...(row as unknown as LibraryRecipe), image: null });
+    return bad;
   }
   async saveNote(n: Note): Promise<string | null> {
     const row = { ...n, client_at: Date.now() }; delete row.updated_at;

@@ -20,6 +20,7 @@ import { openBlockNotes } from "./athlete/blockNotesSheet";
 import { showToast } from "./athlete/toast";
 import { icon, type IconName } from "./athlete/icons";
 import { enablePressFeedback, screenIn } from "./athlete/motion";
+import { keepUpright } from "./athlete/upright";
 import { cachedModules, loadModules, type Modules } from "../lib/nutrition/access";
 
 // The screens' static markup; the wire* modules fill them with the athlete's data.
@@ -149,6 +150,8 @@ export function AthleteApp() {
   // Every other screen is the captured design frame, injected as-is and wired.
   const showFrame = !!session && screen !== "login";
   const inNutrition = showFrame && module === "nutrition" && !!modules;
+
+  useLayoutEffect(() => keepUpright(), []);
 
   // While a full-bleed frame is showing, lock the document (html/body) so the page
   // itself can't scroll — the shell is pinned with position:fixed and only the
@@ -322,15 +325,6 @@ export function AthleteApp() {
           </nav>
         </div>
       )}
-      {/* Portrait-only app: on a phone held sideways, cover the tacky stretched
-          layout with a clean "rotate back" prompt (the manifest already locks the
-          installed PWA to portrait; this covers the plain browser tab). */}
-      <div className="rotate-guard" aria-hidden="true">
-        <div className="rotate-guard-inner">
-          <span className="rotate-guard-icon">↻</span>
-          <span className="rotate-guard-text">Rotate your phone to portrait</span>
-        </div>
-      </div>
     </div>
   );
 }

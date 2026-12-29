@@ -3,14 +3,15 @@ import { addDays, fineText, kcalText, kgText, range, weekStart } from "../../../
 import { report } from "../../../lib/nutrition/insights";
 import { oddSweat, sweat } from "../../../lib/nutrition/sweat";
 import type { CheckinField, Endurance, SweatTest } from "../../../lib/nutrition/types";
-import { activityName, answerText, averageText, CHECKIN } from "../../athlete/nutrition/checkin";
+import { activityName, answerText, ASKED, averageText, CHECKIN, GROUPS } from "../../athlete/nutrition/checkin";
 import { showToast } from "../../athlete/toast";
 import { Icon } from "../Icon";
+import { Modal } from "../ProgramModals";
 import { From, day, today as now, useCoach, type View } from "./shared";
 
 /** The daily check-in: the coach's switch, and what the athlete filled in, week by week. */
 export function CheckinPanel({ v }: { v: View }) {
-  const c = useCoach(), today = now(), so = v.side.startsOn, p = v.person, [back, setBack] = useState(0), [busy, setBusy] = useState(false), [all, setAll] = useState(false);
+  const c = useCoach(), today = now(), so = v.side.startsOn, p = v.person, [back, setBack] = useState(0), [busy, setBusy] = useState(false), [all, setAll] = useState(false), [ask, setAsk] = useState(false), off = p.guide.checkin?.off ?? [];
   const from = addDays(weekStart(today, so), -7 * back), days = range(from, addDays(from, 6)), first = v.client.name.split(" ")[0];
   const avg = useMemo(() => report(v.data, days[0], days[6], today).checkin, [v, from]), of = (d: string) => p.days.get(d)?.checkin ?? {};
   const fields = (Object.keys(CHECKIN) as CheckinField[]).filter((f) => days.some((d) => of(d)[f] != null)), missed = days.filter((d) => of(d).supp_note);
@@ -20,6 +21,8 @@ export function CheckinPanel({ v }: { v: View }) {
     <section className="cn-card">
       <div className="cn-between"><div className="cn-h"><h2>Check-in</h2><From who="athlete" /></div>
         <label className="cn-switch"><span>{p.checkinOn == null ? "Loading…" : p.checkinOn ? "On for this athlete" : "Off for this athlete"}</span><input type="checkbox" role="switch" aria-label={`Daily check-in for ${v.client.name}`} checked={!!p.checkinOn} disabled={busy || p.checkinOn == null} onChange={() => void flip()} /><i aria-hidden="true" /></label></div>
+      {p.checkinOn && <div className="cn-between"><span className="cc-cell-s">{off.length ? `${ASKED.length - off.length} of ${ASKED.length} questions asked` : "All questions asked"}</span><button className="cc-xbtn" onClick={() => setAsk(true)}>Choose questions</button></div>}
+      {ask && <Questions v={v} off={off} onClose={(msg) => { setAsk(false); if (msg) showToast(msg); }} />}
       {p.checkinOn === false && <p className="cn-info">{first} can't fill in a daily check-in, endurance session or sweat test now. Only a coach can turn this on.{sessions.length || [...p.days.values()].some((d) => Object.keys(d.checkin ?? {}).length) ? " What was filled in before stays." : ""}</p>}
       <div className="cn-between cn-nav"><div className="cn-step"><button className="cc-more" aria-label="Week before" onClick={() => setBack(back + 1)}><Icon name="back" className="sm" /></button><b>{back === 0 ? "This week" : back === 1 ? "Last week" : `${day(days[0])} – ${day(days[6])}`}</b><button className="cc-more" aria-label="Week after" disabled={!back} onClick={() => setBack(back - 1)}><Icon name="go" className="sm" /></button></div><span className="cc-cell-s">1 to 5 as the athlete felt it. Not a medical check.</span></div>
       {!fields.length ? <p className="cn-say">Nothing filled in this week.</p> : <div className="cn-scroll"><table className="cn-table cn-checkin n-num"><thead><tr><th />{days.map((d) => <th key={d}>{day(d, { weekday: "short" })}</th>)}<th>Average</th></tr></thead><tbody>
@@ -48,5 +51,18 @@ export function WeekNotes({ v }: { v: View }) {
       {!live.length && <p className="cn-say">{first} hasn't written anything about this week or the next.</p>}
       {old.length > 0 && <><button className="cn-link" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Hide earlier weeks" : `Earlier weeks (${old.length})`}</button>{all && old.map((n) => <One key={n.id} n={n} />)}</>}
     </section>
+  );
+}
+
+/** Which questions this athlete gets. The status on the phone counts over these. */
+function Questions({ v, off, onClose }: { v: View; off: CheckinField[]; onClose: (msg?: string) => void }) {
+  const c = useCoach(), [no, setNo] = useState<CheckinField[]>(off), [busy, setBusy] = useState(false), [err, setErr] = useState(""), first = v.client.name.split(" ")[0];
+  const save = async () => { setBusy(true); const bad = await c.saveGuide(v.userId, { checkin: { off: no.filter((f) => ASKED.includes(f)) } }); setBusy(false); if (bad) setErr(bad); else onClose(`Questions saved for ${first}`); };
+  return (
+    <Modal title="Check-in questions" sub={`What ${v.client.name} is asked every day. Answers given before stay.`} onClose={() => onClose()}>
+      <div className="cn-form cn-ask">{GROUPS.map((g) => <fieldset key={g.title}><legend>{g.title}</legend>{g.fields.map((f) => <label key={f} className="cn-check"><input type="checkbox" checked={!no.includes(f)} onChange={(e) => setNo(e.target.checked ? no.filter((x) => x !== f) : [...no, f])} />{CHECKIN[f].name}</label>)}</fieldset>)}</div>
+      {no.length >= ASKED.length && <p className="cn-info">With no questions left, {first} sees the check-in as unavailable.</p>}{err && <p className="cn-warn bad" role="alert">{err}</p>}
+      <div className="cc-modal-foot"><button className="cc-xbtn" onClick={() => onClose()}>Cancel</button><button className="cc-mini cc-mini-solid" disabled={busy} onClick={() => void save()}>{busy ? "Saving…" : "Save"}</button></div>
+    </Modal>
   );
 }

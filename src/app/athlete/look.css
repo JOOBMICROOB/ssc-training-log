@@ -4,6 +4,7 @@
    soft grey = you can fill it in, plain = information, green = logged, amber = less. */
 @import url('https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap');
 
+:root { --sat: env(safe-area-inset-top); --sab: env(safe-area-inset-bottom); }
 :root, [data-theme="strength"] {
   --n-f: Figtree, system-ui, -apple-system, sans-serif;
   --n-bg: #fff; --n-sheet: #fff; --n-soft: #F3F6F9; --n-line: #E8ECF0; --n-raise: #fff;
@@ -203,12 +204,12 @@
 .n-meetinfo { margin: 8px 0 0; font-size: 14px; line-height: 1.4; } .n-meetinfo div { display: flex; gap: 10px; margin-top: 4px; } .n-meetinfo dt { flex: none; width: 46px; color: var(--n-ink3); } .n-meetinfo dd { margin: 0; color: var(--n-ink2); }
 .n-thumb { flex: none; width: 62px; height: 62px; border-radius: 18px; overflow: hidden; } :is(.n, .n-shade) .n-thumb { background: var(--n-soft); } .n-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .n-qty { display: flex; align-items: center; } :is(.n, .n-shade) .n-qty button { width: 40px; height: 44px; font-size: 20px; color: var(--n-accent); } .n-qty b { min-width: 18px; text-align: center; font-weight: 600; font-size: 16px; }
-.n-full { position: fixed; inset: 0; z-index: 1200; display: none; flex-direction: column; background: var(--n-bg); overflow-y: auto; padding: 0 0 40px; border-top: env(safe-area-inset-top) solid var(--n-top); animation: n-side .26s var(--n-ease); }
+.n-full { position: fixed; inset: 0; z-index: 1200; display: none; flex-direction: column; background: var(--n-bg); overflow-y: auto; padding: 0 0 40px; border-top: var(--sat) solid var(--n-top); animation: n-side .26s var(--n-ease); }
 @keyframes n-side { from { transform: translateX(28px); opacity: 0; } }
 
 /* ---------- bottom sheets ---------- */
 .n-shade { position: fixed; inset: 0; z-index: 1000; display: none; align-items: flex-end; justify-content: center; background: rgba(12, 18, 26, .46); animation: n-fade .2s ease-out; }
-.n-sheet { width: 100%; max-width: 460px; max-height: calc(100dvh - 40px - env(safe-area-inset-top)); overflow-y: auto; background: var(--n-sheet); border-radius: 30px 30px 0 0; padding: 24px 22px calc(24px + env(safe-area-inset-bottom)); box-sizing: border-box; animation: n-up .3s var(--n-ease); scrollbar-width: none; overscroll-behavior: contain; }
+.n-sheet { width: 100%; max-width: 460px; max-height: calc(var(--app-h, 100dvh) - 40px - var(--sat)); overflow-y: auto; background: var(--n-sheet); border-radius: 30px 30px 0 0; padding: 24px 22px calc(24px + var(--sab)); box-sizing: border-box; animation: n-up .3s var(--n-ease); scrollbar-width: none; overscroll-behavior: contain; }
 .n-sheet::-webkit-scrollbar { display: none; }
 @media (min-width: 700px) { .n-shade { align-items: center; } .n-sheet { border-radius: 30px; width: 420px; } }
 .n-shade.still, .n-shade.still .n-sheet { animation: none; }
@@ -246,7 +247,7 @@
 .n-themes b { display: block; font-weight: 600; padding: 0 4px; } .n-themes .n-s { padding: 0 4px; }
 
 /* ---------- bottom menu ---------- */
-.n-nav { flex: none; display: flex; justify-content: space-around; padding: 6px 14px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--n-line); background: var(--n-bg); }
+.n-nav { flex: none; display: flex; justify-content: space-around; padding: 6px 14px calc(8px + var(--sab)); border-top: 1px solid var(--n-line); background: var(--n-bg); }
 .n-nav button { position: relative; width: 66px; height: 48px; display: grid; place-items: center; border: 0; background: none; color: var(--n-faint); cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .n-nav button.on { color: var(--n-ink); }
 .n-nav button::after { content: ""; position: absolute; bottom: 1px; width: 5px; height: 5px; border-radius: 50%; background: var(--n-accent); transform: scale(0); opacity: 0; transition: transform .28s var(--n-ease), opacity .2s; } .n-nav button.on::after { transform: none; opacity: 1; }
@@ -259,7 +260,7 @@
 @keyframes n-pulse { from { opacity: 1; } to { opacity: .45; } }
 
 /* ---------- toast ---------- */
-.n-toast { position: fixed; left: 0; right: 0; top: calc(64px + env(safe-area-inset-top)); z-index: 9999; margin: 0 auto; width: max-content; max-width: min(88vw, 430px); padding: 13px 18px; border-radius: 18px; background: #16202B; color: #fff; font: 500 14px/1.45 var(--n-f, system-ui); text-align: center; box-shadow: 0 14px 34px rgba(12, 18, 26, .32); pointer-events: none; opacity: 0; transform: translateY(-14px) scale(.97); transition: opacity .2s ease-out, transform .28s var(--n-ease, ease-out); }
+.n-toast { position: fixed; left: 0; right: 0; top: calc(64px + var(--sat)); z-index: 9999; margin: 0 auto; width: max-content; max-width: min(88vw, 430px); padding: 13px 18px; border-radius: 18px; background: #16202B; color: #fff; font: 500 14px/1.45 var(--n-f, system-ui); text-align: center; box-shadow: 0 14px 34px rgba(12, 18, 26, .32); pointer-events: none; opacity: 0; transform: translateY(-14px) scale(.97); transition: opacity .2s ease-out, transform .28s var(--n-ease, ease-out); }
 .n-toast.on { opacity: 1; transform: none; }
 
 @media (prefers-reduced-motion: reduce) {

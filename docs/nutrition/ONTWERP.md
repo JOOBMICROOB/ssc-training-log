@@ -16,6 +16,8 @@ Zolang dit bestand niet is uitgevoerd, toont de app niets van Nutrition.
 | `nutri_notes` | Berichten, notities die alleen coaches zien, en "Notes to coach" per week (`week`) |
 | `nutri_sessions` (0023) | Endurance-sessies en sweat tests, een rij per stuk |
 | `nutri_meal_plans` (0023) | Versies van het meal plan per atleet, met de maaltijden in `meals` |
+| `nutri_settings.coach` (0024) | Richtlijnen van de coach per atleet: RPE, hydratatie, voeding, supplementen, welke check-invragen |
+| `nutri_library` (0024) | Receptenbibliotheek van de coaches, voor elke atleet met Nutrition |
 
 Nieuwe kolommen op `app_profiles`: `training`, `nutrition_coach`, `admin`. De bestaande kolom
 `nutrition` betekent nu: de atleet heeft de module.
@@ -46,6 +48,18 @@ eigen rij met een tijdstip; verwijderen is een markering. Zo kan een oud toestel
   ochtendwegingen steunen.
 - **Meal plan en doelen** zijn twee dingen: `nutri_plans` zijn de doelen per dagtype,
   `nutri_meal_plans` de maaltijden. Een versie kiezen verandert het doel van de dag niet.
+- **Richtlijnen** (0024) staan op de rij instellingen van de atleet, die de telefoon toch al leest: geen
+  extra verzoek. Alleen de coach kan ze wijzigen (`nutri_set_coach`, een deel per keer); de database
+  zet elke poging van een telefoon terug. In de app staat geen enkel advies ingebakken: leeg = niet te
+  zien. Het bereik van 15% wordt berekend uit de doelen (`guide.ts`), niet bewaard.
+- **Opties in het sjabloon**: `meals[].options`; de maaltijd zelf is optie 1, dus oude plannen blijven
+  gelden. De keuze van de atleet staat in de eigen instellingen (`data.options`).
+- **Snacks** hebben drie vaste momenten (`snack_am`, `snack_pm`, `snack_late`). Regels van voordien
+  onder `snacks` blijven staan en tonen als Snacks.
+- **Berichten van de coach** toont de atleet-app niet meer (vraag van de nutrition coach). Ze blijven in
+  de database en aan de coachkant; er vertrekt geen melding meer voor.
+- **Rechtop**: `upright.ts` draait de pagina terug als een telefoon gekanteld wordt. Wat zelf een plek op
+  het scherm meet, gebruikt `appPoint` / `appRect`, nooit rechtstreeks `clientY` of `getBoundingClientRect`.
 - **Meal plan loggen** maakt gewone dagboekregels met `plan_meal` als verwijzing. Er komen dus geen
   maaltijden bij in de lijst van de atleet, en wat gelogd is blijft staan als de coach iets wijzigt.
 - **Sweat test**: verlies = voor - na + gedronken. Altijd als schatting getoond, nooit als advies.
@@ -89,7 +103,7 @@ eigen gegevens (atleet).
 
 ## Online zetten (nog niet gedaan)
 
-1. Voer eerst `0021_nutrition.sql` en daarna `0022_food_barcodes.sql` (meerdere barcodes per product) en `0023_checkin_mealplans.sql` uit in de Supabase SQL editor en lees de lijst onderaan na: daar staat
+1. Voer eerst `0021_nutrition.sql` en daarna `0022_food_barcodes.sql` (meerdere barcodes per product) `0023_checkin_mealplans.sql` en `0024_guidelines_recipes.sql` uit in de Supabase SQL editor en lees de lijst onderaan na: daar staat
    wie wat mag. De coach met de naam die met "noa" begint wordt beheerder.
 2. Voeg de branch `worktree-nutrition` samen met `main`, verhoog `CACHE` in `public/sw.js`, push.
 3. Let op: atleten bij wie Nutrition nu al aangevinkt staat, krijgen de module meteen.

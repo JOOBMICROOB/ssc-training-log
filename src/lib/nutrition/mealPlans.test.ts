@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { quickAmounts, sum } from "./calc";
-import { activePlan, freshPlan, isLogged, offered, planItems, slotName, slotsWith } from "./mealPlans";
+import { activePlan, freshPlan, isLogged, optionOf, optionsOf, planItems, slotName, slotOf } from "./mealPlans";
 import { oddSweat, sweat } from "./sweat";
 import { DEFAULT_MEALS, type Entry, type Food, type Item, type MealPlan } from "./types";
 
@@ -10,22 +10,24 @@ const A = plan("A", 0, [{ id: "a1", name: "Breakfast", slot: "breakfast", items:
 const B = plan("B", 1, [{ id: "b1", name: "Breakfast", slot: "breakfast", items: [it1({ amount: 40 })] }]);
 const line = (meal: string, plan_meal?: string) => ({ ...it1(), id: "e", meal, plan_meal, deleted: false }) as Entry;
 
-describe("meal plans in the diary", () => {
+const two: MealPlan = plan("C", 2, [{ id: "c1", name: "Breakfast", slot: "breakfast", items: [it1()], options: [{ id: "c1b", items: [it1({ amount: 40 })], note: "Quick" }, { id: "c1c", items: [] }] }]);
+
+describe("the template", () => {
   it("follows the chosen version, or the first when that one is gone", () => { expect(activePlan([A, B], "B")).toBe(B); expect(activePlan([A, B], "gone")).toBe(A); expect(activePlan([], "A")).toBeNull(); });
-  it("a moment of its own comes right after the meal it follows, and leaves with its version", () => {
-    expect(slotsWith(DEFAULT_MEALS, A).map((s) => s.name)).toEqual(["Breakfast", "Lunch", "Pre-workout", "Dinner", "Snacks"]);
-    expect(slotsWith(DEFAULT_MEALS, B)).toEqual(DEFAULT_MEALS); expect(slotName("a3", DEFAULT_MEALS, [A, B])).toBe("Pre-workout"); expect(DEFAULT_MEALS.length).toBe(4);
+  it("a meal is its own first option; empty options don't show", () => { expect(optionsOf(A.meals[0]).map((o) => o.id)).toEqual(["a1"]); expect(optionsOf(two.meals[0]).map((o) => o.id)).toEqual(["c1", "c1b"]); });
+  it("shows the option that was picked, or the first when that one is gone", () => {
+    const m = two.meals[0]; expect(optionOf(m)!.id).toBe("c1"); expect(optionOf(m, { c1: "c1b" })).toMatchObject({ id: "c1b", note: "Quick" }); expect(optionOf(m, { c1: "gone" })!.id).toBe("c1"); expect(optionOf({ ...m, items: [], options: [] })).toBeNull();
   });
-  it("offers only the meals of the version followed now, until they are logged", () => {
-    expect(offered(A, "breakfast", DEFAULT_MEALS, []).map((m) => m.id)).toEqual(["a1"]); expect(offered(B, "breakfast", DEFAULT_MEALS, []).map((m) => m.id)).toEqual(["b1"]);
-    expect(offered(A, "snacks", DEFAULT_MEALS, [line("snacks", "a4")]).map((m) => m.id)).toEqual(["a5"]);
-    expect(offered(A, "lunch", DEFAULT_MEALS, [line("lunch")])).toEqual([]); // ate something else
-    expect(isLogged(A.meals[0], [line("breakfast", "a1")])).toBe(true); expect(offered(null, "lunch", DEFAULT_MEALS, [])).toEqual([]);
+  it("a meal logged with any option counts as logged", () => { const m = two.meals[0]; expect(isLogged(m, [line("breakfast", "c1b")])).toBe(true); expect(isLogged(m, [line("breakfast", "a1"), line("breakfast")])).toBe(false); });
+  it("there are three snacks, and snacks from before go to the right one", () => {
+    expect(DEFAULT_MEALS.map((m) => m.name)).toEqual(["Breakfast", "Morning Snack", "Lunch", "Afternoon Snack", "Dinner", "Late Evening Snack"]);
+    const at = (name: string, slot = "snacks") => slotOf({ id: "x", name, slot }); expect([at("Snack"), at("Morning snack"), at("Evening snack"), at("Lunch", "lunch"), at("Pre-workout", "")]).toEqual(["snack_pm", "snack_am", "snack_late", "lunch", "x"]);
   });
-  it("logging copies the lines and leaves the plan as it is", () => { const before = JSON.stringify(A), l = planItems(A.meals[0], 0.5); expect(l[0]).toMatchObject({ amount: 40, plan_meal: "a1" }); expect(sum(l).kcal).toBeCloseTo(148); expect(JSON.stringify(A)).toBe(before); });
+  it("every diary meal keeps a name: today's, one from before, one of a plan", () => { expect(slotName("snack_am", [])).toBe("Morning Snack"); expect(slotName("snacks", [])).toBe("Snacks"); expect(slotName("a3", [A, B])).toBe("Pre-workout"); expect(slotName("own1", [], [{ id: "own1", name: "Second lunch" }])).toBe("Second lunch"); expect(slotName("gone", [A])).toBeUndefined(); });
+  it("logging copies the lines and leaves the plan as it is", () => { const before = JSON.stringify(A), l = planItems(optionOf(A.meals[0])!, 0.5); expect(l[0]).toMatchObject({ amount: 40, plan_meal: "a1" }); expect(sum(l).kcal).toBeCloseTo(148); expect(JSON.stringify(A)).toBe(before); });
   it("uses today's label, and the plan's own numbers when the product is unknown", () => {
     const f = { id: "f", name: "Oats new", brand: "B", unit: "g", kcal: 400, protein: 14, carbs: 60, fat: 8, sat_fat: null, sugars: null, fiber: null, salt: 0.1, micros: {}, serving_size: null, serving_label: "" } as unknown as Food;
-    expect(freshPlan(A, () => f).meals[0].items[0]).toMatchObject({ name: "Oats new", amount: 80, nutrients: { kcal: 400, salt: 0.1 } }); expect(freshPlan(A, () => undefined).meals[0].items[0].name).toBe("Oats");
+    expect(freshPlan(A, () => f).meals[0].items[0]).toMatchObject({ name: "Oats new", amount: 80, nutrients: { kcal: 400, salt: 0.1 } }); expect(freshPlan(two, () => f).meals[0].options![0].items[0]).toMatchObject({ name: "Oats new", amount: 40 }); expect(freshPlan(A, () => undefined).meals[0].items[0].name).toBe("Oats");
   });
 });
 describe("a sweat test", () => {

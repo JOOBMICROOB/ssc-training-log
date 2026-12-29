@@ -1,3 +1,4 @@
+import { appRect } from "./upright";
 import { exName, nameKey } from "../../lib/program/exerciseNames";
 import {
   getSessionFor,
@@ -901,7 +902,7 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
       render();
       // Closing a long exercise above can push the tapped one out of sight: bring it back.
       const head = body.querySelector<HTMLElement>(`[data-ex="${i}"]`);
-      const off = head ? head.getBoundingClientRect().top - body.getBoundingClientRect().top : 0;
+      const off = head ? appRect(head).top - appRect(body).top : 0;
       // Opened near the bottom, its sets would sit below the screen: slide it up.
       if (willOpen && off > body.clientHeight * 0.4) body.scrollTo({ top: body.scrollTop + off - 8, behavior: "smooth" });
       else if (off < 0) body.scrollTo({ top: Math.max(0, Math.min(wasAt, body.scrollTop) + off - 8), behavior: "smooth" });

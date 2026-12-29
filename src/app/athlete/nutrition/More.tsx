@@ -1,5 +1,3 @@
-import { useEffect, useRef, useState } from "react";
-import { uid } from "../../../lib/nutrition/calc";
 import { getSession } from "../../../lib/auth/authClient";
 import { useNutri } from "./state";
 import { I, Sheet, SheetHead } from "./ui";
@@ -12,24 +10,8 @@ export function Welcome({ onStart }: { onStart: () => void }) {
     <button className="n-btn" onClick={onStart}>I understand, start</button></div>;
 }
 
-/** Who a note or message is from, as the coach sees it. */
+/** Who a note is from, as the coach sees it. */
 export const authorName = (athleteId: string) => { const s = getSession(); return (s?.name && s.name !== s.athleteId ? s.name : athleteId).slice(0, 80); };
-
-export function MessagesSheet({ onClose }: { onClose: () => void }) {
-  const n = useNutri(), [text, setText] = useState(""), end = useRef<HTMLDivElement>(null);
-  const notes = n.store.all("nutri_notes").filter((m) => !m.deleted && !m.week).sort((a, b) => a.created_at.localeCompare(b.created_at));
-  useEffect(() => { const un = notes.filter((m) => !m.from_athlete && !m.seen_at).map((m) => m.id); if (un.length) void n.store.markSeen(un); }, [notes.length]);
-  const send = () => { const t = text.trim(); if (!t) return; n.store.put("nutri_notes", { id: uid(), user_id: n.userId, author: n.userId, author_name: authorName(n.athleteId), from_athlete: true, kind: "message", text: t.slice(0, 4000), created_at: new Date().toISOString(), seen_at: null, deleted: false }); setText(""); setTimeout(() => end.current?.scrollIntoView({ block: "nearest" }), 50); };
-  return (
-    <Sheet label="Messages" onClose={onClose}>{(close) => <>
-      <SheetHead title="Messages" onClose={() => close()} />
-      {!notes.length && <p className="n-lead">Questions about your food? Ask them here.</p>}
-      <div style={{ marginTop: 10 }}>{notes.slice(-30).map((m) => <div key={m.id} className={`nu-bub${m.from_athlete ? " me" : ""}`}>{m.text}<span className="n-s">{m.from_athlete ? "You" : m.author_name || "Coach"}, {new Date(m.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}{m.from_athlete && m.seen_at ? " · seen" : ""}</span></div>)}</div>
-      <div ref={end} />
-      <form onSubmit={(e) => { e.preventDefault(); send(); }} style={{ marginTop: 14 }}><textarea className="n-field" aria-label="Message to your coach" placeholder="Message to your coach" value={text} maxLength={4000} onChange={(e) => setText(e.target.value)} /><button className="n-btn" style={{ marginTop: 10 }} disabled={!text.trim()}>Send</button></form>
-    </>}</Sheet>
-  );
-}
 
 /** What is stored, with the right to take it along or have it deleted. */
 export function DataSheet({ onClose }: { onClose: () => void }) {

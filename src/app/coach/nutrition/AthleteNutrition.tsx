@@ -12,6 +12,7 @@ import { Avatar } from "../Avatar";
 import type { ClientRow } from "../coachData";
 import { Icon } from "../Icon";
 import { CheckinPanel, WeekNotes } from "./CheckinPanel";
+import { GuidePanel } from "./GuidePanel";
 import { MealPlansPanel } from "./MealPlans";
 import { PlanEditor } from "./PlanEditor";
 import { From, Tabs, day, longDay, today as now, useCoach, viewOf, type View } from "./shared";
@@ -34,7 +35,7 @@ export function AthleteNutrition({ client }: { client: ClientRow }) {
       </div>
       <div className="cn-page">
         <div className="cn-main"><Intake v={it} /><CheckinPanel v={it} /><WeightPanel v={it} /></div>
-        <div className="cn-side"><WeekNotes v={it} /><PlanPanel v={it} /><MealPlansPanel v={it} /><NotesPanel v={it} /></div>
+        <div className="cn-side"><WeekNotes v={it} /><PlanPanel v={it} /><GuidePanel v={it} /><MealPlansPanel v={it} /><NotesPanel v={it} /></div>
       </div>
     </div>
   );
@@ -76,8 +77,8 @@ function Intake({ v }: { v: View }) {
   </>;
 }
 function Diary({ v, date, onDate }: { v: View; date: string; onDate: (d: string) => void }) {
-  const today = now(), list = v.person.entries.get(date), slots = v.person.settings.meals?.length ? v.person.settings.meals : DEFAULT_MEALS, target = targetOn(v.data, date), type = typeOn(v.data, date), d = v.person.days.get(date), [more, setMore] = useState(false);
-  const meals = [...slots, ...[...new Set((list ?? []).map((e) => e.meal))].filter((m) => !slots.some((s) => s.id === m)).map((id) => ({ id, name: slotName(id, DEFAULT_MEALS, v.person.mealPlans) ?? "Other" }))].map((m) => ({ ...m, items: (list ?? []).filter((e) => e.meal === m.id).sort((a, b) => a.sort - b.sort) })).filter((m) => m.items.length);
+  const today = now(), list = v.person.entries.get(date), slots = DEFAULT_MEALS, target = targetOn(v.data, date), type = typeOn(v.data, date), d = v.person.days.get(date), [more, setMore] = useState(false);
+  const meals = [...slots, ...[...new Set((list ?? []).map((e) => e.meal))].filter((m) => !slots.some((s) => s.id === m)).map((id) => ({ id, name: slotName(id, v.person.mealPlans, v.person.settings.meals) ?? "Other" }))].map((m) => ({ ...m, items: (list ?? []).filter((e) => e.meal === m.id).sort((a, b) => a.sort - b.sort) })).filter((m) => m.items.length);
   const all = sum(list ?? []), line = (n: ReturnType<typeof sum>) => <><td>{kcalText(n.kcal)}</td><td>{fineText(n.protein)}</td><td>{fineText(n.carbs)}</td><td>{fineText(n.fat)}</td></>;
   return (
     <section className="cn-card">
@@ -157,7 +158,6 @@ function NotesPanel({ v }: { v: View }) {
     setBusy(false);
     if (bad) { showToast(bad); return; }
     setText("");
-    if (tab === "message") void notifyAthlete(v.client.athleteId, "Message from your nutrition coach", "Open Nutrition to read it.");
   };
   return (
     <section className="cc-panel">
@@ -165,7 +165,8 @@ function NotesPanel({ v }: { v: View }) {
       <div className="cn-notes" ref={box}>{!list.length && <p className="cn-say">{tab === "message" ? "No messages yet." : "Only nutrition coaches of this athlete can read these."}</p>}
         {list.map((n) => <div key={n.id} className={`cn-bub${n.from_athlete ? "" : " me"}`}><p>{n.text}</p><span className="cc-cell-s">{n.from_athlete ? v.client.name.split(" ")[0] : n.author === c.me.userId ? "You" : n.author_name}, {new Date(n.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}{!n.from_athlete && tab === "message" && n.seen_at ? ", seen" : ""}{n.author === c.me.userId && <button className="cn-link" onClick={() => { if (confirm("Remove this note?")) void c.saveNote({ ...n, deleted: true }).then((bad) => bad && showToast(bad)); }}>Remove</button>}</span></div>)}</div>
       <textarea className="cc-db-search" rows={3} maxLength={4000} aria-label={tab === "message" ? "Message to the athlete" : "Note for coaches"} placeholder={tab === "message" ? `Message to ${v.client.name.split(" ")[0]}` : "Note for yourself and other nutrition coaches"} value={text} onChange={(e) => setText(e.target.value)} />
-      <button className="cc-mini cn-full" disabled={!text.trim() || busy} onClick={() => void send()}>{tab === "message" ? "Send" : "Save note"}</button>
+      {tab === "message" && <p className="cc-cell-s">The athlete's app doesn't show messages now, so this gives no notification either. Use your usual chat for anything the athlete has to read.</p>}
+      <button className="cc-mini cn-full" disabled={!text.trim() || busy} onClick={() => void send()}>{tab === "message" ? "Save message" : "Save note"}</button>
     </section>
   );
 }

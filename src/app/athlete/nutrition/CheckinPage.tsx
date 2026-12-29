@@ -3,8 +3,8 @@ import { signOut } from "../../../lib/auth/authClient";
 import { addDays, fineText, kcalText, kgText, uid, weekStart } from "../../../lib/nutrition/calc";
 import { oddSweat, sweat, type Sweat } from "../../../lib/nutrition/sweat";
 import { ACTIVITIES, type Activity, type Checkin as Answers, type CheckinField, type Endurance, type Note, type SweatTest } from "../../../lib/nutrition/types";
-import { activityName, answered, ASKED, CHECKIN, GROUPS, inRange, SUPP } from "./checkin";
-import { authorName, DataSheet, MessagesSheet } from "./More";
+import { activityName, askedOf, CHECKIN, checkinStatus, GROUPS, inRange, STATUS_TEXT, SUPP } from "./checkin";
+import { authorName, DataSheet } from "./More";
 import { dayName, longDate, shortDate, useNutri } from "./state";
 import { I, Num, Seg, Sheet, SheetHead, Tile } from "./ui";
 
@@ -13,8 +13,8 @@ const enduranceLine = (e: Endurance) => [e.speed_kmh != null && `${fineText(+e.s
 
 /** How the day went, and what the coach should know about the week to come. */
 export function Checkin({ date: picked, setDate, onlyModule }: { date: string; setDate: (d: string) => void; onlyModule: boolean }) {
-  const n = useNutri(), date = picked > n.today ? n.today : picked, answers = n.data.days.get(date)?.checkin ?? {}, done = answered(answers);
-  const [form, setForm] = useState(false), [run, setRun] = useState<Endurance | "new" | null>(null), [test, setTest] = useState<SweatTest | "new" | null>(null), [all, setAll] = useState(false), [sheet, setSheet] = useState<"" | "messages" | "data">("");
+  const n = useNutri(), date = picked > n.today ? n.today : picked, answers = n.data.days.get(date)?.checkin ?? {}, st = checkinStatus(n.checkinOn, answers, n.guide.checkin?.off), done = st.state === "done";
+  const [form, setForm] = useState(false), [run, setRun] = useState<Endurance | "new" | null>(null), [test, setTest] = useState<SweatTest | "new" | null>(null), [all, setAll] = useState(false), [data, setData] = useState(false);
   const live = n.store.all("nutri_sessions").filter((s) => !s.deleted).sort((a, b) => b.date.localeCompare(a.date) || b.sort - a.sort);
   const runs = live.filter((s): s is Endurance => s.kind === "endurance" && s.date === date).reverse(), tests = live.filter((s): s is SweatTest => s.kind === "sweat");
   return <>
@@ -22,10 +22,10 @@ export function Checkin({ date: picked, setDate, onlyModule }: { date: string; s
       {n.checkinOn && <div style={{ display: "flex", gap: 8 }}><button className="n-round" aria-label="Day before" onClick={() => setDate(addDays(date, -1))}><I n="back" /></button><button className="n-round" aria-label="Day after" disabled={date >= n.today} style={{ opacity: date >= n.today ? 0.35 : 1 }} onClick={() => setDate(addDays(date, 1))}><I n="go" /></button></div>}</div>
 
     {!n.checkinOn ? <section className="nu-off"><Tile n="lock" tone="blue" /><span className="t"><b>Check-ins are off right now</b><span className="n-s">Only your coach can turn them on. You don't have to do anything: once they are on, you fill them in here.</span></span></section> : <>
-      <section className="nu-meal c-coral" aria-label="Daily check-in">
-        <button className="n-row" style={{ padding: "4px 0" }} onClick={() => setForm(true)}><Tile n={done ? "check" : "care"} tone={done ? "green" : "coral"} /><span className="t"><b>Daily check-in</b><span className="n-s">{done ? `${done} of ${ASKED.length} filled in, tap to change` : "Weight, supplements, sleep, how you feel"}</span></span><I n="go" cls="go" /></button>
-        {done > 0 && <span className="n-prog nu-done" role="img" aria-label={`${done} of ${ASKED.length} filled in`}><i style={{ width: `${(done / ASKED.length) * 100}%` }} /></span>}
-      </section>
+      {st.state !== "off" && <section className="nu-meal c-coral" aria-label="Daily check-in">
+        <button className="n-row" style={{ padding: "4px 0" }} onClick={() => setForm(true)}><Tile n={done ? "check" : "care"} tone={done ? "green" : "coral"} /><span className="t"><b>Daily check-in</b><span className="n-s">{STATUS_TEXT[st.state]}{st.filled > 0 ? `, ${st.filled} of ${st.of} filled in` : ""}</span></span><I n="go" cls="go" /></button>
+        {st.state === "part" && <span className="n-prog nu-done" role="img" aria-label={`${st.filled} of ${st.of} filled in`}><i style={{ width: `${(st.filled / st.of) * 100}%` }} /></span>}
+      </section>}
 
       <section className="nu-meal c-blue" aria-label="Endurance training">
         <div className="n-head"><Tile n="run" tone="blue" /><div className="ti" style={{ flex: 1, minWidth: 0 }}><h2>Endurance training</h2><span className="n-s">{runs.length ? `${runs.length} session${runs.length === 1 ? "" : "s"}` : "None on this day"}</span></div><button className="n-round sm nu-plus" aria-label="Add an endurance session" onClick={() => setRun("new")}><I n="plus" /></button></div>
@@ -39,23 +39,22 @@ export function Checkin({ date: picked, setDate, onlyModule }: { date: string; s
       </section>
     </>}
 
-    <WeekNote onMessages={() => setSheet("messages")} />
+    <WeekNote />
 
-    <div className="nu-foot"><button className="n-link" onClick={() => setSheet("data")}>My data and privacy</button>{onlyModule && <button className="n-link" onClick={() => { if (confirm("Log out of the app?")) void signOut(); }}>Log out</button>}</div>
+    <div className="nu-foot"><button className="n-link" onClick={() => setData(true)}>My data and privacy</button>{onlyModule && <button className="n-link" onClick={() => { if (confirm("Log out of the app?")) void signOut(); }}>Log out</button>}</div>
 
     {form && <CheckinForm date={date} had={answers} onClose={() => setForm(false)} />}
     {run && <EnduranceSheet date={date} had={run === "new" ? null : run} onClose={() => setRun(null)} />}
     {test && <SweatSheet date={date} had={test === "new" ? null : test} onClose={() => setTest(null)} />}
-    {sheet === "messages" && <MessagesSheet onClose={() => setSheet("")} />}
-    {sheet === "data" && <DataSheet onClose={() => setSheet("")} />}
+    {data && <DataSheet onClose={() => setData(false)} />}
   </>;
 }
 
 /* ------------------------------------------------------------- the daily questions --- */
 type Draft = Partial<Record<CheckinField, number | null>> & { supp_note?: string | null };
-function CheckinForm({ date, had, onClose }: { date: string; had: Answers; onClose: () => void }) {
-  const n = useNutri(), [v, setV] = useState<Draft>({ ...had }), set = (f: CheckinField, x: number | null) => setV((o) => ({ ...o, [f]: x }));
-  const wrong = ASKED.find((f) => !inRange(f, v[f])), changed = [...ASKED, "supp_note" as const].some((f) => (v[f] ?? null) !== (had[f] ?? null));
+export function CheckinForm({ date, had, onClose }: { date: string; had: Answers; onClose: () => void }) {
+  const n = useNutri(), asked = askedOf(n.guide.checkin?.off), [v, setV] = useState<Draft>({ ...had }), set = (f: CheckinField, x: number | null) => setV((o) => ({ ...o, [f]: x }));
+  const wrong = asked.find((f) => !inRange(f, v[f])), changed = [...asked, "supp_note" as const].some((f) => (v[f] ?? null) !== (had[f] ?? null));
   const field = (f: CheckinField) => {
     const c = CHECKIN[f], x = v[f] ?? null;
     if (f === "supp") return <div key={f}><span className="n-label">Did you follow your supplement routine?</span><div className="nu-five three">{[3, 2, 1].map((k) => <button key={k} type="button" className={x === k ? "on" : ""} aria-pressed={x === k} onClick={() => set(f, x === k ? null : k)}>{SUPP[k - 1]}</button>)}</div>
@@ -70,7 +69,7 @@ function CheckinForm({ date, had, onClose }: { date: string; had: Answers; onClo
       <form className="nu-form" onSubmit={(e) => { e.preventDefault(); if (wrong) return; const { ...checkin } = v; close(() => { n.store.setDay(date, { checkin }); n.say("Check-in saved"); }); }}>
         <div className="n-view">
           <p className="n-s">{dayName(date, n.today)}, {longDate(date)}. Skip what doesn't apply.</p>
-          {GROUPS.map((g) => <section key={g.title} className="nu-group"><h3 className="n-sub">{g.title}</h3>{g.sub && <p className="n-s">{g.sub}</p>}{g.fields.length > 1 && !g.fields.some((f) => CHECKIN[f].pick === "row") ? <div className="nu-grid">{g.fields.map(field)}</div> : g.title === "Sleep and recovery" ? <><div className="nu-grid">{g.fields.slice(0, 2).map(field)}</div>{g.fields.slice(2).map(field)}</> : g.fields.map(field)}</section>)}
+          {GROUPS.map((g) => ({ ...g, fields: g.fields.filter((f) => asked.includes(f)) })).filter((g) => g.fields.length).map((g) => <section key={g.title} className="nu-group"><h3 className="n-sub">{g.title}</h3>{g.sub && <p className="n-s">{g.sub}</p>}{g.fields.length > 1 && !g.fields.some((f) => CHECKIN[f].pick === "row") ? <div className="nu-grid">{g.fields.map(field)}</div> : g.title === "Sleep and recovery" ? <><div className="nu-grid">{g.fields.filter((f) => !CHECKIN[f].pick).map(field)}</div>{g.fields.filter((f) => CHECKIN[f].pick).map(field)}</> : g.fields.map(field)}</section>)}
         </div>
         <div className="nu-dock">{wrong && <p className="nu-warn" role="alert" style={{ margin: "0 0 10px" }}>{CHECKIN[wrong].name}: this number can't be right.</p>}<button className="n-btn" disabled={!!wrong || !changed}>Save check-in</button></div>
       </form>
@@ -120,27 +119,21 @@ function SweatSheet({ date: day, had, onClose }: { date: string; had: SweatTest 
 /* ------------------------------------------------------------------ notes to coach --- */
 /** One note per athlete per week: the same id on every device, so two phones never make two. */
 export const weekNoteId = (userId: string, week: string) => `${userId.slice(0, 24)}${week.replace(/-/g, "")}0000`;
-const TOPICS = ["Restaurant", "Social event", "Holiday", "Travel", "Training change", "Busy workdays", "Competition", "Other"];
 const drafts = new Map<string, string>(); // typed but not sent: still there after looking at another page
-function WeekNote({ onMessages }: { onMessages: () => void }) {
+function WeekNote() {
   const n = useNutri(), now = weekStart(n.today, n.side.startsOn), next = addDays(now, 7), [week, setWeek] = useState(next), id = weekNoteId(n.userId, week), row = n.store.get("nutri_notes", id), had = row && !row.deleted ? row : null;
   const [, draw] = useState(0), text = drafts.get(id) ?? had?.text ?? "", write = (t: string) => { drafts.set(id, t.slice(0, 4000)); draw((x) => x + 1); }, changed = text.trim() !== (had?.text ?? "");
-  const messages = n.store.all("nutri_notes").filter((m) => !m.deleted && !m.week).length;
   const save = () => {
     const t = text.trim(), base: Omit<Note, "client_at"> = { id, user_id: n.userId, author: n.userId, author_name: authorName(n.athleteId), from_athlete: true, kind: "message", text: t || had!.text, created_at: had?.created_at ?? new Date().toISOString(), seen_at: null, deleted: !t, week };
     n.store.put("nutri_notes", base); drafts.delete(id); n.say(t ? (had ? "Note updated" : "Sent to your coach") : "Note removed");
   };
-  const topic = (t: string) => { write(`${text}${text && !text.endsWith("\n") ? "\n" : ""}${t}: `); const el = document.getElementById("wk-note") as HTMLTextAreaElement | null; setTimeout(() => { el?.focus(); el?.setSelectionRange(el.value.length, el.value.length); }, 0); };
   return (
     <section className="nu-meal c-violet" aria-label="Notes to coach">
       <div className="n-head"><Tile n="note" tone="violet" /><div className="ti" style={{ flex: 1, minWidth: 0 }}><h2>Notes to coach</h2><span className="n-s">Week of {new Date(`${week}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}</span></div></div>
       <Seg label="Week" value={week === now ? "now" : "next"} options={[["next", "Next week"], ["now", "This week"]]} onPick={(w) => setWeek(w === "now" ? now : next)} style={{ marginTop: 10 }} />
-      <p className="n-s" style={{ marginTop: 12 }}>Anything special coming up that touches your food or training?</p>
-      <div className="nu-chips nu-topics">{TOPICS.map((t) => <button key={t} type="button" onClick={() => topic(t)}>{t}</button>)}</div>
-      <textarea id="wk-note" className="n-field nu-weeknote" aria-label="Notes to coach" placeholder="Dinner out on Friday, a long drive on Saturday…" maxLength={4000} value={text} onChange={(e) => write(e.target.value)} />
+      <textarea id="wk-note" className="n-field nu-weeknote" style={{ marginTop: 12 }} aria-label="Notes to coach" placeholder="Anything coming up? Social events, restaurant meals, holidays, a different schedule, or something else your coach should know." maxLength={4000} value={text} onChange={(e) => write(e.target.value)} />
       {had && <p className="n-s" style={{ marginTop: 8 }}>Sent {new Date(had.created_at).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}{had.seen_at ? ", seen by your coach" : ""}{changed ? ". Your changes aren't sent yet." : ""}</p>}
       <button className="n-btn" style={{ marginTop: 10 }} disabled={!changed} onClick={save}>{!had ? "Send to coach" : !text.trim() ? "Remove note" : "Save changes"}</button>
-      {messages > 0 && <button className="n-link" onClick={onMessages}>Messages from your coach</button>}
     </section>
   );
 }

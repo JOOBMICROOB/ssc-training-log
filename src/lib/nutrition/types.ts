@@ -54,14 +54,26 @@ export type SweatTest = SessionRow & { kind: "sweat"; training: "strength" | "en
 export type Session = Endurance | SweatTest;
 
 /** One meal of a meal plan. `slot` = the diary meal it belongs to; empty = a moment of its own (Pre-workout). */
-export type PlanMeal = { id: string; name: string; slot: string; items: Item[]; note?: string };
-/** One version of what to eat: Standard, Training Day, Rest Day… The daily targets are in Plan. */
+export type PlanMeal = { id: string; name: string; slot: string; items: Item[]; note?: string; options?: PlanOption[] }; // the meal itself is option 1
+/** Another way to eat the same meal. */
+export type PlanOption = { id: string; items: Item[]; note?: string };
+/** One version of the template: Standard, Training Day, Rest Day… The daily targets are in Plan. */
 export type MealPlan = Row & { id: string; user_id: string; name: string; note: string; sort: number; meals: PlanMeal[]; deleted: boolean };
 
 export type Recipe = Row & {
   id: string; user_id: string; kind: "recipe" | "meal"; name: string; servings: number;
   items: Item[]; steps: string; image: string | null; deleted: boolean;
 };
+
+/** A recipe the coaches made for everyone (0024). */
+export type LibraryRecipe = Row & { id: string; name: string; category: string; servings: number; minutes: number | null; items: Item[]; steps: string; image: string | null; archived: boolean };
+export const RECIPE_KINDS = ["Breakfast", "Lunch", "Dinner", "Snack", "Pre-workout", "Post-workout"];
+
+/** One guideline of the coach: an amount or a range, when, and in words. */
+export type GuideItem = { from?: number; to?: number; per?: string; timing?: string; note?: string };
+export type Supplement = { id: string; name: string; dose: number | null; unit: string; timing: string; frequency: string; note: string };
+/** What the coach set for one athlete, on the athlete's settings row (0024). The athlete can only read it. */
+export type Guide = { rpe?: Record<string, GuideItem>; hydration?: Record<string, GuideItem>; food?: Record<string, GuideItem>; supplements?: Supplement[]; checkin?: { off?: CheckinField[] } };
 
 export type Phase = "maintain" | "gain" | "lose" | "recomp" | "prep" | "offseason";
 export const PHASES: [Phase, string][] = [
@@ -88,15 +100,18 @@ export type Note = Row & {
 
 export type MealSlot = { id: string; name: string };
 export type SettingsData = {
-  meals?: MealSlot[];
-  mealPlan?: string; // the version of the meal plan the athlete follows now
+  meals?: MealSlot[]; // no longer set; only names old lines
+  mealPlan?: string; // the version of the template the athlete follows now
+  options?: Record<string, string>; // meal of the template → the option picked for it
   favorites?: string[]; // food ids
   startedAt?: string; // when the athlete read what is stored and who sees it
 };
-export type Settings = Row & { user_id: string; data: SettingsData; checkin_on?: boolean }; // checkin_on: only the coach can change it
+export type Settings = Row & { user_id: string; data: SettingsData; checkin_on?: boolean; coach?: Guide }; // checkin_on and coach: only the coach can change them
 
 export type DayTotals = { user_id: string; date: string; items: number; kcal: number; protein: number; carbs: number; fat: number; fiber: number };
 
 export const DEFAULT_MEALS: MealSlot[] = [
-  { id: "breakfast", name: "Breakfast" }, { id: "lunch", name: "Lunch" }, { id: "dinner", name: "Dinner" }, { id: "snacks", name: "Snacks" },
+  { id: "breakfast", name: "Breakfast" }, { id: "snack_am", name: "Morning Snack" }, { id: "lunch", name: "Lunch" }, { id: "snack_pm", name: "Afternoon Snack" }, { id: "dinner", name: "Dinner" }, { id: "snack_late", name: "Late Evening Snack" },
 ];
+/** No longer offered; what was logged there still shows on its day. */
+export const OLD_MEALS: MealSlot[] = [{ id: "snacks", name: "Snacks" }];
