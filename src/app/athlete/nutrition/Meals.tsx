@@ -5,7 +5,7 @@ import { AddFood } from "./AddFood";
 import { AmountSheet, Facts, FoodForm } from "./FoodSheets";
 import { photoToDataUrl } from "./photo";
 import { dayName, useNutri } from "./state";
-import { Empty, I, Num, Seg, Sheet, SheetHead } from "./ui";
+import { Empty, I, Num, Seg, Sheet, SheetHead, Tile } from "./ui";
 
 /** Recipes, saved meals and foods of your own. */
 export function Meals({ date }: { date: string }) {
@@ -15,9 +15,9 @@ export function Meals({ date }: { date: string }) {
   return <>
     <h1>Meals</h1>
     <Seg label="Show" value={tab} options={[["recipe", "Recipes"], ["meal", "Saved meals"], ["food", "My foods"]]} onPick={setTab} style={{ margin: "16px 0 10px" }} />
-    {tab !== "food" && recipes.map((r) => { const t = r.kind === "recipe" ? recipeItem(r).nutrients : sum(r.items); return <button key={r.id} className="n-row" onClick={() => setOpen(r)}>{r.image && <span className="n-thumb" style={{ width: 48, height: 48 }}><img src={r.image} alt="" /></span>}<span className="t"><b>{r.name}</b><span className="n-s n-num">{kcalText(t.kcal)} kcal · {Math.round(t.protein)} g protein{r.kind === "recipe" ? " per serving" : ""}</span></span><I n="go" cls="go" /></button>; })}
-    {tab === "food" && mine.map((f) => <button key={f.id} className="n-row" onClick={() => setFood(f)}><span className="t"><b>{f.name}</b><span className="n-s n-num">{[f.brand, `${kcalText(+f.kcal)} kcal per 100 ${f.unit}`].filter(Boolean).join(" · ")}</span></span><I n="go" cls="go" /></button>)}
-    {(tab === "food" ? !mine.length : !recipes.length) && <Empty ic="food" title={tab === "recipe" ? "No recipes yet" : tab === "meal" ? "No saved meals yet" : "No foods of your own yet"}><p>{tab === "recipe" ? "Cook for more days? Make it a recipe once and add a serving with one tap." : tab === "meal" ? "Things you always eat together, added with one tap. You can also save one straight from your diary." : "A product that isn't in the list yet: add it once from its label."}</p></Empty>}
+    {tab !== "food" && recipes.map((r) => { const t = r.kind === "recipe" ? recipeItem(r).nutrients : sum(r.items); return <button key={r.id} className="n-row" onClick={() => setOpen(r)}>{r.image && <span className="n-thumb" style={{ width: 48, height: 48 }}><img src={r.image} alt="" /></span>}{!r.image && <Tile n={r.kind === "recipe" ? "book" : "food"} tone={r.kind === "recipe" ? "gold" : "green"} />}<span className="t"><b>{r.name}</b><span className="n-s n-num">{kcalText(t.kcal)} kcal · {Math.round(t.protein)} g protein{r.kind === "recipe" ? " per serving" : ""}</span></span><I n="go" cls="go" /></button>; })}
+    {tab === "food" && mine.map((f) => <button key={f.id} className="n-row" onClick={() => setFood(f)}><Tile n="apple" tone="coral" /><span className="t"><b>{f.name}</b><span className="n-s n-num">{[f.brand, `${kcalText(+f.kcal)} kcal per 100 ${f.unit}`].filter(Boolean).join(" · ")}</span></span><I n="go" cls="go" /></button>)}
+    {(tab === "food" ? !mine.length : !recipes.length) && <Empty ic={tab === "recipe" ? "book" : tab === "meal" ? "food" : "apple"} tone={tab === "recipe" ? "gold" : tab === "meal" ? "green" : "coral"} title={tab === "recipe" ? "No recipes yet" : tab === "meal" ? "No saved meals yet" : "No foods of your own yet"}><p>{tab === "recipe" ? "Cook for more days? Make it a recipe once and add a serving with one tap." : tab === "meal" ? "Things you always eat together, added with one tap. You can also save one straight from your diary." : "A product that isn't in the list yet: add it once from its label."}</p></Empty>}
     <button className={(tab === "food" ? mine : recipes).length ? "n-btn q" : "n-btn"} style={{ marginTop: 18 }} onClick={() => (tab === "food" ? setFood("new") : setEdit(fresh(tab)))}>{tab === "recipe" ? "New recipe" : tab === "meal" ? "New saved meal" : "New food"}</button>
     {open && <RecipeSheet r={open} date={date} onEdit={() => setEdit(n.store.get("nutri_recipes", open.id) ?? open)} onClose={() => setOpen(null)} />}
     {edit && <RecipeEditor start={edit} onClose={() => setEdit(null)} />}

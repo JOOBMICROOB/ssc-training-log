@@ -7,6 +7,40 @@ import { reducedMotion } from "../motion";
 /** Small building blocks in the app's own look (look.css). */
 export const I = ({ n, sm, cls = "" }: { n: IconName; sm?: boolean; cls?: string }) => <span className="nu-ic" dangerouslySetInnerHTML={{ __html: icon(n, `${sm ? "sm" : ""} ${cls}`) }} />;
 
+/** An icon in a tile of its own colour. */
+export type Tone = "green" | "blue" | "gold" | "violet" | "cyan" | "coral";
+export const Tile = ({ n, tone }: { n: IconName; tone: Tone }) => <span className={`c-ic c-${tone}`}><I n={n} /></span>;
+
+/** A few sparks from the middle of `el`: a goal that was just reached. */
+export function sparks(el: Element | null) {
+  if (!el || reducedMotion() || typeof el.animate !== "function") return;
+  const r = el.getBoundingClientRect(), box = document.createElement("div");
+  box.style.cssText = `position:fixed;left:${r.left + r.width / 2}px;top:${r.top + r.height / 2}px;z-index:9998;pointer-events:none`;
+  box.setAttribute("aria-hidden", "true"); document.body.appendChild(box);
+  ["green", "blue", "gold", "violet", "cyan", "coral"].flatMap((c) => [c, c, c]).forEach((c, i, all) => {
+    const s = document.createElement("i"), a = (i / all.length) * 2 * Math.PI, far = 54 + ((i * 37) % 48), w = 6 + (i % 3) * 2;
+    s.style.cssText = `position:absolute;width:${w}px;height:${i % 2 ? w : w * 1.8}px;border-radius:${i % 2 ? "50%" : "2px"};background:var(--c-${c})`;
+    box.appendChild(s);
+    s.animate([{ transform: "translate(-50%,-50%) scale(.3)", opacity: 1 }, { transform: `translate(${Math.cos(a) * far}px,${Math.sin(a) * far}px) rotate(${i * 50}deg)`, opacity: 1, offset: 0.55, easing: "ease-in" }, { transform: `translate(${Math.cos(a) * far * 1.1}px,${Math.sin(a) * far + 46}px) rotate(${i * 90}deg) scale(.6)`, opacity: 0 }], { duration: 760, easing: "cubic-bezier(.16,1,.3,1)", fill: "forwards" });
+  });
+  setTimeout(() => box.remove(), 800);
+  try { navigator.vibrate?.(14); } catch { /* not supported */ }
+}
+
+/** A number that counts on to its new value. The real value is in the page at once for a screen reader. */
+export function Count({ value, fmt }: { value: number; fmt: (n: number) => string }) {
+  const [shown, setShown] = useState(value), from = useRef(value);
+  useEffect(() => {
+    const a = from.current, b = value; from.current = value;
+    if (a === b || reducedMotion() || document.hidden) { setShown(b); return; }
+    const t0 = performance.now(); let id = 0;
+    const step = (t: number) => { const k = Math.min(1, Math.max(0, t - t0) / 420); setShown(k === 1 ? b : a + (b - a) * (1 - (1 - k) ** 3)); if (k < 1) id = requestAnimationFrame(step); };
+    id = requestAnimationFrame(step);
+    return () => { cancelAnimationFrame(id); setShown(b); };
+  }, [value]);
+  return <>{fmt(shown)}</>;
+}
+
 /** Bottom sheet. `close` passed to the children slides it out before it is removed. */
 export function Sheet({ onClose, children, label, full }: { onClose: () => void; children: (close: (then?: () => void) => void) => ReactNode; label: string; full?: boolean }) {
   const [closing, setClosing] = useState(false), done = useRef(false), box = useRef<HTMLDivElement>(null);
@@ -38,7 +72,7 @@ export const SheetHead = ({ title, sub, onClose }: { title: string; sub?: ReactN
 export function Seg<T extends string>({ value, options, onPick, label, style }: { value: T; options: [T, string][]; onPick: (v: T) => void; label: string; style?: CSSProperties }) {
   return <div className="n-seg" role="group" aria-label={label} style={style}>{options.map(([v, t]) => <button key={v} type="button" className={v === value ? "on" : ""} aria-pressed={v === value} onClick={() => onPick(v)}>{t}</button>)}</div>;
 }
-export const Empty = ({ ic, title, children }: { ic: IconName; title: string; children?: ReactNode }) => <div className="n-empty"><span className="n-round"><I n={ic} /></span><h2>{title}</h2>{children}</div>;
+export const Empty = ({ ic, title, children, tone = "blue" }: { ic: IconName; title: string; children?: ReactNode; tone?: Tone }) => <div className="n-empty"><span className={`n-round nu-em c-${tone}`}><I n={ic} /></span><h2>{title}</h2>{children}</div>;
 
 /** A number field that takes comma or point and only reports real numbers. */
 export function Num({ value, onValue, label, unit, placeholder, big, autoFocus, optional, bad }: { value: number | null; onValue: (n: number | null) => void; label: string; unit?: string; placeholder?: string; big?: boolean; autoFocus?: boolean; optional?: boolean; bad?: boolean }) {
@@ -138,7 +172,7 @@ export function DayBars({ bars, fmt, unit, height = 150, onPick }: { bars: Bar[]
   );
 }
 /** Label, number against target, and a bar that simply stops when it is full. */
-export function MacroLine({ name, value, target, unit = "g" }: { name: string; value: number; target: number | null; unit?: string }) {
+export function MacroLine({ name, value, target, unit = "g", tone, tick }: { name: string; value: number; target: number | null; unit?: string; tone?: Tone; tick?: boolean }) {
   const pct = target ? Math.min(100, (value / target) * 100) : 0;
-  return <div className="nu-macro"><span>{name}<b className="n-num">{Math.round(value)}{target != null && <small> / {Math.round(target)} {unit}</small>}{target == null && <small> {unit}</small>}</b></span><span className="n-track"><i style={{ width: `${pct}%` }} /></span></div>;
+  return <div className={`nu-macro${tone ? ` c-${tone}` : ""}`} data-macro={name}><span><span className="nm">{name}{tick && pct >= 100 && <I n="check" sm />}</span><b className="n-num">{Math.round(value)}{target != null && <small> / {Math.round(target)} {unit}</small>}{target == null && <small> {unit}</small>}</b></span><span className="n-track"><i style={{ width: `${pct}%` }} /></span></div>;
 }

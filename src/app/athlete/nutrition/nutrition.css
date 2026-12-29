@@ -7,14 +7,14 @@
 .nu-main .n-ring { width: 138px; height: 138px; }
 .nu-main .n-ring b { font-size: 26px; line-height: 1.1; align-content: center; text-align: center; }
 .nu-main .n-ring b small { display: block; font-size: 13px; font-weight: 500; letter-spacing: 0; color: var(--n-ink3); }
-.nu-macros { flex: 1; min-width: 0; display: grid; gap: 13px; }
+.nu-macros { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 13px; }
 .nu-macro > span:first-child { display: flex; justify-content: space-between; gap: 8px; color: var(--n-ink2); margin-bottom: 5px; }
 .nu-macro b { font-weight: 600; color: var(--n-ink); white-space: nowrap; } .nu-macro small { font-size: 13px; font-weight: 400; color: var(--n-ink3); }
 .nu-macro .n-track { display: block; }
 :is(.n, .n-shade) .nu-day { padding: 8px 0; text-align: left; } .nu-day h1 { display: flex; align-items: center; gap: 6px; } .nu-day .n-i { color: var(--n-faint); }
 :is(.n, .n-shade) .nu-type { display: inline-flex; align-items: center; gap: 5px; padding: 6px 12px; border-radius: 12px; background: var(--n-tint); color: var(--n-on-tint); font-size: 13px; font-weight: 600; }
 :is(.n, .n-shade) .nu-type .n-i { width: 14px; height: 14px; }
-.nu-meal { margin-top: 30px; }
+.nu-meal { margin-top: 14px; padding: 12px 14px; border-radius: 22px; border: 1.5px solid var(--n-line); border-bottom-width: 4px; } .nu-hero + .nu-meal { margin-top: 22px; }
 .nu-meal .n-head { margin-bottom: 2px; } .nu-meal .n-head h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :is(.n, .n-shade) .nu-meal .n-head button.ti { flex: 1; min-width: 0; text-align: left; padding: 8px 0; }
 :is(.n, .n-shade) .n-round.sm { width: 40px; height: 40px; }
@@ -25,6 +25,29 @@
 .nu-tiles { margin-top: 26px; } .nu-tiles .n-tot { position: relative; text-align: left; }
 :is(.n, .n-shade) .nu-tiles button.n-tot { display: block; width: 100%; background: var(--n-soft); border-radius: 22px; padding: 16px 18px; }
 .nu-water { display: flex; gap: 8px; margin-top: 10px; } :is(.n, .n-shade) .nu-water button { flex: 1; height: 44px; border-radius: 14px; background: var(--n-bg); font-weight: 600; } .nu-water button:first-child { flex: none; width: 44px; color: var(--n-ink3); }
+
+/* the day in one navy card, with the emblem in the background */
+.nu-hero { position: relative; isolation: isolate; overflow: hidden; padding: 18px 18px 12px; border-radius: 28px; background: var(--c-hero, var(--n-top)); color: #fff; box-shadow: 0 16px 28px -16px rgba(22, 32, 43, .55); --h-green: #35D594; }
+.nu-hero::before { content: ""; position: absolute; z-index: -1; right: -26px; bottom: -34px; width: 170px; height: 200px; background: url(/assets/logo-emblem-white.png) center / contain no-repeat; opacity: .07; }
+[data-theme="neon"] .nu-hero { box-shadow: inset 0 0 0 1px var(--n-line); }
+.nu-hero.n-between { padding: 20px; }
+.nu-hero .c-blue { --c: #57ADF7; } .nu-hero .c-gold { --c: #FFBE3D; } .nu-hero .c-violet { --c: #BC97F7; }
+.nu-hero .nu-main { margin-top: 0; gap: 20px; } .nu-hero .nu-main .n-ring { width: 132px; height: 132px; }
+.nu-hero :is(.n-s, .nu-macro small, .n-ring b small) { color: rgba(255, 255, 255, .74); } .nu-hero .nu-macro > span:first-child { color: rgba(255, 255, 255, .88); } .nu-hero .nu-macro b { color: #fff; }
+.nu-hero .nm { display: inline-flex; align-items: center; gap: 4px; } .nu-hero .nm .n-i { width: 15px; height: 15px; stroke-width: 3; color: var(--c); animation: nu-pop .4s cubic-bezier(.34, 1.56, .64, 1); }
+.nu-hero .n-track { height: 9px; border-radius: 5px; background: rgba(255, 255, 255, .13); } .nu-hero .n-track i { border-radius: 5px; background: var(--c); transition: width .6s var(--n-ease); }
+:is(.n, .n-shade) .nu-hero .nu-type { background: rgba(255, 255, 255, .14); color: #fff; min-height: 34px; }
+.nu-wk { color: var(--c-green-t); font-weight: 600; }
+.n-days .n-i.ok { width: 13px; height: 13px; margin: -4px 0 -4px; stroke-width: 3.4; color: var(--c-green, var(--n-good)); } .n-days .on .n-i.ok { color: inherit; }
+.nu-meal .n-row.sm:first-of-type { border-top: 0; } .nu-meal .n-row.new { animation: nu-in .42s cubic-bezier(.34, 1.4, .64, 1); }
+:is(.n, .n-shade) .nu-plus { background: var(--cp, var(--n-soft)); color: var(--ct, var(--n-ink)); } .nu-plus .n-i { stroke-width: 2.4; }
+:is(.n, .n-shade) .nu-tiles :is(button, div).n-tot, .n-tot:is(.c-blue, .c-green, .c-violet) { background: var(--cp, var(--n-soft)); }
+.nu-tiles .n-tot .n-s, .n-tot:is(.c-blue, .c-green, .c-violet) .n-s { color: var(--ct, var(--n-ink3)); }
+.nu-glass { overflow: hidden; isolation: isolate; } .nu-glass .lvl { position: absolute; z-index: -1; inset: 0; background: var(--c); opacity: .26; transition: transform .7s var(--n-ease); border-radius: 14px 14px 0 0; }
+.nu-glass .n-s .n-i { display: inline-block; width: 14px; height: 14px; margin-left: 4px; stroke-width: 3; vertical-align: -2px; }
+:is(.n, .n-shade) .nu-glass .nu-water button { color: var(--ct); }
+:is(.n, .n-shade) .n-round.nu-em { background: var(--cp, var(--n-soft)); color: var(--ct, var(--n-ink)); }
+@keyframes nu-pop { from { transform: scale(0); } } @keyframes nu-in { from { transform: translateY(-10px) scale(.96); opacity: 0; } }
 
 /* full-height pages over the app (adding food, recipes) */
 .n.nu-full { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; max-width: 460px; margin: 0 auto; background: var(--n-bg); border-top: env(safe-area-inset-top) solid var(--n-top); animation: n-side .26s var(--n-ease); }
@@ -62,8 +85,8 @@
 .nu-chart text { font: 12px var(--n-f); fill: var(--n-ink3); font-variant-numeric: tabular-nums; } .nu-chart .ml { fill: var(--n-ink2); font-weight: 600; paint-order: stroke; stroke: var(--n-bg); stroke-width: 4px; }
 .nu-chart .grid { stroke: var(--n-line); stroke-width: 1; } .nu-chart .mark { stroke: var(--n-ink3); stroke-width: 1.5; stroke-dasharray: 2 4; stroke-linecap: round; } .nu-chart .mark.s { stroke: var(--n-ink); }
 .nu-chart .dot { fill: var(--n-mid); } .nu-chart .line { fill: none; stroke: var(--n-accent); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; } .nu-chart .cross { stroke: var(--n-faint); } .nu-chart .hit { fill: var(--n-accent); stroke: var(--n-bg); stroke-width: 2; }
-.nu-chart .bar { fill: var(--n-accent); } .nu-chart .bar.pale { fill: var(--n-mid); opacity: .55; } .nu-chart .tgt { stroke: var(--n-ink); stroke-width: 2; stroke-linecap: round; }
+.nu-chart .bar { fill: var(--c, var(--n-accent)); } .nu-chart .bar.pale { opacity: .4; } .nu-chart .tgt { stroke: var(--n-ink); stroke-width: 2; stroke-linecap: round; }
 .nu-tip { min-height: 22px; display: flex; flex-wrap: wrap; gap: 2px 14px; margin-bottom: 6px; font-size: 13px; color: var(--n-ink2); } .nu-tip b { font-weight: 600; color: var(--n-ink); }
-.nu-tip .k { display: inline-flex; align-items: center; gap: 6px; } .nu-tip i { display: block; } .nu-tip .ln { width: 14px; height: 3px; border-radius: 2px; background: var(--n-accent); } .nu-tip .ln.ink { background: var(--n-ink); height: 2px; } .nu-tip .dt { width: 7px; height: 7px; border-radius: 50%; background: var(--n-mid); } .nu-tip .br { width: 9px; height: 11px; border-radius: 3px 3px 0 0; background: var(--n-accent); } .nu-tip .br.pale { background: var(--n-mid); opacity: .55; }
-@media (max-width: 350px) { .nu-main { gap: 14px; } .nu-main .n-ring { width: 116px; height: 116px; } .nu-facts b { font-size: 16px; } }
+.nu-tip .k { display: inline-flex; align-items: center; gap: 6px; } .nu-tip i { display: block; } .nu-tip .ln { width: 14px; height: 3px; border-radius: 2px; background: var(--n-accent); } .nu-tip .ln.ink { background: var(--n-ink); height: 2px; } .nu-tip .dt { width: 7px; height: 7px; border-radius: 50%; background: var(--n-mid); } .nu-tip .br { width: 9px; height: 11px; border-radius: 3px 3px 0 0; background: var(--c, var(--n-accent)); } .nu-tip .br.pale { opacity: .4; }
+@media (max-width: 350px) { .nu-main { gap: 14px; } .nu-main .n-ring, .nu-hero .nu-main .n-ring { width: 92px; height: 92px; } .nu-hero .n-ring b { font-size: 21px; } .nu-hero .nm .n-i { display: none; } .nu-hero { padding: 16px 14px 10px; } .nu-hero .nu-main { gap: 12px; } .nu-facts b { font-size: 16px; } }
 @media (prefers-reduced-motion: reduce) { .nu-undo, .n.nu-full { animation: none !important; } }

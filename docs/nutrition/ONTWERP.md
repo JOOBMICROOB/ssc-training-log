@@ -83,3 +83,18 @@ eigen gegevens (atleet).
 2. Voeg de branch `worktree-nutrition` samen met `main`, verhoog `CACHE` in `public/sw.js`, push.
 3. Let op: atleten bij wie Nutrition nu al aangevinkt staat, krijgen de module meteen.
 4. Herstelpunt van voor dit werk: tag `backup-v135-voor-nutrition`.
+
+## Kleur en beweging (29 december 2026)
+
+Op vraag van Noa: meer kleur en leven, zoals Duolingo, met behoud van het Specific Strength-karakter.
+
+- Alle kleur staat in één bestand, `src/app/athlete/color.css`, boven op `look.css`. De import in
+  `AthleteApp.tsx` weghalen geeft de meeste rustige kleuren terug.
+- Eén kleur, één betekenis: groen = calorieën en gelogd, blauw = eiwit, goud = koolhydraten,
+  paars = vet, cyaan = water, koraal = hoe je je voelt. Blauw, goud en paars zijn nagerekend op
+  kleurenblindheid. De naam en het getal staan er altijd bij.
+- Donkerblauw, het embleem en het lettertype blijven de basis. Geen mascotte.
+- Beloning (vonkjes) alleen bij eiwit gehaald en waterdoel gehaald. Nooit voor calorieën, en over
+  je calorieën gaan kleurt niet rood: minder of meer eten is geen spelletje.
+- "2 days logged" telt per week en begint elke week opnieuw, dus geen reeks die je kunt verliezen.
+- Wie op zijn telefoon "minder beweging" aanzet, krijgt geen animaties.

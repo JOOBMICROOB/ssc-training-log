@@ -14,10 +14,10 @@ export function Weight() {
   const from = w.length ? (range === "all" ? w[0].date : [addDays(n.today, 1 - +range), w[0].date].sort()[1]) : n.today, points = useMemo(() => trendSeries(w, from, n.today), [w, from, n.today]);
   const marks: Mark[] = [...(classLimit ? [{ value: classLimit, label: `${className}`, strong: true }] : []), ...(plan?.goal?.kg && plan.goal.kg !== classLimit ? [{ value: +plan.goal.kg, label: `Goal ${kgText(+plan.goal.kg)}` }] : [])];
   const change = changeOver(w, from, n.today), rows = (per === "week" ? weeklyAverages(w, n.side.startsOn) : monthlyAverages(w)).reverse(), look = meet && classLimit ? classOutlook(w, classLimit, meet.date, n.today) : null, today = w.find((x) => x.date === n.today);
-  if (!w.length) return <><h1>Weight</h1><Empty ic="scale" title="No weigh-ins yet"><p>Weigh a few mornings a week. One number says little, the average says a lot.</p><button className="n-btn" onClick={() => setWeigh(n.today)}>Log weight</button></Empty>{weigh && <WeighSheet date={weigh} onClose={() => setWeigh(null)} />}</>;
+  if (!w.length) return <><h1>Weight</h1><Empty ic="scale" tone="blue" title="No weigh-ins yet"><p>Weigh a few mornings a week. One number says little, the average says a lot.</p><button className="n-btn" onClick={() => setWeigh(n.today)}>Log weight</button></Empty>{weigh && <WeighSheet date={weigh} onClose={() => setWeigh(null)} />}</>;
   return <>
     <h1>Weight</h1>
-    <div className="n-between n-num" style={{ marginTop: 16, alignItems: "flex-end" }}>
+    <div className="nu-hero n-between n-num" style={{ marginTop: 16, alignItems: "flex-end" }}>
       <div><div className="n-big" style={{ fontSize: 40 }}>{now == null ? "—" : kgText(now)} <small style={{ fontSize: 17, fontWeight: 500 }}>kg</small></div><span className="n-s">7-day average{today ? `, ${kgText(today.kg)} today` : ""}</span></div>
       <div style={{ textAlign: "right" }}><b style={{ fontWeight: 600 }}>{rate == null || now == null ? "" : `${signed((rate / now) * 100)}%`}</b><br /><span className="n-s">{rate == null ? "Trend after 2 weeks" : "a week"}</span></div>
     </div>
@@ -28,8 +28,8 @@ export function Weight() {
 
     {(classLimit || plan?.goal?.kg) && now != null && <div className="n-sec"><div className="n-head"><h2>{look ? meet!.name : "Where you stand"}</h2>{look && <span className="n-s n-num">{meetCountdown(meet!, n.today)}</span>}</div>
       <div className="n-two n-num">
-        {classLimit && <div className="n-tot" style={plan?.goal?.kg && +plan.goal.kg !== classLimit ? undefined : { gridColumn: "1 / -1" }}><span className="n-s">Class {className}</span><b>{kgText(Math.abs(now - classLimit))} <small>kg {now > classLimit ? "over" : "under"}</small></b></div>}
-        {plan?.goal?.kg && +plan.goal.kg !== classLimit && <div className="n-tot"><span className="n-s">Goal {kgText(+plan.goal.kg)} kg{plan.goal.by ? `, ${shortDate(plan.goal.by)}` : ""}</span><b>{Math.abs(now - +plan.goal.kg) < 0.05 ? "Reached" : <>{kgText(Math.abs(now - +plan.goal.kg))} <small>kg to go</small></>}</b></div>}
+        {classLimit && <div className="n-tot c-blue" style={plan?.goal?.kg && +plan.goal.kg !== classLimit ? undefined : { gridColumn: "1 / -1" }}><span className="n-s">Class {className}</span><b>{kgText(Math.abs(now - classLimit))} <small>kg {now > classLimit ? "over" : "under"}</small></b></div>}
+        {plan?.goal?.kg && +plan.goal.kg !== classLimit && <div className="n-tot c-violet"><span className="n-s">Goal {kgText(+plan.goal.kg)} kg{plan.goal.by ? `, ${shortDate(plan.goal.by)}` : ""}</span><b>{Math.abs(now - +plan.goal.kg) < 0.05 ? "Reached" : <>{kgText(Math.abs(now - +plan.goal.kg))} <small>kg to go</small></>}</b></div>}
       </div>
       {look && <p className="n-cue n-num" style={{ marginTop: 12, marginBottom: 0 }}>{look.pace === "in" ? "Your average is inside your class. Nothing to change for the scale."
         : look.pace === "ontrack" ? `At this pace your average is inside your class in ${look.reach == null || look.reach < 1.5 ? "about a week" : `about ${Math.round(look.reach)} weeks`}. No need to go faster.`

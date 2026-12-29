@@ -1,0 +1,60 @@
+/* The colour layer on top of look.css: each kind of information has its own colour, main
+   buttons have an edge you push down. Navy, the emblem and the type stay the base.
+   Taking out the import of this file gives the quiet look back.
+   One colour, one meaning: green = calories and logged, blue = protein, gold = carbs,
+   violet = fat, cyan = water, coral = how you feel. Text always wears the ink colours.
+   -c = the colour itself, -p = its pale background, -t = text or icon on that background. */
+:root, [data-theme] {
+  --c-pop: #1F7AD1; --c-edge: #145A9E; --c-onpop: #fff;
+  --c-green: #1FA971; --c-green-p: #E0F6EC; --c-green-t: #14734B;
+  --c-blue: #1F7AD1; --c-blue-p: #E3F0FC; --c-blue-t: #185E9F;
+  --c-gold: #F2A20C; --c-gold-p: #FFF2D6; --c-gold-t: #85540A;
+  --c-violet: #8A4FD6; --c-violet-p: #F0E8FC; --c-violet-t: #6A36AE;
+  --c-cyan: #14A3CC; --c-cyan-p: #DDF4FB; --c-cyan-t: #0B6985;
+  --c-coral: #F0613F; --c-coral-p: #FFEAE4; --c-coral-t: #AB3A1D;
+  --c-hero: linear-gradient(150deg, #23405E 0%, #16202B 62%);
+}
+[data-theme="flower"] { --c-pop: #BF4287; --c-edge: #8C2C61; --c-hero: linear-gradient(150deg, #7A4296 0%, #4A285C 62%); }
+[data-theme="flame"] { --c-pop: #C94A2C; --c-edge: #94311A; --c-hero: linear-gradient(150deg, #A83A41 0%, #762234 62%); }
+[data-theme="nature"] { --c-pop: #44802A; --c-edge: #2F5D1C; --c-hero: linear-gradient(150deg, #3A7440 0%, #26542E 62%); }
+[data-theme="neon"] {
+  --c-pop: #B884FF; --c-edge: #7F4FC4; --c-onpop: #1A1226;
+  --c-green: #34C98C; --c-green-p: #1E3B30; --c-green-t: #7FE0B4;
+  --c-blue: #4FA3F5; --c-blue-p: #20344B; --c-blue-t: #9CCBFB;
+  --c-gold: #F5B53A; --c-gold-p: #40331A; --c-gold-t: #F8CE7C;
+  --c-violet: #A97BEF; --c-violet-p: #352A4B; --c-violet-t: #CDB2FA;
+  --c-cyan: #2DB9E0; --c-cyan-p: #1B3843; --c-cyan-t: #8ADBF2;
+  --c-coral: #FF7A5C; --c-coral-p: #452A25; --c-coral-t: #FFB19E;
+  --c-hero: linear-gradient(150deg, #3A2D52 0%, #25252B 62%);
+}
+.c-green { --c: var(--c-green); --cp: var(--c-green-p); --ct: var(--c-green-t); }
+.c-blue { --c: var(--c-blue); --cp: var(--c-blue-p); --ct: var(--c-blue-t); }
+.c-gold { --c: var(--c-gold); --cp: var(--c-gold-p); --ct: var(--c-gold-t); }
+.c-violet { --c: var(--c-violet); --cp: var(--c-violet-p); --ct: var(--c-violet-t); }
+.c-cyan { --c: var(--c-cyan); --cp: var(--c-cyan-p); --ct: var(--c-cyan-t); }
+.c-coral { --c: var(--c-coral); --cp: var(--c-coral-p); --ct: var(--c-coral-t); }
+
+/* a small coloured tile with an icon */
+.c-ic { flex: none; width: 44px; height: 44px; border-radius: 15px; background: var(--c); color: #fff; display: grid; place-items: center; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .13); } .c-ic .n-i { stroke-width: 2.1; } .c-ic.c-gold { color: #3B2700; }
+
+/* main button: an edge below it, and it goes down when you press */
+:is(.n, .n-shade) .n-btn:not(.q, .ok, .wait, :disabled) { background: var(--c-pop); color: var(--c-onpop); box-shadow: 0 4px 0 var(--c-edge); margin-bottom: 4px; font-weight: 700; transition: transform .16s var(--n-ease), box-shadow .16s var(--n-ease); }
+:is(.n, .n-shade) .n-btn:not(.q, .ok, .wait, :disabled):active { transform: translateY(4px); box-shadow: 0 0 0 var(--c-edge); transition-duration: .05s; }
+
+/* bottom menu: the page you are on lights up in its own colour */
+.n-nav button::before { content: ""; position: absolute; inset: 3px 6px; border-radius: 15px; background: var(--cp); transform: scale(.6); opacity: 0; transition: transform .3s cubic-bezier(.34, 1.56, .64, 1), opacity .16s; }
+.n-nav button.on::before { transform: none; opacity: 1; } .n-nav button::after { display: none; }
+.n-nav .n-i { position: relative; } .n-nav button { color: var(--n-ink3); } .n-nav button.on { color: var(--ct); }
+.n-nav button:nth-child(1) { --cp: var(--c-green-p); --ct: var(--c-green-t); } .n-nav button:nth-child(2) { --cp: var(--c-blue-p); --ct: var(--c-blue-t); }
+.n-nav button:nth-child(3) { --cp: var(--c-violet-p); --ct: var(--c-violet-t); } .n-nav button:nth-child(4) { --cp: var(--c-gold-p); --ct: var(--c-gold-t); }
+
+/* ---------- training dashboard ---------- */
+#ringSets { stroke: var(--c-green); } #ringRpe { stroke: var(--c-blue); } #ringExtras { stroke: var(--c-gold); }
+.n-week .n-leg > div:nth-child(1) .n-dot { background: var(--c-green) !important; } .n-week .n-leg > div:nth-child(2) .n-dot { background: var(--c-blue) !important; } .n-week .n-leg > div:nth-child(3) .n-dot { background: var(--c-gold) !important; }
+.n-tile > .n-i { width: 44px; height: 44px; padding: 11px; box-sizing: border-box; border-radius: 15px; background: var(--c, var(--n-tint)); color: var(--c-ink, #fff); stroke-width: 2; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .13); }
+#competitionsBtn { --c: var(--c-gold); --c-ink: #3B2700; } #teamShopBtn { --c: var(--c-coral); } #blockNotesBtn { --c: var(--c-blue); } #myGymBtn { --c: var(--c-violet); }
+:is(.n, .n-shade) .n-cal > .on:not(.now) { background: var(--c-green-p); color: var(--c-green-t); } .n-key i[style*="--n-tint"] { background: var(--c-green-p) !important; }
+.n-prog i { background: var(--c-green); } .n-n[data-on="1"], .n-burst { background: var(--c-green); }
+
+/* ---------- progress ---------- */
+.n-bars i { background: var(--c-violet-p); } .n-bars .last i { background: var(--c-violet); }
