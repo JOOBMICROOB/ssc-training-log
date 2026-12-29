@@ -132,6 +132,13 @@ export function setReps(st: { repsDone?: number | null; targetReps?: string }): 
   return m ? parseInt(m[0], 10) : NaN;
 }
 
+type SetFacts = { weightKg?: number | null; prefill?: boolean; failed?: boolean; done?: boolean; repsDone?: number | null };
+/** A set the athlete marked "not done": 0 reps and no load. It is settled (nothing left to fill
+ *  in, no RPE), but it never counts as logged: not for the week, the streak or the volume. */
+export const setNotDone = (st: SetFacts): boolean => st.repsDone === 0 && st.weightKg == null && !st.failed && !st.done;
+/** Really logged by the athlete: a load they confirmed, a failed attempt, a timed set or reps. */
+export const setLogged = (st: SetFacts): boolean => (st.weightKg != null && !st.prefill) || !!st.failed || !!st.done || (st.repsDone != null && !setNotDone(st));
+
 // --- merged (concrete) session ----------------------------------------------
 
 export type LoggedSet = SetTemplate & {
@@ -312,7 +319,7 @@ export function getSession(template: WeekTemplate, logs: ProgramLogs, date: stri
           // Athlete-logged = a real weight they confirmed (not a coach prefill), a
           // failed attempt, a timed set marked done, or an AMRAP set's reps. Coach
           // prefills don't count.
-          if ((weightKg != null && !prefill) || failed || done || repsDone != null) loggedCount++;
+          if (setLogged({ weightKg, prefill, failed, done, repsDone })) loggedCount++;
           if (st.requiresRpe) {
             rpeRequired++;
             if (rpe != null) rpeLogged++;
@@ -388,7 +395,7 @@ export function getSession(template: WeekTemplate, logs: ProgramLogs, date: stri
           competition: ex.competition ?? isCompLift(ex.name, ex.mainLift),
           sets,
           setCount: sets.length,
-          loggedCount: sets.filter((s) => (s.weightKg != null && !s.prefill) || s.failed || s.done || s.repsDone != null).length,
+          loggedCount: sets.filter(setLogged).length,
           lastWeekLabel,
           skipped: (() => { const sk = dayLog.skipped?.[`${kp}${ei}`]; return sk && !sk.off ? { reason: sk.reason } : null; })(),
         };
@@ -580,13 +587,13 @@ export function getMonth(
 
 /**
  * What still has to be logged before a session can be confirmed. An exercise the
- * athlete marked "not done" is settled, so its sets and RPEs don't count as open —
+ * athlete marked "not done" is settled (a single set too), so its sets and RPEs don't count as open —
  * otherwise a session with a skipped exercise could never be finished. `sets` is how
  * many sets there are to log at all (0 = everything was skipped).
  */
 export function openWork(s: Session): { sets: number; setsLeft: number; rpeLeft: number } {
-  const sets = s.exercises.filter((e) => !e.skipped).flatMap((e) => e.sets);
-  const logged = sets.filter((st) => (st.weightKg != null && !st.prefill) || st.failed || st.done || st.repsDone != null).length;
+  const sets = s.exercises.filter((e) => !e.skipped).flatMap((e) => e.sets).filter((st) => !setNotDone(st));
+  const logged = sets.filter(setLogged).length;
   const rpeLeft = sets.filter((st) => st.requiresRpe && st.rpe == null && !st.failed).length;
   return { sets: sets.length, setsLeft: sets.length - logged, rpeLeft };
 }
@@ -601,5 +608,5 @@ export function plannedRpe(goal?: string): number | null {
 /** The sets that only miss their RPE (the same ones `openWork` counts), with what the coach asked. */
 export function openRpes(s: Session): { key: string; name: string; goal: string; rpe: number | null }[] {
   return s.exercises.filter((e) => !e.skipped).flatMap((e) =>
-    e.sets.filter((st) => st.requiresRpe && st.rpe == null && !st.failed).map((st) => ({ key: st.key, name: e.name, goal: st.targetRpe, rpe: plannedRpe(st.targetRpe) })));
+    e.sets.filter((st) => st.requiresRpe && st.rpe == null && !st.failed && !setNotDone(st)).map((st) => ({ key: st.key, name: e.name, goal: st.targetRpe, rpe: plannedRpe(st.targetRpe) })));
 }

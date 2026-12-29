@@ -7,7 +7,6 @@ import {
   getGyms,
   getDashboardModel,
   getMonthFor,
-  submitCheckin,
   subscribeDashboard,
   athleteVisibleNotes,
   sendNoteToCoach,
@@ -15,7 +14,6 @@ import {
   setCompTotal,
   setPrBaseline,
   IPF_CLASSES,
-  type CheckinScores,
   type DashboardData,
   type DashboardModel,
 } from "../../lib/data/athleteData";
@@ -25,32 +23,23 @@ import { miniChart } from "./weight/miniChart";
 import { logWithConfirm } from "./bwLog";
 import { lookName, openAppearance } from "./appearance";
 import { icon } from "./icons";
-import { sessionPhoto } from "./sessionPhoto";
+import { turnSessionPhoto } from "./sessionPhoto";
 import { meetAhead, meetCountdown, meetDays, meetIsOver } from "../../lib/data/meets";
 import { soft, softDate } from "./softText";
-import { openSheet, closeSheet, fillSheet, pop } from "./motion";
+import { openSheet, closeSheet, fillSheet, pop, reducedMotion } from "./motion";
 import { enablePush, pushPermission, pushSupported } from "../../lib/push/push";
 import { showToast } from "./toast";
+import { renderExternals, wireExternals } from "./externalsSheet";
 import { cachedModules } from "../../lib/nutrition/access";
 
 /**
  * Makes the injected 2a dashboard interactive:
  *  - renders computed adherence (ring, %, extras, detail),
- *  - the weekly check-in modal (7 sliders) — feeds the adherence extra, resets weekly,
+ *  - "Weekly check-in" (externalsSheet.ts): the weekly word to the coach, feeds the adherence extra,
  *  - the bodyweight card: sparkline from the last three months, daily log (with a
  *    same-day overwrite confirm), and tap-to-open the weight page.
  * Everything reads/writes the athlete data service, so it persists on the device.
  */
-
-const SLIDERS: { key: keyof CheckinScores; label: string }[] = [
-  { key: "training", label: "Training" },
-  { key: "sleep", label: "Sleep" },
-  { key: "nutrition", label: "Nutrition" },
-  { key: "stress", label: "Stress" },
-  { key: "overall", label: "Overall feeling" },
-  { key: "motivation", label: "Motivation" },
-  { key: "pain", label: "Pain / aches" },
-];
 
 function setText(host: HTMLElement, id: string, value: string) {
   const el = host.querySelector<HTMLElement>(`#${id}`);
@@ -58,7 +47,7 @@ function setText(host: HTMLElement, id: string, value: string) {
 }
 
 function prRowHtml(p: { lift: string; key?: string; value: string; date: string; delta: string }): string {
-  return `<button data-lift="${p.key ?? ""}" class="n-row n-num"><span class="t"><b>${soft(p.lift)}</b><span class="n-s">${softDate(p.date)}</span></span><span class="v"><span data-pr-value>${p.value}</span> kg</span><span class="d n-good">${p.delta}</span></button>`;
+  return `<button data-lift="${p.key ?? ""}" class="n-row n-num"><span class="t"><b>${soft(p.lift)}</b><span class="n-s">${softDate(p.date)}</span></span><span class="v"><span data-pr-value>${p.value}</span> kg</span><span class="d n-good">${p.delta === `+${p.value}` ? "" : p.delta}</span></button>`;
 }
 
 const NOTE_MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -84,6 +73,21 @@ function renderSentNotes(host: HTMLElement, model: DashboardModel) {
     .join("");
 }
 
+const chartOf = new WeakMap<Element, string>(); // what is drawn, so an update elsewhere leaves the graph alone
+/** The graph draws itself once, the first time it comes into view. */
+function drawOnSight(svg: Element | null): () => void {
+  if (!svg || typeof IntersectionObserver !== "function" || reducedMotion()) return () => {};
+  const io = new IntersectionObserver((seen) => {
+    if (!seen.some((x) => x.isIntersecting)) return;
+    io.disconnect();
+    svg.classList.replace("wait", "in");
+    setTimeout(() => svg.classList.remove("in"), 1200);
+  }, { threshold: 0.4 });
+  svg.classList.add("wait");
+  io.observe(svg);
+  return () => io.disconnect();
+}
+
 function applyModel(host: HTMLElement, model: DashboardModel) {
   const a = model.adherence;
   setText(host, "adPercent", a.percent);
@@ -97,7 +101,6 @@ function applyModel(host: HTMLElement, model: DashboardModel) {
     ring?.setAttribute("opacity", parseFloat(dash) > 0 ? "1" : "0"); // a round cap would leave a dot at 0
   }
   setText(host, "adDetail", `${a.detailLine1}. ${a.detailLine2}.`);
-  setText(host, "checkinStatus", softDate(soft(model.checkinStatus).replace("Submitted ✓", "Submitted, thank you").replace(" · ", " ")));
 
   // "Your coach" card — the athlete's real (owning) coach, stamped onto their data
   // by that coach's console. Noa keeps her photo; other coaches show initials.
@@ -133,7 +136,10 @@ function applyModel(host: HTMLElement, model: DashboardModel) {
 
   // Bodyweight card
   const svg = host.querySelector("#bwSvg");
-  if (svg) svg.innerHTML = miniChart(model.bwEntries ?? [], localIso());
+  if (svg) {
+    const html = miniChart(model.bwEntries ?? [], localIso(), model.weekStartsOn ?? 1, model.publishedWeeks);
+    if (chartOf.get(svg) !== html) { svg.innerHTML = html; chartOf.set(svg, html); }
+  }
   const lastKg = model.bwEntries?.at(-1)?.kg;
   setText(host, "bwValue", lastKg == null ? "–" : `${fmtKg(lastKg)} kg`);
   setText(host, "bwClass2", model.bodyweight.classLabel);
@@ -158,7 +164,7 @@ function applyModel(host: HTMLElement, model: DashboardModel) {
         const d = new Date(next.date + "T00:00:00");
         const when = `${d.getDate()}/${d.getMonth() + 1}`;
         el.style.display = "inline-flex";
-        el.textContent = `${next.type === "vacation" ? "🌴" : "★"} ${next.title} · ${when}`;
+        el.innerHTML = `${icon(next.type === "vacation" ? "sun" : "cal")}<span>${escapeHtml(next.title)}, ${when}</span>`;
       } else {
         el.style.display = "none";
       }
@@ -172,7 +178,7 @@ function applyModel(host: HTMLElement, model: DashboardModel) {
     const { done, rest } = model.todayCard;
     const hero = host.querySelector<HTMLElement>("#nextSessionBtn");
     hero?.classList.toggle("done", done);
-    if (hero) hero.style.backgroundImage = `url(${sessionPhoto()})`; // the same value again does not reload it
+    if (hero && !hero.style.getPropertyValue("--photo")) hero.style.setProperty("--photo", `url(${turnSessionPhoto()})`); // the next photo every time this page opens, not with every sync
     const ic = host.querySelector<HTMLElement>("#nextIcon");
     if (ic) ic.innerHTML = icon(done ? "check" : rest ? "moon" : "go");
   }
@@ -183,13 +189,13 @@ function applyModel(host: HTMLElement, model: DashboardModel) {
   }
 
   setText(host, "tileAgeVal", model.athlete.age || "—");
-  setText(host, "tileGoalVal", model.athlete.goalClass || "—");
+  setText(host, "tileGoalVal", soft(model.athlete.goalClass).replace(/KG$/, "kg") || "—");
   setText(host, "tileBwVal", model.bodyweightAvg4w); // 4-week average, not editable
   setText(host, "tileTaVal", model.athlete.trainingAge || "—");
 
   // Records derived from the training log.
   setText(host, "gymTotalVal", model.totals.gym);
-  setText(host, "gymDeltaVal", model.totals.gymDelta);
+  setText(host, "gymDeltaVal", model.totals.gymDelta.startsWith(`+${model.totals.gym} `) ? "" : model.totals.gymDelta); // no starting numbers: nothing to compare with
   setText(host, "compTotalVal", model.totals.comp);
   setText(host, "compNoteVal", model.totals.compNote);
   setText(host, "glCurVal", model.gl.current);
@@ -203,7 +209,9 @@ function applyModel(host: HTMLElement, model: DashboardModel) {
   const streakBadge = host.querySelector<HTMLElement>("#streakBadge");
   if (streakBadge) {
     if (model.streak > 0) {
-      streakBadge.style.display = "";
+      streakBadge.style.display = "flex";
+      const flame = streakBadge.querySelector("#streakIcon");
+      if (flame && !flame.firstChild) flame.innerHTML = icon("flame");
       streakBadge.title = `${model.streak} training days in a row. Rest days are safe, and so is one missed session per two weeks.`;
       const num = streakBadge.querySelector("#streakNum");
       if (num) num.textContent = String(model.streak);
@@ -603,53 +611,6 @@ function setupTileEditing(host: HTMLElement, athleteId: string) {
   });
 }
 
-function buildModal(model: DashboardModel): {
-  root: HTMLDivElement;
-  open: () => void;
-  onSubmit: (cb: (scores: CheckinScores, note: string) => void) => void;
-} {
-  const scores = model.checkin.scores;
-  const rows = SLIDERS.map(
-    ({ key, label }) => `<label class="n-slide" style="display:block"><div><span>${label}</span><b data-v="${key}" class="n-num">${scores[key]}</b></div>
-        <input type="range" min="0" max="10" value="${scores[key]}" data-k="${key}"></label>`,
-  ).join("");
-
-  const root = document.createElement("div");
-  root.className = "n-shade";
-  root.innerHTML = `<div class="n-sheet">
-      <div class="n-head"><h2>Weekly check-in</h2><button data-close class="n-round" aria-label="Close">${icon("x")}</button></div>
-      <p class="n-lead">How was your week? Slide from 0 to 10.</p>
-      ${rows}
-      <textarea data-note class="n-field" placeholder="Anything else for your coach" style="margin:20px 0 12px">${escapeHtml(model.checkin.note)}</textarea>
-      <button data-submit class="n-btn">Send check-in</button>
-    </div>`;
-
-  const close = () => closeSheet(root);
-  root.querySelector<HTMLElement>("[data-close]")?.addEventListener("click", close);
-  root.addEventListener("click", (e) => {
-    if (e.target === root) close();
-  });
-  root.querySelectorAll<HTMLInputElement>("input[type=range]").forEach((s) => {
-    s.addEventListener("input", () => {
-      const badge = root.querySelector<HTMLElement>(`[data-v="${s.dataset.k}"]`);
-      if (badge) badge.textContent = s.value;
-    });
-  });
-
-  let submitCb: (scores: CheckinScores, note: string) => void = () => {};
-  root.querySelector<HTMLElement>("[data-submit]")?.addEventListener("click", () => {
-    const collected = {} as CheckinScores;
-    root.querySelectorAll<HTMLInputElement>("input[type=range]").forEach((s) => {
-      collected[s.dataset.k as keyof CheckinScores] = Number(s.value);
-    });
-    const note = root.querySelector<HTMLTextAreaElement>("[data-note]")?.value ?? "";
-    submitCb(collected, note);
-    close();
-  });
-
-  return { root, open: () => openSheet(root), onSubmit: (cb) => (submitCb = cb) };
-}
-
 export function wireDashboard(
   host: HTMLElement,
   athleteId: string,
@@ -659,10 +620,8 @@ export function wireDashboard(
 ): () => void {
   applyModel(host, getDashboardModel(athleteId));
 
-  const modal = buildModal(getDashboardModel(athleteId));
-  document.body.appendChild(modal.root);
-  modal.onSubmit((scores, note) => { submitCheckin(athleteId, scores, note); const st = host.querySelector("#checkinStatus"); if (st) pop(st, 0.9); });
-  host.querySelector<HTMLElement>("#checkinBtn")?.addEventListener("click", modal.open);
+  const ext = host.querySelector<HTMLElement>("#externals");
+  if (ext) wireExternals(ext, athleteId);
 
   // Next-session card opens the training screen.
   host.querySelector<HTMLElement>("#nextSessionBtn")?.addEventListener("click", onOpenTraining);
@@ -731,10 +690,11 @@ export function wireDashboard(
   // Friendly one-time nudge to add a profile picture (only if they have none).
   const unAvatarPrompt = unDataNotice || loomShown ? undefined : maybeAvatarPrompt(athleteId, !!getDashboardModel(athleteId).athlete.avatar);
 
-  const unsub = subscribeDashboard(() => { applyModel(host, getDashboardModel(athleteId)); unBlockTile.refresh(); maybeLoomNotice(athleteId); });
+  const offChart = drawOnSight(host.querySelector("#bwSvg"));
+  const unsub = subscribeDashboard(() => { applyModel(host, getDashboardModel(athleteId)); if (ext) renderExternals(ext, athleteId); unBlockTile.refresh(); maybeLoomNotice(athleteId); });
   return () => {
     unsub();
-    modal.root.remove();
+    offChart();
     unThemeWidget();
     unCalWidget();
     unAvatarPrompt?.();

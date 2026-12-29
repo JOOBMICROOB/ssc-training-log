@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
 import { removeWeighIn, saveWeighIn } from "../../../lib/data/athleteData";
 import { meetCountdown } from "../../../lib/data/meets";
-import { addDays, kgText, longDate, shortDate, signed } from "../../../lib/nutrition/calc";
-import { avg7, changeOver, classOutlook, monthlyAverages, trendSeries, weeklyAverages, weeklyRate, type Weigh } from "../../../lib/nutrition/weight";
+import { kgText, shortDate, signed } from "../../../lib/nutrition/calc";
+import { avg7, classOutlook, firstPeriod, monthlyAverages, periodDays, periodText, periodsFor, trendSeries, weeklyAverages, weeklyRate, type Period, type TrainingBlock, type Weigh } from "../../../lib/nutrition/weight";
 import { Empty, I, Num, Seg, Sheet, SheetHead, TrendChart, type Mark } from "../nutrition/ui";
 
 /**
@@ -13,27 +13,27 @@ export type WeightData = {
   athleteId: string; today: string; weights: Weigh[];
   classLimit: number | null; className: string; meet: { name: string; date: string } | null;
   goal: { kg?: number | null; by?: string | null } | null; // from the nutrition plan
-  startsOn: number; // first day of the week
+  startsOn: number; // first day of the training week
+  blocks: TrainingBlock[];
   say: (text: string, undo?: () => void) => void;
 };
-type Range = "28" | "91" | "182" | "all";
 
 /** Weight as a line, not as a number to worry about: the 7-day average leads everywhere. */
 export function WeightView({ w: n }: { w: WeightData }) {
-  const { weights: w, classLimit, className, meet, goal } = n, [range, setRange] = useState<Range>("91"), [weigh, setWeigh] = useState<string | null>(null), [per, setPer] = useState<"week" | "month">("week"), [all, setAll] = useState(false);
+  const { weights: w, classLimit, className, meet, goal } = n, [picked, setRange] = useState<Period | null>(null), [weigh, setWeigh] = useState<string | null>(null), [per, setPer] = useState<"week" | "month">("week"), [all, setAll] = useState(false);
   const now = w.length ? avg7(w, n.today) ?? avg7(w, w[w.length - 1].date) : null, rate = weeklyRate(w, n.today);
-  const from = w.length ? (range === "all" ? w[0].date : [addDays(n.today, 1 - +range), w[0].date].sort()[1]) : n.today, points = useMemo(() => trendSeries(w, from, n.today), [w, from, n.today]);
+  const periods = periodsFor(n), range = picked && periods.some(([p]) => p === picked) ? picked : firstPeriod(w, n), { from, to } = periodDays(range, w, n), points = useMemo(() => trendSeries(w, from, to, n.today), [w, from, to, n.today]);
   const marks: Mark[] = [...(classLimit ? [{ value: classLimit, label: `${className}`, strong: true }] : []), ...(goal?.kg && goal.kg !== classLimit ? [{ value: +goal.kg, label: `Goal ${kgText(+goal.kg)}` }] : [])];
-  const change = changeOver(w, from, n.today), rows = (per === "week" ? weeklyAverages(w, n.startsOn) : monthlyAverages(w)).reverse(), look = meet && classLimit ? classOutlook(w, classLimit, meet.date, n.today) : null, today = w.find((x) => x.date === n.today);
+  const rows = (per === "week" ? weeklyAverages(w, n.startsOn) : monthlyAverages(w)).reverse(), look = meet && classLimit ? classOutlook(w, classLimit, meet.date, n.today) : null, today = w.find((x) => x.date === n.today);
   if (!w.length) return <><Empty ic="scale" tone="blue" title="No weigh-ins yet"><p>Weigh a few mornings a week. One number says little, the average says a lot.</p><button className="n-btn" onClick={() => setWeigh(n.today)}>Log weight</button></Empty>{weigh && <WeighSheet w={n} date={weigh} onClose={() => setWeigh(null)} />}</>;
   return <>
     <div className="nu-hero n-between n-num" style={{ marginTop: 12, alignItems: "flex-end" }}>
       <div><div className="n-big" style={{ fontSize: 40 }}>{now == null ? "—" : kgText(now)} <small style={{ fontSize: 17, fontWeight: 500 }}>kg</small></div><span className="n-s">7-day average{today ? `, ${kgText(today.kg)} today` : ""}</span></div>
       <div style={{ textAlign: "right" }}><b style={{ fontWeight: 600 }}>{rate == null || now == null ? "" : `${signed((rate / now) * 100)}%`}</b><br /><span className="n-s">{rate == null ? "Trend after 2 weeks" : "a week"}</span></div>
     </div>
-    <TrendChart points={points} marks={marks} fmt={(v) => `${kgText(v)} kg`} />
-    <Seg label="Period" value={range} options={[["28", "4 weeks"], ["91", "3 months"], ["182", "6 months"], ["all", "All"]]} onPick={setRange} style={{ margin: "14px 0 12px" }} />
-    {change != null && <p className="n-s n-num" style={{ marginBottom: 14 }}>{signed(change)} kg between {longDate(from)} and now.</p>}
+    <TrendChart zoom={range} points={points} marks={marks} fmt={(v) => `${kgText(v)} kg`} />
+    <Seg label="Period" value={range} options={periods} onPick={setRange} style={{ margin: "14px 0 12px" }} />
+    <p className="n-s n-num" style={{ minHeight: 19, marginBottom: 14 }}>{periodText(range, w, n)}</p>
     <button className={today ? "n-btn q" : "n-btn"} onClick={() => setWeigh(n.today)}>{today ? "Change today's weight" : "Log weight"}</button>
 
     {(classLimit || goal?.kg) && now != null && <div className="n-sec"><div className="n-head"><h2>{look ? meet!.name : "Where you stand"}</h2>{look && <span className="n-s n-num">{meetCountdown(meet!, n.today)}</span>}</div>

@@ -132,7 +132,7 @@ export async function showShareSheet(athleteId: string, date: string) {
     const file = fileFor(current);
     if (nav.canShare?.({ files: [file] })) {
       try {
-        await nav.share({ files: [file], title: "Session complete", text: "Session done — trained with Specific Strength Coaching." });
+        await nav.share({ files: [file], title: "Session complete", text: "Session done with Specific Strength Coaching." });
       } catch {
         /* user cancelled */
       }

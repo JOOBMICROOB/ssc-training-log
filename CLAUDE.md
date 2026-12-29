@@ -72,7 +72,8 @@ athletes are Dutch.
 - The coach's `app_state` row holds every program: write it only through `writeCoachRow`
   (`coachProgramSync.ts`), which queues the writes so two never undo each other.
 - Bodyweight: the page (`src/app/athlete/weight/`) shows and corrects every weigh-in; write only with
-  `logBodyweight` / `saveWeighIn` / `removeWeighIn` (a removed day leaves a tombstone in `bwRemoved`).
+  `logBodyweight` / `saveWeighIn` / `removeWeighIn` (a removed day leaves a tombstone in `bwRemoved`). The graph has the rhythm of the training: this week /
+  this block / from start (`periodDays`, `firstPeriod` in `lib/nutrition/weight.ts`), the same for athlete, Home and coach.
 - Finishing a session with open RPEs: `rateAsPlanned` fills in the coach's RPE (a range = its middle), only
   where the athlete rated nothing.
 - Day streak: the rules are in `lib/calc/streak.ts` (pure, tested), worked out from the logs and never stored. Half a
@@ -80,6 +81,15 @@ athletes are Dutch.
 - Look of the athlete app: `src/app/athlete/appearance.ts` (light / dark / automatic + one accent colour each,
   `data-mode` / `data-accent` on `<html>`), colours in `look.css`, `color.css`, `accents.css`. Blue is the
   default and is marked as such.
+- Bottom menu: one component for Training and Nutrition (`NavBar.tsx`); Training has Home, Training, Progress, Weight (block notes open from the block's name
+  at the top and from the tile on Home); its distance to the bottom edge is `--nav-b`.
+- Motion lives in `motion.ts`: call `pageOut` right before another page is shown and `screenIn` after it; rows of choices
+  (`.n-seg`, `.n-days`) glide by themselves. Behind every popup the page is slightly blurred (`::before` of `.n-shade` / `.cc-modal-scrim`). Only transform / opacity, nothing with reduced motion.
+- Numbers in the training log (RPE, reps, session RPE, pain) are chosen on one ruler: `slider.ts`; the range for reps follows from the
+  prescription (`repsSpan`). A single set marked "Not done" = 0 reps without a load: always ask `setLogged` / `setNotDone`
+  (`program.ts`, repeated in `pushes.ts`), so it is settled but never counts for the week, streak or volume.
+- Photos of "Today's session" (`sessionPhoto.ts`): another one at every visit. The repo is public: only pictures in which every face
+  is already unrecognisable in the file itself, by one light even blur (Noa wants no blurred patches), without metadata.
 - Meet names are the official ones: never translate or shorten them (`lib/data/meets.ts`).
 - Roles: only the SQL editor can make a coach / nutritionist (migration 0020).
 - The coach console is a lazy chunk (`App.tsx`); `public/sw.js` stores the page together
@@ -97,6 +107,10 @@ athletes are Dutch.
   dragging on a phone except `OrderList.tsx` (the order of a session): whatever drags needs a button too. On Program only the weeks
   and days sit above the training, the rest is behind one button. Private notes / to-dos / archived athletes go through
   `coachPrivate.ts` (table `coach_private`, 0026), never through `app_state`: other coaches can read that.
+- "Externals" (what plays outside training) took the place of the slider check-in: `lib/program/externals.ts` (one report per week,
+  no topics = all normal), athlete `externalsSheet.ts` ("Weekly check-in", on Home under today's session, above it with "Due …" in the last three days of the athlete's training week: `checkinDue`), coach `ExternalsView.tsx`. Sending also sets `checkin.weekStart/submitted`
+  (adherence, reminder push). It never changes a program. Coaches without Nutrition get averages of sleep, stress and recovery only
+  through `nutri_recovery` (0027); what the daily check-in asks is not asked twice (`setCovered`).
 - supabase-js does not throw: a failed read or save comes back as `error`. Always check it.
 
 ## Nutrition module (docs/nutrition/)

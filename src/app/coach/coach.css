@@ -333,26 +333,16 @@
   border-radius: var(--radius);
   background: var(--surface);
 }
-.cc-checkin-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 9px;
-}
-.cc-checkin-row .cc-ck-lab {
-  width: 78px;
-  font: 400 12.5px/1 var(--font-body);
-  color: var(--muted);
-}
-.cc-checkin-row .cc-bar-track {
-  flex: 1 1 0%;
-}
-.cc-checkin-row .cc-ck-val {
-  width: 36px;
-  text-align: right;
-  font: 600 13.5px/1 var(--font-heading);
-  color: var(--navy);
-}
+/* outside training (ExternalsView.tsx): amber = the athlete says something plays, quiet = all normal */
+.cc-ext:not(:empty) { display: grid; gap: 6px; margin-top: 12px; }
+.cc-ext-line { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; padding: 11px 15px; border-radius: 15px; background: var(--n-soft); font: 400 14px/1.4 var(--n-f); color: var(--n-ink2); }
+.cc-panel .cc-ext-line { margin-top: 8px; }
+.cc-ext-line .t { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; } .cc-ext-line b { font-weight: 600; } .cc-ext-line small { font-size: 13px; color: var(--n-ink3); }
+.cc-ext-line q { display: block; color: var(--n-ink); } .cc-ext-line .cc-mini { flex: none; }
+.cc-ext-line[data-kind="some"] { background: var(--n-warnbg); } .cc-ext-line[data-kind="some"] b, .cc-ext-rec .low { color: var(--n-warn); }
+.cc-ext-line[data-kind="ok"] b { color: var(--n-good); font-weight: 500; }
+.cc-ext-rec .t { display: flex; flex-wrap: wrap; gap: 0 16px; } .cc-ext-rec b { font-weight: 500; }
+.cc-person .cc-ext-new { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 13px/1.4 var(--n-f); color: var(--n-warn); }
 
 /* toggle switch */
 .cc-switch {
@@ -1503,9 +1493,10 @@
 /* ---- intensity progression modal ---- */
 .cc-modal-scrim {
   position: fixed; inset: 0; z-index: 1000;
-  background: rgba(20, 36, 52, 0.42);
+  background: rgba(20, 36, 52, 0.36);
   display: grid; place-items: center; padding: 20px;
 }
+.cc-modal-scrim::before, .cc-wkd-shade::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; -webkit-backdrop-filter: blur(2.5px); backdrop-filter: blur(2.5px); }
 .cc-modal {
   width: min(94vw, 460px);
   background: var(--paper, #fff);

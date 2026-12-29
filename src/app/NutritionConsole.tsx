@@ -152,7 +152,7 @@ export function NutritionConsole({ session, rights, onSignOut }: { session: Coac
                     readOnly
                   />
                 ) : (
-                  <AthletePanels key={selected.athleteId} client={selected} interactiveBw />
+                  <AthletePanels key={selected.athleteId} client={selected} interactiveBw readOnly />
                 )}
               </>
             )}

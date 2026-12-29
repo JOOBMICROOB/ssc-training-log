@@ -37,13 +37,6 @@
 /* main button: the bright colour, flat */
 :is(.n, .n-shade) .n-btn:not(.q, .ok, .wait, :disabled) { background: var(--c-pop); color: var(--c-onpop); }
 
-/* bottom menu: the page you are on lights up in its own colour */
-.n-nav button::before { content: ""; position: absolute; inset: 3px 6px; border-radius: 15px; background: var(--cp); transform: scale(.6); opacity: 0; transition: transform .3s cubic-bezier(.34, 1.56, .64, 1), opacity .16s; }
-.n-nav button.on::before { transform: none; opacity: 1; } .n-nav button::after { display: none; }
-.n-nav .n-i { position: relative; } .n-nav button { color: var(--n-ink3); } .n-nav button.on { color: var(--ct); }
-.n-nav button:nth-child(1) { --cp: var(--c-green-p); --ct: var(--c-green-t); } .n-nav button:nth-child(2) { --cp: var(--c-blue-p); --ct: var(--c-blue-t); }
-.n-nav button:nth-child(3) { --cp: var(--c-violet-p); --ct: var(--c-violet-t); } .n-nav button:nth-child(4) { --cp: var(--c-gold-p); --ct: var(--c-gold-t); }
-
 /* ---------- training dashboard ---------- */
 #ringSets { stroke: var(--c-green); } #ringRpe { stroke: var(--c-blue); } #ringExtras { stroke: var(--c-gold); }
 .n-week .n-leg > div:nth-child(1) .n-dot { background: var(--c-green) !important; } .n-week .n-leg > div:nth-child(2) .n-dot { background: var(--c-blue) !important; } .n-week .n-leg > div:nth-child(3) .n-dot { background: var(--c-gold) !important; }

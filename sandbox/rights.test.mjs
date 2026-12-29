@@ -43,6 +43,14 @@ describe("the diary", () => {
     await refused(put("NUTRI", "NUTRI"));
     await refused(as(null, "select * from coach_private"));
   });
+  it("a strength coach gets the average sleep, stress and recovery of their own athletes, and nothing more", async () => {
+    const from = (await rows("LENA", "select (current_date - 6)::text as d"))[0].d, ask = async (who, of) => (await rows(who, "select * from nutri_recovery($1, $2)", [id.get(of), from]))[0];
+    const own = await ask("TRAIN", "YUNA");
+    expect(Object.keys(own).sort()).toEqual(["days", "recovery", "sleep", "sleep_hours", "stress"]); // no food, no weight
+    expect((await ask("HEAD", "LENA")).days).toBeGreaterThan(0);
+    for (const [who, of] of [["TRAIN", "LENA"], ["HEAD", "YUNA"], ["LENA", "MILAN"], ["FOOD", "OSCAR"], ["HEAD", "TESS"]]) expect(await ask(who, of)).toMatchObject({ days: 0, sleep: null, stress: null, recovery: null, sleep_hours: null });
+    await refused(as(null, "select * from nutri_recovery($1, $2)", [id.get("LENA"), from]));
+  });
   it("without the Nutrition module nothing can be added", async () => { await refused(addEntry("TESS", "TESS")); });
   it("a nutrition coach reads their own and shared athletes, and can't write for them", async () => {
     expect(await count("HEAD", "nutri_entries", "LENA")).toBeGreaterThan(300);

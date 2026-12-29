@@ -69,7 +69,7 @@ export function CheckinForm({ date, had, onClose }: { date: string; had: Answers
       <div className="nu-top"><h2>Daily check-in</h2><button className="n-round" aria-label="Close" onClick={leave}><I n="x" /></button></div>
       <form className="nu-form" onSubmit={(e) => { e.preventDefault(); if (wrong) return; const { ...checkin } = v; close(() => { n.store.setDay(date, { checkin }); n.say("Check-in saved"); }); }}>
         <div className="n-view">
-          <p className="n-s">{dayName(date, n.today)}, {longDate(date)}. Skip what doesn't apply.</p>
+          <p className="n-s">{dayName(date, n.today)}, {longDate(date)}. Skip what doesn't apply. Your strength coach only sees your average sleep, stress and recovery.</p>
           {GROUPS.map((g) => ({ ...g, fields: g.fields.filter((f) => asked.includes(f)) })).filter((g) => g.fields.length).map((g) => <section key={g.title} className="nu-group"><h3 className="n-sub">{g.title}</h3>{g.sub && <p className="n-s">{g.sub}</p>}{g.fields.length > 1 && !g.fields.some((f) => CHECKIN[f].pick === "row") ? <div className="nu-grid">{g.fields.map(field)}</div> : g.title === "Sleep and recovery" ? <><div className="nu-grid">{g.fields.filter((f) => !CHECKIN[f].pick).map(field)}</div>{g.fields.filter((f) => CHECKIN[f].pick).map(field)}</> : g.fields.map(field)}</section>)}
         </div>
         <div className="nu-dock">{wrong && <p className="nu-warn" role="alert" style={{ margin: "0 0 10px" }}>{CHECKIN[wrong].name}: this number can't be right.</p>}<button className="n-btn" disabled={!!wrong || !changed}>Save check-in</button></div>

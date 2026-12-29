@@ -7,6 +7,7 @@ import type { Own } from "../../../lib/nutrition/own";
 import { trainingSide, type TrainingSide } from "../../../lib/nutrition/training";
 import { DEFAULT_MEALS, type DayType, type Entry, type Guide, type Item, type MealPlan, type MealSlot, type Plan, type SettingsData, type Targets } from "../../../lib/nutrition/types";
 import type { Undo } from "./ui";
+import { setCovered } from "../externalsSheet";
 
 /** Everything the Nutrition screens share, worked out once per change. */
 export type Nutri = Pick<Own, "store" | "foods" | "library"> & {
@@ -45,6 +46,9 @@ export function useNutriState(own: Own, athleteId: string, userId: string): { nu
     for (const l of byDay.values()) l.sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name));
     return { entries, byDay, totals: totalsByDay(entries), days: new Map(store.all("nutri_days").map((d) => [d.date, d])), plans: store.all("nutri_plans").filter((p) => !p.deleted), settings: store.get("nutri_settings", userId)?.data ?? {}, checkinOn: !!store.get("nutri_settings", userId)?.checkin_on, guide: store.get("nutri_settings", userId)?.coach ?? {} };
   }, [store, v, userId]);
+  // Sleep and stress are not asked again on the Training side while they are in the daily check-in.
+  const off = base.guide.checkin?.off ?? [], covers = base.checkinOn ? [...(off.includes("sleep") ? [] : ["sleep" as const]), ...(off.includes("stress") ? [] : ["stress" as const])] : [];
+  useEffect(() => setCovered(athleteId, covers), [athleteId, covers.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   const mealPlans = useMemo(() => sortPlans(store.all("nutri_meal_plans").filter((p) => !p.deleted)).map((p) => freshPlan(p, (id) => foods.get(id))), [store, foods, v, fv]);
   const nutri = useMemo((): Nutri => {
     const say = (text: string, undo?: () => void) => setUndo({ text, undo, id: Date.now() + Math.random() });

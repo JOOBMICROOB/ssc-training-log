@@ -8,6 +8,7 @@ import { Avatar } from "./Avatar";
 import { COACHES, setCoach, getAthleteUserId } from "./coachData";
 import type { ClientRow } from "./coachData";
 import { soft } from "../athlete/softText";
+import { ExternalsHistory } from "./ExternalsView";
 
 /**
  * Program & Planner → 1 · Athlete. The athlete's full profile for the coach:
@@ -384,13 +385,12 @@ function SharePanel({ client, coachUserId, onRosterChange }: { client: ClientRow
  * The athlete's training variables as a grid of panels — reused both on the
  * profile page and inside the Client Board's expanded row so they read the same.
  */
-export function AthletePanels({ client, interactiveBw = true }: { client: ClientRow; interactiveBw?: boolean }) {
+export function AthletePanels({ client, interactiveBw = true, readOnly = false }: { client: ClientRow; interactiveBw?: boolean; readOnly?: boolean }) {
   const athleteId = client.athleteId;
   const live = client.live;
   const m = getDashboardModel(athleteId);
   const history = live ? m.adherenceHistory.slice(-10) : [];
   const latest = live ? latestSession(athleteId) : null;
-  const scores = client.checkin;
   // Tap a bodyweight point → popup with weight, date and (for new weigh-ins) time.
   const [bwTip, setBwTip] = useState<{ x: number; y: number; kg: string; date: string; at?: number } | null>(null);
   const onBwClick = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -464,15 +464,7 @@ export function AthletePanels({ client, interactiveBw = true }: { client: Client
           <BwLogList athleteId={athleteId} />
         </Panel>
 
-        <Panel title="Weekly check-in">
-          {[["Sleep", scores.sleep], ["Nutrition", scores.nutrition], ["Stress", scores.stress], ["Motivation", scores.motivation], ["Pain", scores.pain]].map(([k, v]) => (
-            <div key={k as string} className="cc-checkin-row">
-              <span className="cc-ck-lab">{k}</span>
-              <div className="cc-bar-track"><div className="cc-bar-fill" style={{ width: `${(v as number) * 10}%`, background: "var(--navy)" }} /></div>
-              <span className="cc-ck-val">{v}/10</span>
-            </div>
-          ))}
-        </Panel>
+        <Panel title="Outside training"><ExternalsHistory athleteId={athleteId} readOnly={readOnly} /></Panel>
 
         <Panel title="Notes from athlete">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginTop: 8 }}>

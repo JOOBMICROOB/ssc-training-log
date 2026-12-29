@@ -23,8 +23,8 @@
 .cc-exp-foot { display: flex; gap: 8px; }
 
 @media (max-width: 860px), (max-width: 1000px) and (max-height: 500px) {
-  .cc { min-height: 100vh; min-height: 100dvh; --tab: 0px; --sal: max(18px, env(safe-area-inset-left)); --sar: max(18px, env(safe-area-inset-right)); overflow-wrap: break-word; }
-  .cc:has(> .cc-tabbar) { --tab: calc(60px + var(--sab)); }
+  .cc { min-height: 100vh; min-height: 100dvh; --tab: 0px; --nb: max(3px, calc(var(--sab) - 12px)); --sal: max(18px, env(safe-area-inset-left)); --sar: max(18px, env(safe-area-inset-right)); overflow-wrap: break-word; }
+  .cc:has(> .cc-tabbar) { --tab: calc(60px + var(--nb)); }
   .cc button, .cc a, .cc label, .cc select { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
   .cc-net { margin: 10px var(--sar) 0 var(--sal); }
 
@@ -36,10 +36,11 @@
   .cc-athlete-chip { min-height: 44px; min-width: 0; max-width: 100%; } .cc-chip-name { overflow: hidden; text-overflow: ellipsis; }
   .cc:not(.cn):not(:has(> .cc-tabbar)) .cc-bar { flex-wrap: wrap; }
   .cc-tabbar {
-    position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; display: flex; padding: 4px max(6px, env(safe-area-inset-right)) var(--sab) max(6px, env(safe-area-inset-left));
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; display: flex; padding: 4px max(6px, env(safe-area-inset-right)) var(--nb) max(6px, env(safe-area-inset-left));
     border-top: 1px solid var(--n-line); background: var(--n-bg);
   }
   .cc-kb .cc-tabbar { display: none; }
+  .cc-tabbar, .cc-tabbar button { transition: transform .34s var(--n-ease); } .cc-tabbar.small { transform: translateY(8px); } .cc-tabbar.small button { transform: translateY(-3px) scale(.88); }
   .cc-tabbar button { flex: 1 1 0; min-width: 0; height: 55px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 0; border: 0; background: none; color: var(--n-ink3); font: 500 12px/1 var(--n-f); }
   .cc-tabbar .n-i { width: 23px; height: 23px; }
   .cc-tabbar button[aria-current] { color: var(--n-accent); font-weight: 600; }
@@ -80,12 +81,12 @@
   @keyframes cc-rise { from { transform: translateY(40px); opacity: 0; } }
   .cc-sheet-tall { height: calc(100dvh - 60px - var(--sat) - var(--kb, 0px)); display: flex; flex-direction: column; }
   .cc-modal-foot button { flex: 1; min-height: 48px; }
-  .cc-menu-shade { display: block; position: fixed; inset: 0; z-index: 1000; background: rgba(17, 26, 36, .4); }
+  .cc-menu-shade { display: block; position: fixed; inset: 0; z-index: 1000; background: rgba(17, 26, 36, .36); -webkit-backdrop-filter: blur(2.5px); backdrop-filter: blur(2.5px); }
   .cc-menu, .cc .cc-athlete-menu {
     position: fixed; z-index: 1001; left: 0 !important; right: 0; top: auto !important; bottom: var(--kb, 0px); width: auto; max-width: 620px; margin: 0 auto; max-height: min(560px, calc(100vh - 80px - var(--kb, 0px)));
     overflow-y: auto; overscroll-behavior: contain; padding: 14px 14px calc(14px + var(--sab)); border-radius: 26px 26px 0 0; box-shadow: none; animation: cc-rise .2s var(--n-ease);
   }
-  .cc-picker-backdrop { z-index: 1000; background: rgba(17, 26, 36, .4); }
+  .cc-picker-backdrop { z-index: 1000; background: rgba(17, 26, 36, .36); -webkit-backdrop-filter: blur(2.5px); backdrop-filter: blur(2.5px); }
   .cc-mi { min-height: 50px; font-size: 16px; } .cc-mi:focus-visible { background: none; } .cc-mi:active { background: var(--n-soft); }
   .cc-menu-days button { height: 44px; font-size: 15px; } .cc-menu-quick button { min-height: 50px; }
   .cc-athlete-menu-list { max-height: none; } .cc-athlete-menu-archived { max-height: none; }
@@ -176,6 +177,9 @@
   .cc-prog .cc-can-edit { min-height: 44px; } .cc-prog .cc-view-line { font-size: 15.5px; color: var(--n-ink2); }
   .cc-page > .cc-fold { margin: 14px 0 4px; } .cc-fold .cc-filters { margin: 0; padding: 0 12px 12px; }
 
+  .cc-ext:not(:empty) { margin-top: 4px; gap: 4px; } .cc-ext-line { gap: 2px 8px; padding: 8px 8px 8px 14px; } .cc-ext-line[data-kind] { flex-wrap: nowrap; } .cc-ext-line .t { flex-basis: 0; } .cc-ext-rec .t { flex-basis: 100%; }
+  .cc-ext-line .cc-mini { min-height: 44px; }
+
   /* ---- nutrition, and the nutritionist who follows along ---- */
   .cn-access .cn-table label { display: inline-grid; place-items: center; min-width: 48px; min-height: 46px; } .cn .cn-foods :is(th, td) { padding-left: 5px; }
   .cc-filters .cc-chips:has(> .cc-sel) { display: flex; flex-wrap: nowrap; width: 100%; gap: 6px; } .cc-filters .cc-sel { flex: 1 1 0; min-width: 0; text-overflow: ellipsis; }
@@ -188,7 +192,7 @@
 }
 /* on its side there is little height: the bar gets lower and the labels sit beside the icons */
 @media (max-width: 1000px) and (max-height: 500px) {
-  .cc:has(> .cc-tabbar) { --tab: calc(46px + var(--sab)); }
+  .cc:has(> .cc-tabbar) { --tab: calc(46px + var(--nb)); }
   .cc-unsent { width: fit-content; }
   .cc-tabbar { padding-top: 1px; } .cc-tabbar button { flex-direction: row; height: 44px; gap: 8px; font-size: 13px; }
 }

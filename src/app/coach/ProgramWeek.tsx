@@ -388,9 +388,9 @@ function ExItem({ ex, at, rows, editing, before, showDiff, diff, prevName, done,
               <div className="cc-view-set">
                 <span className="cc-vs-n">S{si + 1}</span>
                 <span className="cc-vs-target">{setLine(s.reps, s.target)}</span>
-                <span className={`cc-vs-logged${s.loggedKg != null || s.repsDone != null ? " cc-vs-hit" : ""}`}>
+                <span className={`cc-vs-logged${s.loggedKg != null || s.repsDone ? " cc-vs-hit" : ""}`}>
                   {s.loggedKg != null ? `${fmtKg(s.loggedKg)} kg` : s.repsDone == null ? "—" : ""}
-                  {s.repsDone != null && <span title={`Prescribed ${s.reps} reps`} className={String(s.repsDone) !== s.reps.trim() ? "cc-vs-off" : undefined}>{s.loggedKg != null ? ` × ${s.repsDone}` : `${s.repsDone} reps`}</span>}
+                  {s.repsDone === 0 && s.loggedKg == null ? "Not done" : s.repsDone != null && <span title={`Prescribed ${s.reps} reps`} className={String(s.repsDone) !== s.reps.trim() ? "cc-vs-off" : undefined}>{s.loggedKg != null ? ` × ${s.repsDone}` : `${s.repsDone} reps`}</span>}
                   {s.loggedKg != null && s.rpe != null ? ` @${s.rpe}` : ""}
                 </span>
               </div>

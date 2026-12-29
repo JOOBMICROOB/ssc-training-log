@@ -1,8 +1,8 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { icon, type IconName } from "../icons";
 import { parseNum } from "../../../lib/nutrition/calc";
-import { reducedMotion } from "../motion";
+import { reducedMotion, riseIn } from "../motion";
 import { appPoint, appRect } from "../upright";
 
 /** Small building blocks in the app's own look (look.css). */
@@ -44,7 +44,7 @@ export function Sheet({ onClose, children, label, full }: { onClose: () => void;
   const close = (then?: () => void) => {
     if (done.current) return;
     done.current = true; setClosing(true);
-    setTimeout(() => { onClose(); then?.(); }, reducedMotion() ? 0 : 170);
+    setTimeout(() => { onClose(); then?.(); }, reducedMotion() ? 0 : 230);
   };
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null, key = (e: KeyboardEvent) => {
@@ -52,6 +52,7 @@ export function Sheet({ onClose, children, label, full }: { onClose: () => void;
       const all = document.querySelectorAll("[data-nu-sheet]"); // only the top one
       if (all[all.length - 1] === box.current) close();
     };
+    if (!full) riseIn(box.current);
     if (!box.current?.contains(document.activeElement)) box.current?.focus({ preventScroll: true });
     document.addEventListener("keydown", key);
     return () => { document.removeEventListener("keydown", key); if (!(before instanceof HTMLInputElement)) before?.focus?.({ preventScroll: true }); }; // a field would pop the keyboard up again
@@ -113,13 +114,15 @@ function useScrub(n: number, left: number, width: number) {
   return { at: at != null && at < n ? at : null, on: { onPointerDown: move, onPointerMove: move, onPointerLeave: () => setAt(null), onPointerCancel: () => setAt(null) } };
 }
 
+/** Drawn again only when `by` changes, so following a finger moves nothing but the cross and the dot. */
+const Once = ({ by, draw }: { by: unknown[]; draw: () => ReactNode }) => useMemo(draw, by);
 export type Mark = { value: number; label: string; strong?: boolean };
 /** Daily weigh-ins as quiet dots, the 7-day average as the line that counts. */
-export function TrendChart({ points, marks = [], fmt, height = 190 }: { points: { date: string; trend: number | null; kg: number | null }[]; marks?: Mark[]; fmt: (n: number) => string; height?: number }) {
+export function TrendChart({ points, marks = [], fmt, height = 190, zoom }: { points: { date: string; trend: number | null; kg: number | null }[]; marks?: Mark[]; fmt: (n: number) => string; height?: number; /** the chosen period: another one comes in softly */ zoom?: string }) {
   const [ref, w] = useWidth(), L = 38, W = w - L - 6, T = 12, H = height - T - 24;
   const vals = points.flatMap((p) => [p.trend, p.kg]).filter((v): v is number => v != null);
   const s = useScrub(points.length, L, W);
-  if (!vals.length) return <div ref={ref} />;
+  if (!vals.length) return <div ref={ref} className="nu-chart nu-none" style={{ height: height + 28, display: "grid", placeItems: "center" }}>No weigh-ins in this period.</div>;
   let lo = Math.min(...vals), hi = Math.max(...vals);
   // A class limit or goal is only drawn in when it is near; far away it would flatten everything.
   const near = marks.filter((m) => m.value > lo - 5 && m.value < hi + 5);
@@ -137,11 +140,11 @@ export function TrendChart({ points, marks = [], fmt, height = 190 }: { points: 
     <div ref={ref} className="nu-chart">
       <div className="nu-tip n-num" aria-hidden={!p}>{p ? <><b>{short(p.date)}</b><span>{p.trend != null ? `Average ${fmt(p.trend)}` : "No average"}</span><span>{p.kg != null ? `Scale ${fmt(p.kg)}` : "Not weighed"}</span></> : <><span className="k"><i className="ln" />7-day average</span><span className="k"><i className="dt" />Weigh-in</span></>}</div>
       <svg viewBox={`0 0 ${w} ${height}`} width={w} height={height} role="img" aria-label={`Weight from ${short(points[0].date)} to ${short(points[points.length - 1].date)}`} {...s.on}>
-        {niceTicks(lo, hi).map((v) => <g key={v}><line x1={L} x2={w - 6} y1={y(v)} y2={y(v)} className="grid" /><text x={L - 7} y={y(v) + 4} textAnchor="end">{String(v).replace(".", ",")}</text></g>)}
+        <Once by={[points, zoom, w, height, marks.map((m) => `${m.value}${m.label}`).join()]} draw={() => <g key={zoom} className={zoom ? "in" : undefined}>{niceTicks(lo, hi).map((v) => <g key={v}><line x1={L} x2={w - 6} y1={y(v)} y2={y(v)} className="grid" /><text x={L - 7} y={y(v) + 4} textAnchor="end">{String(v).replace(".", ",")}</text></g>)}
         {near.map((m, i) => { const above = near.some((o, j) => j !== i && Math.abs(y(o.value) - y(m.value)) < 14 && (o.value < m.value || (o.value === m.value && j > i))); return <g key={m.label}><line x1={L} x2={w - 6} y1={y(m.value)} y2={y(m.value)} className={m.strong ? "mark s" : "mark"} /><text x={leftSide(m.value) ? L + 4 : w - 8} y={y(m.value) + (above || i === 0 ? -5 : 14)} textAnchor={leftSide(m.value) ? "start" : "end"} className="ml">{m.label}</text></g>; })}
-        {points.map((q, i) => q.kg != null && <circle key={q.date} cx={x(i)} cy={y(q.kg)} r={points.length > 120 ? 1.6 : 2.6} className="dot" />)}
-        <path d={d} className="line" />
-        {p && <><line x1={x(s.at!)} x2={x(s.at!)} y1={T} y2={T + H} className="cross" />{p.trend != null && <circle cx={x(s.at!)} cy={y(p.trend)} r={5} className="hit" />}</>}
+        {points.map((q, i) => q.kg != null && <circle key={q.date} cx={x(i)} cy={y(q.kg)} r={points.length > 120 ? 1.6 : 2.6} className="dot" style={{ animationDelay: `${Math.round((i / points.length) * 620)}ms` }} />)}
+        <path d={d} pathLength={1} className="line" /></g>} />
+        {p && <><line x1={0} x2={0} y1={T} y2={T + H} className="cross" style={{ transform: `translateX(${x(s.at!)}px)` }} />{p.trend != null && <circle r={5} className="hit" style={{ transform: `translate(${x(s.at!)}px, ${y(p.trend)}px)` }} />}</>}
         <text x={L} y={height - 5}>{short(points[0].date)}</text><text x={w - 6} y={height - 5} textAnchor="end">{short(points[points.length - 1].date)}</text>
       </svg>
     </div>

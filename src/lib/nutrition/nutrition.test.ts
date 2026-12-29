@@ -5,7 +5,7 @@ import { eanCheckDigit, eanProblem, normalizeEan } from "./ean";
 import { codesOf, emptyFood, findDouble, foodErrors, foodWarnings, parseCsv, readFoods, searchFoods, writeFoods } from "./foods";
 import { flags, logState, maintenance, report, weekText, type AthleteData } from "./insights";
 import type { DayTotals, Entry, Food, Plan } from "./types";
-import { avg7, changeOver, classLimit, className, classOutlook, monthlyAverages, weeklyAverages, weeklyRate } from "./weight";
+import { avg7, blocksOf, changeOver, firstPeriod, periodDays, periodsFor, periodText, trendSeries, classLimit, className, classOutlook, monthlyAverages, weeklyAverages, weeklyRate } from "./weight";
 
 const food = (over: Partial<Food> = {}): Food => ({ ...emptyFood(), id: uid(), owner: null, client_at: 1, name: "Oats", brand: "B", kcal: 372, protein: 13.5, carbs: 58.7, fat: 7, fiber: 10, serving_size: 50, serving_label: "bowl", ...over });
 const TODAY = "2026-12-28"; // a Monday
@@ -173,5 +173,43 @@ describe("what is offered first", () => {
   });
   it("offers the last time this meal was logged, never the day itself", () => {
     const list = [line("A", "2026-06-01", "lunch"), line("B", "2026-06-03", "lunch"), line("C", "2026-06-04", "lunch")]; expect(lastMeal(list, "lunch", "2026-06-04")!.date).toBe("2026-06-03"); expect(lastMeal(list, "dinner", "2026-06-04")).toBeNull();
+  });
+});
+
+describe("periods of the bodyweight graph", () => {
+  const wk = (blockName: string) => ({ blockName });
+  const blocks = blocksOf({ "2026-11-02": wk("VOLUME"), "2026-11-09": wk("VOLUME"), "2026-11-30": wk("STRENGTH"), "2026-12-07": wk("STRENGTH"), "2026-12-14": wk("STRENGTH"), "2026-12-21": wk("STRENGTH"), "2026-12-28": wk("PEAK"), "2027-01-04": wk("PEAK") });
+  const w = Array.from({ length: 120 }, (_, i) => ({ date: addDays("2026-09-01", i), kg: 80 + i / 100 })); // until 29 December
+  const on = (today: string, startsOn = 1) => ({ today, startsOn, blocks });
+  it("puts the published weeks together, a break starts a new block", () => {
+    expect(blocks.map((b) => [b.name, b.from, b.to])).toEqual([["VOLUME", "2026-11-02", "2026-11-15"], ["STRENGTH", "2026-11-30", "2026-12-27"], ["PEAK", "2026-12-28", "2027-01-10"]]);
+  });
+  it("this week is the athlete's own week, with the days to come empty", () => {
+    expect(periodDays("week", w, on("2026-12-29"))).toEqual({ from: "2026-12-28", to: "2027-01-03" });
+    expect(periodDays("week", w, on("2026-12-29", 4))).toEqual({ from: "2026-12-24", to: "2026-12-30" });
+    const p = trendSeries(w, "2026-12-28", "2027-01-03", "2026-12-29");
+    expect(p.map((x) => x.trend != null)).toEqual([true, true, false, false, false, false, false]);
+  });
+  it("this block runs from its first day, from start from the first weigh-in", () => {
+    expect(periodDays("block", w, on("2026-12-20"))).toEqual({ from: "2026-11-30", to: "2026-12-20" });
+    expect(periodDays("block", w, on("2026-12-29"))).toEqual({ from: "2026-12-28", to: "2027-01-03" }); // two days old: still a week wide
+    expect(periodDays("all", w, on("2026-12-20"))).toEqual({ from: "2026-09-01", to: "2026-12-20" });
+  });
+  it("opens on the block, unless it just began or there is none", () => {
+    expect(firstPeriod(w, on("2026-12-20"))).toBe("block");
+    expect(firstPeriod(w, on("2026-12-29"))).toBe("all");
+    expect(firstPeriod(w, { today: "2026-12-29", startsOn: 1, blocks: [] })).toBe("all");
+    expect(periodsFor(on("2026-11-20")).map(([p]) => p)).toEqual(["week", "block", "all"]); // the next block isn't written yet
+    expect(periodsFor(on("2026-11-28")).map(([p]) => p)).toEqual(["week", "all"]);
+  });
+  it("says what the weight did", () => {
+    expect(periodText("week", w, on("2026-12-29"))).toBe("81,2 kg on average, the same as last week.");
+    expect(periodText("week", w, on("2027-01-06"))).toBe("No weigh-ins this week yet.");
+    expect(periodText("block", w, on("2026-12-20"))).toContain("kg since this block started on 30 November");
+    expect(periodText("block", w, on("2026-12-29"))).toBe("");
+  });
+  it("shows years of weigh-ins up to today", () => {
+    const old = [{ date: "2023-01-01", kg: 80 }, { date: "2026-12-29", kg: 82 }], p = trendSeries(old, "2023-01-01", "2026-12-29");
+    expect(p[p.length - 1]).toMatchObject({ date: "2026-12-29", kg: 82 });
   });
 });

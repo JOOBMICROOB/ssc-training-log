@@ -32,14 +32,14 @@ export function Today({ date, setDate }: { date: string; setDate: (d: string) =>
   const week = range(weekStart(date, n.side.startsOn), addDays(weekStart(date, n.side.startsOn), 6)).filter((d) => logState(n.data.totals.get(d), dayFacts(n, d).target) === "full").length;
   return <>
     <div className="n-between nu-day">
-      <button className="nu-day" style={{ minWidth: 0 }} aria-label={`${dayName(date, today)}, open the calendar`} onClick={() => setCal(true)}><h1>{dayName(date, today)}<I n="down" /></h1><span className="n-2">{longDate(date)}{week > 0 && <span className="nu-wk"> · {week === 7 ? "whole week logged" : `${week} day${week === 1 ? "" : "s"} logged`}</span>}</span></button>
+      <button className="nu-day" style={{ minWidth: 0 }} aria-label={`${dayName(date, today)}, open the calendar`} onClick={() => setCal(true)}><h1>{dayName(date, today)}<I n="down" /></h1><span className="n-2">{longDate(date)}{week > 0 && <span className="nu-wk"><span className="n-2">, </span>{week === 7 ? "whole week logged" : `${week} day${week === 1 ? "" : "s"} logged`}</span>}</span></button>
       <button className="n-round" aria-label="More for this day" onClick={() => setMenu("day")}><I n="more" /></button>
     </div>
     <WeekStrip date={date} setDate={setDate} />
 
     {date <= today && (check.state === "off"
-      ? <div className="n-row box nu-check off"><Tile n="lock" tone="blue" /><span className="t"><b>Daily <span style={{ whiteSpace: "nowrap" }}>Check-Ins</span></b><span className="n-s">Not switched on by your coach</span></span><span className="nu-state">{STATUS_TEXT.off}</span></div>
-      : <button className={`n-row box nu-check ${check.state}`} onClick={() => setForm(true)}><Tile n={check.state === "done" ? "check" : "care"} tone={check.state === "done" ? "green" : "coral"} /><span className="t"><b>Daily <span style={{ whiteSpace: "nowrap" }}>Check-Ins</span></b><span className="n-s n-num">{check.state === "none" ? "How was your day?" : `${check.filled} of ${check.of} filled in`}</span></span><span className="nu-state">{STATUS_TEXT[check.state]}</span></button>)}
+      ? <div className="n-row box nu-check off"><Tile n="lock" tone="blue" /><span className="t"><b>Daily check-in</b><span className="n-s">Not switched on by your coach</span></span><span className="nu-state">{STATUS_TEXT.off}</span></div>
+      : <button className={`n-row box nu-check ${check.state}`} onClick={() => setForm(true)}><Tile n={check.state === "done" ? "check" : "care"} tone={check.state === "done" ? "green" : "coral"} /><span className="t"><b>Daily check-in</b><span className="n-s n-num">{check.state === "none" ? "How was your day?" : `${check.filled} of ${check.of} filled in`}</span></span><span className="nu-state">{STATUS_TEXT[check.state]}</span></button>)}
 
     <section className="nu-hero" ref={hero} aria-label="Today's numbers">
       <button className="nu-main" aria-label={`${target ? `${kcalText(Math.abs(left!))} kcal ${left! >= 0 ? "left" : "over"}` : `${kcalText(eaten.kcal)} kcal eaten`}, more nutrients`} onClick={() => setMore(true)}>
@@ -97,7 +97,7 @@ function WeekStrip({ date, setDate }: { date: string; setDate: (d: string) => vo
       <button className="wk" aria-label="Week before" onClick={() => setDate(addDays(date, -7))}><I n="back" sm /></button>
       {range(start, addDays(start, 6)).map((d) => { const s = logState(n.data.totals.get(d), dayFacts(n, d).target); return (
         <button key={d} className={`${s === "full" ? "tr dn" : s === "part" ? "tr" : d === n.today ? "tr" : ""}${d === date ? " on" : ""}`} aria-pressed={d === date} aria-label={`${shortDate(d)}${s === "full" ? ", logged" : s === "part" ? ", partly logged" : ""}`} onClick={() => setDate(d)}>
-          <span>{new Date(`${d}T12:00`).toLocaleDateString("en-GB", { weekday: "short" }).slice(0, 2)}</span><b className="n-num">{+d.slice(8)}</b>{s === "full" ? <I n="check" cls="ok" /> : <i style={s === "none" ? { background: "none" } : undefined} />}</button>); })}
+          <span>{new Date(`${d}T12:00`).toLocaleDateString("en-GB", { weekday: "narrow" })}</span><b className="n-num">{+d.slice(8)}</b>{s === "full" ? <I n="check" cls="ok" /> : <i style={s === "none" ? { background: "none" } : undefined} />}</button>); })}
       <button className="wk" aria-label="Week after" onClick={() => setDate(addDays(date, 7))}><I n="go" sm /></button>
     </div>
   );
@@ -175,7 +175,7 @@ function MonthSheet({ date, onPick, onClose }: { date: string; onPick: (d: strin
   return (
     <Sheet label="Choose a day" onClose={onClose}>{(close) => <>
       <div className="n-head"><button className="n-round" aria-label="Month before" onClick={() => move(-1)}><I n="back" /></button><h2>{new Date(`${first}T12:00`).toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</h2><button className="n-round" aria-label="Month after" onClick={() => move(1)}><I n="go" /></button></div>
-      <div className="n-cal n-num" style={{ marginTop: 10 }}>{days.slice(0, 7).map((d) => <span key={d} className="h">{new Date(`${d}T12:00`).toLocaleDateString("en-GB", { weekday: "short" }).slice(0, 2)}</span>)}
+      <div className="n-cal n-num" style={{ marginTop: 10 }}>{days.slice(0, 7).map((d) => <span key={d} className="h">{new Date(`${d}T12:00`).toLocaleDateString("en-GB", { weekday: "narrow" })}</span>)}
         {days.map((d) => { const s = logState(n.data.totals.get(d), dayFacts(n, d).target); return d.slice(0, 7) !== month ? <span key={d} /> : <button key={d} className={`${s === "full" ? "on" : s === "part" ? "plan" : ""}${d === date ? " now" : d === n.today ? " today" : ""}`} aria-label={`${shortDate(d)}${s === "full" ? ", logged" : s === "part" ? ", partly logged" : ""}`} onClick={() => close(() => onPick(d))}>{+d.slice(8)}</button>; })}</div>
       <div className="n-key n-s"><span><i style={{ background: "var(--n-tint)" }} />Logged</span><span><i style={{ boxShadow: "inset 0 0 0 1.5px var(--n-faint)" }} />Partly</span></div>
       <p className="n-lead n-num" style={{ marginTop: 14 }}>{full.length ? `${full.length} days logged, ${kcalText(mean!)} kcal a day on average.` : "Nothing logged this month."}</p>

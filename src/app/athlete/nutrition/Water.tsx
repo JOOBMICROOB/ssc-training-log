@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { litres } from "../../../lib/nutrition/calc";
-import { reducedMotion, sparks } from "../motion";
+import { sparks } from "../motion";
 import { dayFacts, dayName, useNutri } from "./state";
 import { I, Num, Sheet, SheetHead } from "./ui";
+import { waterIn, type Water } from "./waterLevel";
 
 const GLASS = 250, HARD = 7; // m/s² on top of gravity: a real shake or a brisk walk, not a phone in the hand
 /** iPhones only tell a page that they move after the athlete said yes, and only when asked from a tap. */
@@ -18,30 +19,33 @@ export function useWater(date: string) {
 
 /**
  * The water of the day as a button: every tap is a glass and the level rises. The surface is a
- * plain line; it only ripples after a tap or when the phone is really moved about.
+ * plain line; it only moves after a tap or when the phone is really moved about (waterLevel.ts).
+ * Without a target there is a little water, that says nothing about how much it should be.
  */
 export function WaterButton({ date }: { date: string }) {
-  const { ml, goal, reached, now, set } = useWater(date), box = useRef<HTMLDivElement>(null), wave = useRef<HTMLElement>(null), busy = useRef<Animation | null>(null), [sheet, setSheet] = useState(false), was = useRef(reached);
-  const ripple = (again = false) => {
-    if (!wave.current || reducedMotion() || (!again && busy.current?.playState === "running")) return;
-    busy.current?.cancel();
-    busy.current = wave.current.animate([{ transform: "translateX(0) scaleY(0)" }, { transform: "translateX(-40px) scaleY(1)", offset: 0.18 }, { transform: "translateX(-168px) scaleY(0)" }], { duration: 2400, easing: "ease-out" });
-  };
+  const { ml, goal, reached, now, set } = useWater(date), box = useRef<HTMLDivElement>(null), shape = useRef<SVGPathElement>(null), water = useRef<Water | null>(null), [sheet, setSheet] = useState(false), was = useRef(reached);
+  const part = goal > 0 ? Math.min(1, ml / goal) : ml > 0 ? 0.25 : 0.1;
+  useLayoutEffect(() => {
+    const w = (water.current = waterIn(box.current!, shape.current!, part)), again = () => requestAnimationFrame(w.draw), ro = new ResizeObserver(w.draw);
+    ro.observe(box.current!); window.addEventListener("resize", again); // another width, or the page that turns
+    return () => { w.stop(); ro.disconnect(); window.removeEventListener("resize", again); };
+  }, []);
+  useLayoutEffect(() => water.current!.to(part), [part]);
   useEffect(() => { if (reached && !was.current) sparks(box.current); was.current = reached; }, [reached]);
   useEffect(() => {
     const on = (e: DeviceMotionEvent) => {
       if (!asked) heard = true;
       if (choice() === "0") return;
       const a = e.acceleration, g = e.accelerationIncludingGravity, len = (v: DeviceMotionEventAcceleration) => Math.hypot(v.x ?? 0, v.y ?? 0, v.z ?? 0);
-      if ((a?.x != null ? len(a) : g?.x != null ? Math.abs(len(g) - 9.81) : 0) > HARD) ripple();
+      if ((a?.x != null ? len(a) : g?.x != null ? Math.abs(len(g) - 9.81) : 0) > HARD) water.current?.stir(1.2);
     };
     window.addEventListener("devicemotion", on); return () => window.removeEventListener("devicemotion", on);
   }, []);
-  const add = () => { ripple(true); set(now() + GLASS); if (!asked && motionOn()) { asked = true; void askMotion()?.().catch(() => {}); } };
+  const add = () => { water.current?.stir(); set(now() + GLASS); if (!asked && motionOn()) { asked = true; void askMotion()?.().catch(() => {}); } };
   return <>
     <div ref={box} className="nu-wbtn c-cyan" role="group" aria-label="Water">
-      {goal > 0 && <span className="lvl" aria-hidden="true" style={{ "--p": Math.min(1, ml / goal) } as CSSProperties}><i ref={wave} /></span>}
-      <button type="button" className="t n-num" aria-label={`Add ${GLASS} ml of water, now ${litres(ml)}${goal ? ` of ${litres(goal)}` : ""}`} onClick={add}><b>{litres(ml)}{goal > 0 && <small> / {litres(goal)}</small>}</b><span className="n-s">{reached ? <><I n="check" sm />Target reached</> : <><I n="plus" sm />{GLASS} ml</>}</span></button>
+      <svg className="lvl" aria-hidden="true"><path ref={shape} /></svg>
+      <button type="button" className="t n-num" aria-label={`Add ${GLASS} ml of water, now ${litres(ml)}${goal ? ` of ${litres(goal)}` : ""}`} onClick={add}><b>{goal > 0 ? <>{litres(ml).replace(" L", "")}<small> / {litres(goal)}</small></> : litres(ml)}</b><span className="n-s">{reached ? <><I n="check" sm />Target reached</> : <><I n="plus" sm />{GLASS} ml</>}</span></button>
       <button type="button" className="ed" aria-label="Change the amount of water" onClick={() => setSheet(true)}><I n="more" /></button>
     </div>
     {sheet && <WaterSheet date={date} onClose={() => setSheet(false)} />}

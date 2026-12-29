@@ -1,4 +1,5 @@
 import { nameKey, sameExercise } from "../program/exerciseNames";
+import { NOTE_MAX, reportedDuring, type Externals, type ExternalsMap } from "../program/externals";
 import seed from "./athleteSeed.json";
 import { supabase, coachSupabase } from "../supabase";
 import { computeAdherence, currentWeekWindow, type AdherenceView, type Weekday } from "../calc/adherence";
@@ -30,6 +31,8 @@ import {
   type SessionOption,
   type ExerciseTemplate,
   prescribedKg,
+  setLogged,
+  setNotDone,
 } from "../program/program";
 import { addSeason, CALENDAR_2027, meetAhead, meetIsOver, type Meet, officialNames } from "./meets";
 import { epleyE1rm } from "../calc/epley";
@@ -104,7 +107,11 @@ export type DashboardData = {
   // Coach-managed competition calendar + the athlete's opt-ins (coach follows up).
   competitions: Meet[];
   optedInComps: string[];
-  checkin: { weekStart: string | null; submitted: boolean; scores: CheckinScores; note: string };
+  checkin: { weekStart: string | null; submitted: boolean; scores: CheckinScores; note: string; /** the week the old scores belong to */ scoresWeek?: string | null };
+  // What plays outside training, one report per week (lib/program/externals.ts); it took the place of
+  // the scores in `checkin`, which stay as they were. `externalsSeen`: week → when the coach saw it.
+  externals?: ExternalsMap;
+  externalsSeen?: Record<string, number>;
   programLogs: ProgramLogs;
   // The template each logged date was recorded against, snapshotted the first time
   // the athlete logs that day. Logs are keyed by exercise position, so reading them
@@ -180,7 +187,7 @@ export type DashboardModel = DashboardData & {
   bwLoggedToday: boolean;
   todayCard: { label: string; title: string; sub: string; done: boolean; rest: boolean };
   blockLabel: string;
-  compCountdown: string; // "3 WEEKS OUT · <meet>" if opted in, else "" (blank)
+  compCountdown: string; // "<meet> in 3 weeks" if opted in, else "" (blank)
   bodyweightAvg4w: string;
   streak: number; // training days done in a row (lib/calc/streak.ts)
   streakOpen: string | null; // a session of the last two days that can still be logged for it
@@ -355,9 +362,9 @@ function compCountdown(data: DashboardData, todayISO: string): string {
   if (!next) return "";
   const days = Math.round((Date.parse(`${next.date}T00:00:00`) - Date.parse(`${todayISO}T00:00:00`)) / 86400000);
   const meet = next.name;
-  if (days <= 0) return `Competition today · ${meet}`;
-  if (days < 14) return `${days} day${days === 1 ? "" : "s"} out · ${meet}`;
-  return `${Math.round(days / 7)} weeks out · ${meet}`;
+  if (days <= 0) return `${meet} is today`;
+  if (days < 14) return `${meet} in ${days} day${days === 1 ? "" : "s"}`;
+  return `${meet} in ${Math.round(days / 7)} weeks`;
 }
 
 /** Weight-class label from the athlete's selected goal class ("69 KG" → "−69 kg class"). */
@@ -399,7 +406,7 @@ function streakOf(data: DashboardData, today: Date): Streak {
     const s = getSession(templateForDate(data, d), logs, d, data.sessionChoice?.[d] ?? "A", undefined, undefined, data.loggedDays, todayIso);
     if (s.rest || s.exercises.length === 0) return "rest";
     const todo = s.exercises.filter((ex) => !ex.skipped);
-    const total = todo.reduce((n, ex) => n + ex.setCount, 0), logged = todo.reduce((n, ex) => n + ex.loggedCount, 0);
+    const total = todo.reduce((n, ex) => n + ex.sets.filter((st) => !setNotDone(st)).length, 0), logged = todo.reduce((n, ex) => n + ex.loggedCount, 0);
     if (s.finished || (total > 0 && logged / total >= DONE_FROM)) return "done";
     // Anything logged that day counts as having been there, also under another option (A/B/pain).
     const any = Object.values(logs[d]?.sets ?? {}).some((x) => (x.weightKg != null && !x.prefill) || x.failed || x.done || x.repsDone != null);
@@ -442,7 +449,7 @@ export function weekCompletionPct(data: DashboardData, weekStartISO: string, tod
     for (const ex of s.exercises) {
       for (const st of ex.sets) {
         total++;
-        if ((st.weightKg != null && !st.prefill) || st.failed || st.done || st.repsDone != null) logged++;
+        if (setLogged(st)) logged++;
       }
     }
     if (total === 0) continue;
@@ -475,7 +482,7 @@ export function isDateWeekLocked(athleteId: string, date: string, todayISO = iso
 /** Build the render model: compute adherence, the bw chart, and weekly reset. */
 export function buildDashboardModel(data: DashboardData, today = new Date()): DashboardModel {
   const thisWeek = isoWeekStart(data, today);
-  const weeklySubmitted = data.checkin.submitted && data.checkin.weekStart === thisWeek;
+  const weeklySubmitted = weekReported(data, thisWeek);
   // The week whose start is on/before today drives the app — so publishing weeks
   // in advance never changes what's current; the date does.
   const tpl = templateForDate(data, iso(today));
@@ -546,9 +553,9 @@ export function buildDashboardModel(data: DashboardData, today = new Date()): Da
         sub: noProgToday
           ? "No training assigned this week"
           : todaySession.rest
-            ? "Recovery — nothing programmed today"
+            ? "Nothing planned today"
             : todaySession.finished
-              ? "All sets logged — nice work"
+              ? "All sets logged, nice work"
               : "Tap to open today's session",
         done: todaySession.finished,
         rest: todaySession.rest || noProgToday,
@@ -574,13 +581,30 @@ export function getDashboardModel(athleteId: string, today = new Date()): Dashbo
 
 // --- athlete-side writes -----------------------------------------------------
 
-/** Submit the weekly check-in (feeds the adherence extra for this week). */
-export function submitCheckin(athleteId: string, scores: CheckinScores, note: string) {
-  const data = getDashboard(athleteId);
+/** Told the coach how this week is going: counts for the adherence extra. */
+const weekReported = (data: DashboardData, week: string) =>
+  reportedDuring(data.externals, week) || (data.checkin.submitted && data.checkin.weekStart === week);
+
+/** This training week and the next, as the keys of `externals`. */
+export function externalWeeks(athleteId: string, today = new Date()): { now: string; next: string } {
+  const now = isoWeekStart(getDashboard(athleteId), today);
+  return { now, next: addDays(now, 7) };
+}
+/** The athlete tells what plays outside training. No topics = all normal. */
+export function sendExternals(athleteId: string, week: string, r: Omit<Externals, "at">) {
+  const data = getDashboard(athleteId), note = r.note?.trim().slice(0, NOTE_MAX), some = r.topics.length > 0;
+  const report: Externals = { topics: r.topics, ...(some && r.lot ? { lot: true } : {}), ...(some && r.day ? { day: r.day } : {}), ...(some && note ? { note } : {}), at: Date.now() };
   save(athleteId, {
     ...data,
-    checkin: { weekStart: isoWeekStart(data), submitted: true, scores, note },
+    externals: { ...data.externals, [week]: report },
+    // The weekly reminder and older versions of the console look here.
+    ...(week === isoWeekStart(data) ? { checkin: { ...data.checkin, scoresWeek: data.checkin.scoresWeek !== undefined ? data.checkin.scoresWeek : data.checkin.submitted ? data.checkin.weekStart : null, weekStart: week, submitted: true } } : {}),
   });
+}
+/** The coach has seen it; a later change by the athlete makes it new again. */
+export function markExternalsSeen(athleteId: string, weeks: string[]) {
+  const d = getDashboard(athleteId), now = Date.now();
+  save(athleteId, { ...d, externalsSeen: { ...d.externalsSeen, ...Object.fromEntries(weeks.map((w) => [w, Math.max(now, d.externals?.[w]?.at ?? 0)])) } });
 }
 
 /**
@@ -658,7 +682,7 @@ export function finalizeWeeklyAdherence(athleteId: string, today = new Date()) {
         rpeDone: counts.rpeDone,
         rpeTotal: counts.rpeTotal,
         bwLogsThisWeek: bwDays,
-        weeklyScoresEntered: data.checkin.submitted && data.checkin.weekStart === wk,
+        weeklyScoresEntered: weekReported(data, wk),
       });
       history.push({ weekStart: wk, percent: view.percentValue });
     }
@@ -1250,15 +1274,18 @@ export function logSet(athleteId: string, date: string, key: string, patch: SetL
   const day = { ...(logs[date] ?? {}) };
   // Stamp the gym on first log, so a later change of main gym doesn't move history.
   if (!day.gymId) { const g = mainGymId(data.gyms); if (g) day.gymId = g; }
-  const merged: SetLog = { ...(day.sets?.[key] ?? {}), ...patch };
+  const had = day.sets?.[key] ?? {}, merged: SetLog = { ...had, ...patch };
+  // A set that was marked "not done" and gets a load or an RPE after all: its 0 reps go.
+  if (setNotDone(had) && patch.repsDone === undefined && (patch.weightKg != null || patch.rpe != null || patch.failed || patch.done)) merged.repsDone = null;
   // The athlete confirming/entering a weight (or a fail, or their reps) turns a coach
   // prefill into a real log, so it now counts toward "done". Clearing reps back to
   // "as prescribed" (null) is not a confirmation, so it leaves a prefill as it was.
-  if (patch.weightKg !== undefined || patch.failed !== undefined || patch.done !== undefined || patch.heldSeconds !== undefined || patch.repsDone != null) merged.prefill = false;
+  if (patch.prefill !== undefined) merged.prefill = patch.prefill; // put back as it was (Undo)
+  else if (patch.weightKg !== undefined || patch.failed !== undefined || patch.done !== undefined || patch.heldSeconds !== undefined || patch.repsDone != null) merged.prefill = false;
   day.sets = { ...(day.sets ?? {}), [key]: merged };
   // Session clock: a real log is a touch. The clock STARTS on the 2nd logged set
   // (one tap could be a misclick); the auto-lock counts 2h from the last touch.
-  const realLogs = Object.values(day.sets).filter((s) => (s.weightKg != null && !s.prefill) || s.failed || s.done || s.repsDone != null).length;
+  const realLogs = Object.values(day.sets).filter(setLogged).length;
   day.editedAt = Date.now();
   if (realLogs >= 2 && day.startedAt == null) day.startedAt = Date.now();
   logs[date] = day;
@@ -1681,6 +1708,8 @@ export function mergeDashboard(server: Partial<DashboardData>, incoming: Dashboa
     gl: obj("gl") as DashboardData["gl"],
     bodyweight: keepServerProfile ? (server.bodyweight as DashboardData["bodyweight"]) : (obj("bodyweight") as DashboardData["bodyweight"]),
     checkin: obj("checkin") as DashboardData["checkin"],
+    ...(server.externals || incoming.externals ? { externals: mergeStamped(server.externals, incoming.externals) } : {}),
+    ...(server.externalsSeen || incoming.externalsSeen ? { externalsSeen: mergeClears(server.externalsSeen, incoming.externalsSeen) } : {}),
     notes: mergeNotes(server.notes, incoming.notes),
     blockNotes: mergeBlockNotes(server.blockNotes, incoming.blockNotes),
     gyms: mergeGyms(server.gyms, incoming.gyms),

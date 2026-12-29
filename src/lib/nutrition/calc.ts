@@ -20,7 +20,7 @@ export const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b
 export const weekdayOf = (iso: string) => new Date(`${iso}T12:00:00`).getDay();
 /** First day of the week `iso` falls in; weeks start on the athlete's own weekday. */
 export const weekStart = (iso: string, startsOn = 1) => addDays(iso, -((weekdayOf(iso) - startsOn + 7) % 7));
-export const range = (from: string, to: string) => { const out: string[] = []; for (let d = from; d <= to && out.length < 800; d = addDays(d, 1)) out.push(d); return out; };
+export const range = (from: string, to: string, most = 800) => { const out: string[] = []; for (let d = from; d <= to && out.length < most; d = addDays(d, 1)) out.push(d); return out; };
 
 // EU label factors (Reg. 1169/2011, annex XIV); carbs on an EU label exclude fibre.
 export const macroKcal = (n: { protein: number; carbs: number; fat: number; fiber?: number | null }) => 4 * n.protein + 4 * n.carbs + 9 * n.fat + 2 * (n.fiber ?? 0);

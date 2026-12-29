@@ -1,4 +1,4 @@
-import { addDays, daysBetween, range, weekStart } from "./calc";
+import { addDays, daysBetween, kgText, longDate, range, signed, weekStart } from "./calc";
 
 /**
  * Bodyweight, read the way a coach reads it: one weigh-in says little (water, salt, a
@@ -18,9 +18,51 @@ export function avg7(w: Weigh[], date: string): number | null {
   return xs.length ? mean(xs) : null;
 }
 export type TrendPoint = { date: string; trend: number | null; kg: number | null };
-export function trendSeries(w: Weigh[], from: string, to: string): TrendPoint[] {
+export function trendSeries(w: Weigh[], from: string, to: string, today = to): TrendPoint[] {
   const by = new Map(w.map((x) => [x.date, x.kg]));
-  return range(from, to).map((date) => ({ date, trend: avg7(w, date), kg: by.get(date) ?? null }));
+  return range(from, to, 5000).map((date) => ({ date, trend: date > today ? null : avg7(w, date), kg: by.get(date) ?? null })); // the days still to come stay empty
+}
+
+/* ------------------------------------------------------------------- periods --- */
+/** Consecutive published weeks with the same block name. */
+export type TrainingBlock = { name: string; from: string; to: string };
+export function blocksOf(weeks: Record<string, { blockName?: string }> | undefined): TrainingBlock[] {
+  const blocks: TrainingBlock[] = [];
+  for (const [start, w] of Object.entries(weeks ?? {}).sort(([a], [b]) => a.localeCompare(b))) {
+    const last = blocks[blocks.length - 1], name = w.blockName ?? "";
+    if (last && last.name === name && addDays(last.to, 1) >= start) last.to = addDays(start, 6);
+    else blocks.push({ name, from: start, to: addDays(start, 6) });
+  }
+  return blocks;
+}
+/** Weight is looked at in the rhythm of the training: this week, this block, or everything. */
+export type Period = "week" | "block" | "all";
+export type Rhythm = { today: string; startsOn: number; blocks: TrainingBlock[] };
+/** The block that runs now; it stays a week longer when the next one isn't written yet. */
+export const blockNow = ({ today, blocks }: Rhythm) => [...blocks].reverse().find((b) => b.from <= today && addDays(b.to, 7) >= today) ?? null;
+export const periodsFor = (r: Rhythm): [Period, string][] => [["week", "This week"], ...(blockNow(r) ? [["block", "This block"] as [Period, string]] : []), ["all", "From start"]];
+/** What opens first: the block, or everything as long as the block says too little. */
+export function firstPeriod(w: Weigh[], r: Rhythm): Period {
+  const b = blockNow(r);
+  return b && w.filter((x) => x.date >= b.from && x.date <= r.today).length >= 3 ? "block" : "all";
+}
+/** First and last day on the graph; never shorter than a week, so a new block isn't one dot. */
+export function periodDays(p: Period, w: Weigh[], r: Rhythm): { from: string; to: string } {
+  const week = weekStart(r.today, r.startsOn), b = blockNow(r), first = w[0]?.date ?? r.today;
+  if (p === "week") return { from: week, to: addDays(week, 6) };
+  const from = p === "block" && b && b.from > first ? b.from : first;
+  return { from, to: [r.today, addDays(from, 6)].sort()[1] };
+}
+/** One sentence under the graph: what the weight did in that period. */
+export function periodText(p: Period, w: Weigh[], r: Rhythm): string {
+  const { from } = periodDays(p, w, r);
+  if (p === "week") {
+    const all = weeklyAverages(w, r.startsOn), now = all.find((b) => b.key === from), before = all.find((b) => b.key === addDays(from, -7));
+    const diff = now && before ? signed(now.avg - before.avg) : null;
+    return !now ? "No weigh-ins this week yet." : `${kgText(now.avg)} kg on average${diff == null ? "" : /^0/.test(diff) ? ", the same as last week" : `, ${diff} on last week`}.`;
+  }
+  const change = changeOver(w, from, r.today);
+  return change == null ? "" : p === "block" && from === blockNow(r)?.from ? `${signed(change)} kg since this block started on ${longDate(from)}.` : `${signed(change)} kg between ${longDate(from)} and now.`;
 }
 
 /** kg per week over the last `days` days (a straight line through every weigh-in). Null

@@ -17,10 +17,10 @@ import { finalizeWeeklyAdherence, hydrateFromServer, autoLockStaleSessions, isBl
 import { wirePullToRefresh } from "./athlete/pullToRefresh";
 import { pushSupported, pushPermission, enablePush } from "../lib/push/push";
 import { keepLook } from "./athlete/appearance";
-import { openBlockNotes } from "./athlete/blockNotesSheet";
 import { showToast } from "./athlete/toast";
-import { icon, type IconName } from "./athlete/icons";
-import { enablePressFeedback, screenIn } from "./athlete/motion";
+import { icon } from "./athlete/icons";
+import { enablePressFeedback, pageOut, screenIn } from "./athlete/motion";
+import { NavBar, type NavItem } from "./athlete/NavBar";
 import { keepUpright } from "./athlete/upright";
 import { Opening, type Module } from "./athlete/Opening";
 import { cachedModules, loadModules, type Modules } from "../lib/nutrition/access";
@@ -67,12 +67,14 @@ function restoreScreen(hasSession: boolean): Screen {
   return "dashboard"; // new day / first open → dashboard
 }
 
-const NAV: { icon: IconName; label: string; screen?: Screen }[] = [
-  { icon: "home", label: "Home", screen: "dashboard" },
-  { icon: "bar", label: "Training", screen: "training" },
-  { icon: "up", label: "Progress", screen: "lift" },
-  { icon: "book", label: "Block notes" },
+const NAV: NavItem[] = [
+  { key: "dashboard", icon: "home", label: "Home", tone: "green" },
+  { key: "training", icon: "bar", label: "Training", tone: "blue" },
+  { key: "lift", icon: "up", label: "Progress", tone: "violet" },
+  { key: "bodyweight", icon: "scale", label: "Weight", name: "Bodyweight", tone: "gold" },
 ];
+/** Which way a page lies from another: the pages of the menu from left to right, what opens from Home behind them. */
+const PLACE: Record<Screen, number> = { login: 0, dashboard: 0, training: 1, lift: 2, bodyweight: 3, shop: 4, competitions: 4 };
 const HYDRATE_WAIT_MS = 6000; // offline / slow: show what we have after this
 
 export function AthleteApp() {
@@ -81,6 +83,12 @@ export function AthleteApp() {
   const [selectedLift, setSelectedLift] = useState<MainLift>("squat");
   const shellRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
+  const at = useRef(screen);
+  at.current = screen;
+  const show = (s: Screen) => {
+    if (s !== at.current) pageOut(shellRef.current?.querySelector(".n-stage"), PLACE[s] - PLACE[at.current]);
+    setScreen(s);
+  };
   // A fresh device has nothing to show until the first sync → pulse a skeleton
   // instead of an empty profile. With data on the phone this is never shown.
   const [waiting, setWaiting] = useState(() => { const s = getSession(); return !!s && isBlankDashboard(s.athleteId); });
@@ -169,7 +177,7 @@ export function AthleteApp() {
     const go = (s: Screen) => (e: Event) => {
       e.preventDefault();
       e.stopPropagation();
-      setScreen(s);
+      show(s);
     };
 
     // Emblem (top-left) -> dashboard.
@@ -201,11 +209,11 @@ export function AthleteApp() {
         cleanup = wireDashboard(
           host,
           session.athleteId,
-          () => setScreen("bodyweight"),
-          () => setScreen("training"),
+          () => show("bodyweight"),
+          () => show("training"),
           (lift) => {
             setSelectedLift(lift as MainLift);
-            setScreen("lift");
+            show("lift");
           },
         );
       host.querySelector<HTMLElement>("#teamShopBtn")?.addEventListener("click", go("shop"));
@@ -291,7 +299,7 @@ export function AthleteApp() {
       ) : (
         <div className="n-phone">
           <div className="n-stage">
-            {screen === "bodyweight" ? <div className="n-host"><WeightPage athleteId={session.athleteId} onClose={() => setScreen("dashboard")} /></div> : <div key="host" ref={hostRef} className="n-host" />}
+            {screen === "bodyweight" ? <div className="n-host"><WeightPage athleteId={session.athleteId} onClose={() => show("dashboard")} /></div> : <div key="host" ref={hostRef} className="n-host" />}
             {(screen === "dashboard" || screen === "training") && (
               <div className={`n-skel${waiting ? "" : " gone"}`} aria-hidden={!waiting} role="status" aria-label="Loading your training">
                 <i style={{ height: 30, width: "58%" }} />
@@ -301,19 +309,7 @@ export function AthleteApp() {
               </div>
             )}
           </div>
-          <nav className="n-nav" aria-label="Main menu">
-            {NAV.map((n) => (
-              <button
-                key={n.label}
-                type="button"
-                className={n.screen === screen ? "on" : ""}
-                aria-label={n.label}
-                aria-current={n.screen === screen ? "page" : undefined}
-                onClick={() => (n.screen ? setScreen(n.screen) : session && openBlockNotes(session.athleteId))}
-                dangerouslySetInnerHTML={{ __html: icon(n.icon) }}
-              />
-            ))}
-          </nav>
+          <NavBar label="Main menu" items={NAV} active={screen} onPick={(k) => show(k as Screen)} />
         </div>
       )}
       {/* Portrait-only app: on a phone held sideways, cover the tacky stretched

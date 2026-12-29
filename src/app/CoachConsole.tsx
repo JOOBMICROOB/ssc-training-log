@@ -652,6 +652,7 @@ function ClientsView({
           <div>
             <b>{c.name}</b>
             <span className="cc-cell-s">{[c.streak > 0 ? `🔥 ${c.streak} day${c.streak === 1 ? "" : "s"}` : "No streak", c.competing ? "competing" : ""].filter(Boolean).join(", ")}</span>
+            {c.externals && <span className="cc-ext-new" title={`Outside training, new: ${c.externals}`}>{c.externals}</span>}
           </div>
         </div>
         <div className="cc-q cc-c-today"><div className="cc-cell-k">{soft(c.session.title)}</div><div className="cc-cell-s">{c.session.detail}</div></div>

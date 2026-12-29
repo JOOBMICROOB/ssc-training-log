@@ -8,7 +8,7 @@ import { Seg } from "./ui";
 /** What the shared weight page needs, from the side of Nutrition. */
 export function useWeightData(): WeightData {
   const n = useNutri(), { weights, classLimit, className, meet, plans } = n.data;
-  return { athleteId: n.athleteId, today: n.today, weights, classLimit, className, meet, goal: planOn(plans, n.today)?.goal ?? null, startsOn: n.side.startsOn, say: n.say };
+  return { athleteId: n.athleteId, today: n.today, weights, classLimit, className, meet, goal: planOn(plans, n.today)?.goal ?? null, startsOn: n.side.startsOn, blocks: n.side.blocks, say: n.say };
 }
 /** Weigh-ins and what they do over time, next to the averages of food and water. */
 export function WeightTrends({ onDay }: { onDay: (d: string) => void }) {

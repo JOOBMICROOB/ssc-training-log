@@ -20,6 +20,7 @@ import { Sheet } from "./PhoneNav";
 import { isPhone, usePhone } from "./phone";
 import { openOnToday, slideToToday } from "./openOnToday";
 import { subscribeCoach } from "./coachData";
+import { ExternalsStrip } from "./ExternalsView";
 import { showToast } from "../athlete/toast";
 import { soft } from "../athlete/softText";
 import { noteHasContent } from "../../lib/program/blockNotes";
@@ -586,6 +587,7 @@ export function ProgramPage({ athleteId, athleteName, avatar, live, coachName = 
             </div>
           )}
         </div>
+        {live && <ExternalsStrip athleteId={athleteId} weekStart={(layout === "one" ? shown : weeks.find((w) => w.id === currentId))?.startDate} current={layout !== "one" || shown.id === currentId} readOnly={readOnly} />}
         {colorCode && <div className="cc-mg-legend">{MG_LEGEND.map(([g, label]) => <span key={g} className="cc-mg-key" data-mg={g}><i />{label}</span>)}</div>}
         {ramp && <p className="cc-prog-tip">Auto-ramp is on: change an RPE or load in a later week, and the weeks since week 1 fill in evenly. <button onClick={flip(setRamp)}>Turn off</button></p>}
 

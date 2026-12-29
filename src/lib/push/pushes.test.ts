@@ -38,6 +38,7 @@ describe("the streak in the notifications is the one in the app", () => {
         else if (r < 0.4) { s.programLogs[d] = { sets: { B0_0: KG, B0_1: KG } }; (s.sessionChoice ??= {})[d] = rnd() < 0.7 ? "B" : "A"; }
         else if (r < 0.45) (s.streakFreezes ??= {})[d] = { on: rnd() < 0.7, at: 1 };
         else if (r < 0.5) s.programLogs[d] = { finished: rnd() < 0.5, sets: { "0_0": { ...KG, prefill: true } } };
+        else if (r < 0.52) s.programLogs[d] = { sets: { "0_0": KG, "0_1": KG, "1_0": rnd() < 0.5 ? KG : { repsDone: 0, weightKg: null }, "1_1": { repsDone: 0, weightKg: null } } }; // sets marked as not done
         else if (r < 0.55) (s.loggedDays ??= {})[d] = rnd() < 0.5 ? rest : { rest: false, exercises: [ex(1)] };
       }
       if (rnd() < 0.3) delete s.publishedWeeks[monday(3)];

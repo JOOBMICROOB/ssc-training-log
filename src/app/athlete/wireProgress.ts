@@ -3,6 +3,7 @@ import { getDashboard, subscribeDashboard, sessionOnDate } from "../../lib/data/
 import { DEFAULT_WEEK } from "../../lib/program/seedProgram";
 import { liftProgress, weekTonnage, estimatedTotal, type LiftProgress, type SessionTonnage } from "../../lib/program/progress";
 import { fmtKg } from "../../lib/calc/records";
+import { runOn } from "./motion";
 import { soft } from "./softText";
 import type { MainLift } from "../../lib/program/program";
 
@@ -25,14 +26,14 @@ function e1rmCard(lift: MainLift, p: LiftProgress): string {
   const others = p.repMaxes.slice(1); // 2RM / 3RM / 4RM
   const maxE = Math.max(...p.weeks.map((w) => w.e1rm), 1);
   const bars = p.weeks
-    .map((w, i) => `<span class="${i === p.weeks.length - 1 && w.e1rm > 0 ? "last" : ""}" title="${w.e1rm ? `${fmtKg(w.e1rm)} kg` : "No sets"}">${w.e1rm > 0 ? fmtKg(Math.round(w.e1rm)) : "–"}<i style="height:${w.e1rm > 0 ? Math.max(6, Math.round((w.e1rm / maxE) * 62)) : 3}px"></i>${w.label}</span>`)
+    .map((w, i) => `<span class="${i === p.weeks.length - 1 && w.e1rm > 0 ? "last" : ""}" title="${w.e1rm ? `${fmtKg(w.e1rm)} kg` : "No sets"}"><span data-n="w${i}">${w.e1rm > 0 ? fmtKg(w.e1rm) : "–"}</span><i data-col="${i}" style="height:${w.e1rm > 0 ? Math.max(6, Math.round((w.e1rm / maxE) * 62)) : 3}px"></i>${w.label}</span>`)
     .join("");
-  const li = (l: string, v: string, r = "") => `<div class="n-li n-num"><span style="flex:1;font-weight:500">${l}</span><b>${v}</b>${r ? `<span class="n-s" style="width:34px;text-align:right">${r}</span>` : ""}</div>`;
+  const li = (l: string, v: string, r = "", key = "") => `<div class="n-li n-num"><span style="flex:1;font-weight:500">${l}</span><b${key ? ` data-n="${key}"` : ""}>${v}</b>${r ? `<span class="n-s" style="width:34px;text-align:right">${r}</span>` : ""}</div>`;
   return `<div class="n-seg">${LIFTS.map((l) => `<button data-lift="${l.key}" class="${l.key === lift ? "on" : ""}">${l.label}</button>`).join("")}</div>
-    <div class="n-num" style="margin-top:24px"><span class="n-2">Heaviest single logged</span><div style="font-size:44px;line-height:1.15;font-weight:700;letter-spacing:-.03em">${one.weight != null ? `${fmtKg(one.weight)} kg` : "–"}</div></div>
-    <div class="n-list">${others.map((rm) => li(`${rm.reps}RM`, rm.weight != null ? `${fmtKg(rm.weight)} kg` : "–")).join("")}</div>
+    <div class="n-num" style="margin-top:24px"><span class="n-2">Heaviest single logged</span><div data-n="one" style="font-size:44px;line-height:1.15;font-weight:700;letter-spacing:-.03em">${one.weight != null ? `${fmtKg(one.weight)} kg` : "–"}</div></div>
+    <div class="n-list">${others.map((rm) => li(`${rm.reps}RM`, rm.weight != null ? `${fmtKg(rm.weight)} kg` : "–", "", `rm${rm.reps}`)).join("")}</div>
     <div class="n-sec"><div class="n-between"><h2>Estimated 1RM</h2><span class="n-s">Last ${p.weeks.length} weeks</span></div>
-      <div class="n-num" style="margin-top:6px"><span class="n-big">${p.currentLabel}</span> <span class="n-s">${p.deltaLabel}</span></div>
+      <div class="n-num" style="margin-top:6px"><span class="n-big" data-n="e1rm">${p.currentLabel}</span> <span class="n-s">${p.deltaLabel}</span></div>
       <div class="n-bars n-num">${bars}</div>
       <p class="n-s" style="margin-top:10px">Calculated from each week's lowest-rep top set, not a tested max.</p></div>
     ${p.variants.length ? `<div class="n-sec"><h2>Variations</h2><div class="n-list">${p.variants.map((v) => li(exName(v.name), `${fmtKg(v.weight)} kg`, `× ${v.reps}`)).join("")}</div></div>` : ""}`;
@@ -47,13 +48,13 @@ function tonnageCard(ton: { total: string; caption: string; sessions: SessionTon
   const scopeBtn = (key: "week" | "block", label: string) => `<button data-scope="${key}" class="${scope === key ? "on" : ""}">${label}</button>`;
   return `<div class="n-sec"><h2>Tonnage</h2>
     <div class="n-seg" style="margin:12px 0 16px">${scopeBtn("week", "This week")}${scopeBtn("block", "This block")}</div>
-    <div class="n-num"><span class="n-big">${ton.total}</span> <span class="n-s">${ton.caption}</span></div>
+    <div class="n-num"><span class="n-big" data-n="ton">${ton.total}</span> <span class="n-s">${ton.caption}</span></div>
     <div style="margin-top:8px">${bars}</div></div>`;
 }
 
 function estCard(est: { total: string; gl: string; glSub: string }): string {
   const row = (label: string, sub: string, val: string) => `<div class="n-row n-num"><span class="t"><b>${label}</b><span class="n-s">${sub}</span></span><span class="v">${val}</span></div>`;
-  return `<div class="n-sec">${row("Estimated total", "Squat + bench + deadlift", est.total)}${row("IPF GL points", est.glSub, est.gl)}</div>`;
+  return `<div class="n-sec">${row("Estimated total", "Squat + bench + deadlift", est.total)}${row("Estimated GL points", est.glSub, est.gl)}</div>`;
 }
 
 export function wireProgress(host: HTMLElement, athleteId: string, initialLift: MainLift): () => void {
@@ -79,7 +80,7 @@ export function wireProgress(host: HTMLElement, athleteId: string, initialLift: 
     const html = `<h1 style="margin-bottom:18px">Progress</h1>${e1rmCard(lift, prog)}${tonnageCard(ton, scope)}${estCard(est)}`;
     if (html === shown) return; // a sync without changes: leave the screen (and its bars) alone
     shown = html;
-    body.innerHTML = html;
+    runOn(body, () => { body.innerHTML = html; });
   }
 
   body?.addEventListener("click", (e) => {

@@ -21,7 +21,7 @@
 .n-host > .n { border-radius: 0; box-shadow: none; }
 
 @media (max-width: 520px) {
-  .athlete-shell { padding: 0; min-height: var(--app-h); }
+  .athlete-shell { padding: 0; min-height: var(--app-h); background: var(--n-top); }
   /* The page itself never scrolls, only the content does (`app-locked` is set by
      AthleteApp). The whole chain gets the same height so nothing clips the app short. */
   .athlete-shell.has-frame { height: var(--app-h); min-height: 0; overflow: hidden; overscroll-behavior: none; }
@@ -81,7 +81,7 @@
 
 /* ---- a phone held sideways: the page is turned back, so the app stays upright (upright.ts) ----
    Width and height trade places, and so do the notch and the rounded corners. */
-html.turned { --app-w: 100dvh; --app-h: 100vw; --sat: env(safe-area-inset-left); --sab: 14px; height: 100%; overflow: hidden; background: var(--n-top); }
+html.turned { --app-w: 100dvh; --app-h: 100vw; --sat: env(safe-area-inset-left); --sab: 14px; --nav-b: 14px; height: 100%; overflow: hidden; background: var(--n-top); }
 html.turn-r { --sat: env(safe-area-inset-right); }
 @media (display-mode: standalone) { html.turned { --app-w: 100vh; } }
 html.turned body.athlete-route { position: fixed; top: 50%; left: 50%; width: var(--app-w); height: var(--app-h); min-height: 0; margin: 0; overflow: hidden; transform: translate(-50%, -50%) rotate(-90deg); }

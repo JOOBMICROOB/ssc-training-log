@@ -176,7 +176,7 @@ export function weekTonnage(
   }
   return {
     total: `${(total / 1000).toFixed(1).replace(".", ",")} t`,
-    caption: `${TITLE_LOWER[lift]} · sets × reps × kg`,
+    caption: `${TITLE_LOWER[lift]}, sets × reps × kg`,
     sessions,
   };
 }

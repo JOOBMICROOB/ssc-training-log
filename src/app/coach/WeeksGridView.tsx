@@ -261,7 +261,7 @@ function WeekDetailModal({
   return (
     <div
       onClick={onClose} className="cc-wkd-shade"
-      style={{ position: "fixed", inset: 0, background: "rgba(10,20,30,0.44)", display: "grid", placeItems: "center", zIndex: 60, padding: 20 }}
+      style={{ position: "fixed", inset: 0, background: "rgba(20,36,52,0.36)", display: "grid", placeItems: "center", zIndex: 60, padding: 20 }}
     >
       <div
         onClick={(e) => e.stopPropagation()} className="cc-wkd"

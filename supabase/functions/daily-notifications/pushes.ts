@@ -34,7 +34,9 @@ export const addDays = (iso: string, n: number) => {
 const dayDiff = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000);
 const weekdayOf = (iso: string) => new Date(`${iso}T00:00:00Z`).getUTCDay();
 const nameOf = (iso: string) => ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][weekdayOf(iso)];
-const isLogged = (x: SetLog) => (x.weightKg != null && !x.prefill) || x.failed === true || x.done === true || x.repsDone != null;
+/** A set marked "not done" (0 reps, no load): settled, but never logged. As setNotDone in src/lib/program/program.ts. */
+const notDone = (x: SetLog) => x.repsDone === 0 && x.weightKg == null && !x.failed && !x.done;
+const isLogged = (x: SetLog) => (x.weightKg != null && !x.prefill) || x.failed === true || x.done === true || (x.repsDone != null && !notDone(x));
 
 /** A different text every day, the same one when the job runs twice. */
 function pick(options: Push[], date: string, who: string): Push {
@@ -59,14 +61,14 @@ function kindOf(s: AState, d: string, today: string): Kind {
   let all = 0, allLogged = 0, todo = 0, logged = 0;
   exercises.forEach((ex, ei) => {
     const n = ex.sets?.length ?? 0, sk = log.skipped?.[`${prefix}${ei}`];
-    let done = 0;
-    for (let i = 0; i < n; i++) if (isLogged(log.sets?.[`${prefix}${ei}_${i}`] ?? {})) done++;
+    let done = 0, not = 0;
+    for (let i = 0; i < n; i++) { const x = log.sets?.[`${prefix}${ei}_${i}`] ?? {}; if (isLogged(x)) done++; else if (notDone(x)) not++; }
     all += n; allLogged += done;
-    if (!sk || sk.off) { todo += n; logged += done; }
+    if (!sk || sk.off) { todo += n - not; logged += done; }
   });
   if (log.finished ?? (all > 0 && allLogged >= Math.ceil(all * 0.7))) return "done";
   if (todo > 0 && logged / todo >= 0.5) return "done";
-  if (todo === 0 || Object.values(log.sets ?? {}).some(isLogged)) return "started";
+  if (todo === 0 || Object.values(log.sets ?? {}).some((x) => isLogged(x) || notDone(x))) return "started";
   const last = starts.at(-1);
   return last && d > addDays(last, 6) ? "rest" : "missed"; // past the written program: nothing was missed
 }

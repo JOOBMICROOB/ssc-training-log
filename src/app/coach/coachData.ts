@@ -22,6 +22,7 @@ import {
   type DashboardModel,
   type DashboardData,
 } from "../../lib/data/athleteData";
+import { externalsText, newWeeks } from "../../lib/program/externals";
 import { programStatus } from "./coachPlanning";
 import { readPrivate, whenPrivateChanges, writePrivate, type CoachTodo, type Private } from "./coachPrivate";
 import { soft } from "../athlete/softText";
@@ -72,7 +73,7 @@ export type ClientRow = {
   bodyweight: { value: string; delta: string; bars: number[] };
   prs: { lift: string; value: string }[];
   prsNote: string;
-  checkin: { sleep: number; nutrition: number; stress: number; motivation: number; pain: number };
+  externals: string; // "Sleep, stress: a lot" when something new was reported, else ""
   sessionNotes: { last: string; prev: string; week: string };
   message: string;
   // The athlete's real notes to the coach — the coach sees all of them forever.
@@ -100,6 +101,8 @@ export function setRealAthletes(list: RealAthlete[]) {
 export function getAthleteUserId(athleteId: string): string | null {
   return realAthletes.find((a) => a.athleteId === athleteId)?.userId ?? null;
 }
+/** The same, only for an athlete with the Nutrition module. */
+export const getTrackedUserId = (athleteId: string): string | null => realAthletes.find((a) => a.athleteId === athleteId && a.tracking)?.userId ?? null;
 /** True if this athlete is in the roster because another coach shared them. */
 export function isSharedAthlete(athleteId: string): boolean {
   return !!realAthletes.find((a) => a.athleteId === athleteId)?.shared;
@@ -196,7 +199,7 @@ function liveRow(model: DashboardModel, overlay: Private, opt: { athleteId: stri
     .sort((a, b) => a.date.localeCompare(b.date))
     .map((c) => ({ id: c.id, name: c.name, date: c.date, over: meetIsOver(c), level: c.level, opted: model.optedInComps.includes(c.id) }));
   const lastMsg = model.notes.sent[0];
-  const scores = model.checkin.scores;
+  const told = newWeeks(model.externals, model.externalsSeen, isoToday());
   const bwBars = model.bwEntries.slice(-8).map((e) => e.kg);
   return {
     athleteId: opt.athleteId,
@@ -222,13 +225,7 @@ function liveRow(model: DashboardModel, overlay: Private, opt: { athleteId: stri
     },
     prs: model.prs.map((p) => ({ lift: p.lift, value: p.value })),
     prsNote: model.totals.comp === "—" ? "No comp total yet." : `Best comp total ${model.totals.comp} kg.`,
-    checkin: {
-      sleep: scores.sleep,
-      nutrition: scores.nutrition,
-      stress: scores.stress,
-      motivation: scores.motivation,
-      pain: scores.pain,
-    },
+    externals: told.length ? externalsText(model.externals![told[0]]) : "",
     sessionNotes: {
       last: lastMsg?.text ?? "",
       prev: model.notes.sent[1]?.text ?? "",

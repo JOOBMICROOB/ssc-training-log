@@ -27,10 +27,11 @@ import {
   setSessionGym,
   type ExBest,
 } from "../../lib/data/athleteData";
-import { addDays, CARDIO_DISCIPLINES, openRpes, openWork, parseLoadRange, prescribedKg, type Session, type SessionExercise, type LoggedSet, type SetLog } from "../../lib/program/program";
+import { addDays, CARDIO_DISCIPLINES, openRpes, openWork, parseLoadRange, plannedRpe, prescribedKg, setLogged, setNotDone, type Session, type SessionExercise, type LoggedSet, type SetLog } from "../../lib/program/program";
 import { fmtKg } from "../../lib/calc/records";
 import { showShareSheet } from "./shareSession";
 import { showToast } from "./toast";
+import { buildSlider, repsSpan } from "./slider";
 import { openBlockNotes, maybeLoomNotice, closeLoomNotice } from "./blockNotesSheet";
 import { pickSessionGym } from "./gymSheet";
 import { icon } from "./icons";
@@ -48,7 +49,7 @@ const MAX_SET_KG = 600; // anything heavier is a mistype
 const DAY1 = ["S", "M", "T", "W", "T", "F", "S"];
 const DAY_FULL = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const RPE_VALUES = [5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10]; // 5–10 in 0.5 steps
+const RPE_VALUES = [4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10]; // 4–10 in 0.5 steps
 const fmtRpeShort = (v: number) => String(v).replace(".", ","); // 8 → "8", 8.5 → "8,5"
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const parseKg = (s: string) => parseFloat(s.replace(",", ".").replace(/[^0-9.]/g, ""));
@@ -91,7 +92,9 @@ function dayStrip(week: ReturnType<typeof getWeekFor>, selected: string, arrows 
 }
 
 /** Sets that still need an RPE (a failed or timed set never does). */
-const unrated = (ex: SessionExercise) => ex.sets.filter((st) => st.requiresRpe && !st.timed && st.rpe == null && !st.failed).length;
+const unrated = (ex: SessionExercise) => ex.sets.filter((st) => st.requiresRpe && !st.timed && st.rpe == null && !st.failed && !setNotDone(st)).length;
+/** Sets still to log: not the ones logged, not the ones marked as not done. */
+const toDo = (ex: SessionExercise) => ex.sets.filter((st) => !setLogged(st) && !setNotDone(st)).length;
 
 const COLUMNS = '<div class="n-g hd"><span></span><span>Reps</span><span>RPE</span><span>Kg</span><span></span></div>';
 
@@ -138,6 +141,9 @@ function setRow(ex: SessionExercise, st: LoggedSet, si: number, locked: boolean,
       </div>${st.note ? notes("Notes") : ""}</div>`;
   }
 
+  // Not done: one quiet line, with a way back.
+  if (setNotDone(st)) return `<div class="n-st"><div class="n-g n-num"><span class="n-n" data-tick="${key}" data-on="0">${n}</span><span class="n-c off">Not done</span><button data-undone="${key}" ${dis} class="n-link">Undo</button></div>${st.note ? `<div class="n-under wide">${notes("Notes")}</div>` : ""}</div>`;
+
   // One line per set: number (a tick once logged) · reps · RPE · kg · ↺ or ✓. A soft
   // grey field is something to fill in; plain text is the coach's prescription.
   const hasWeight = (st.weightKg != null && !st.prefill) || st.failed || st.done;
@@ -166,9 +172,9 @@ function setRow(ex: SessionExercise, st: LoggedSet, si: number, locked: boolean,
   let rpe: string;
   const rpeBtn = `<button data-rpeopen="${key}" ${fixAttr} data-goal="${escapeHtml(st.targetRpe || "")}" aria-label="Set ${n} RPE" `;
   if (st.failed) rpe = `${rpeBtn}${cell("fail", "Fail")}</button>`;
-  else if (st.requiresRpe && st.rpe != null) rpe = `${rpeBtn}${cell("rpe", at(fmtRpeShort(st.rpe)), st.targetRpe && st.targetRpe !== String(st.rpe) ? `goal ${escapeHtml(st.targetRpe)}` : "")}</button>`;
-  else if (st.requiresRpe) rpe = `${rpeBtn}${cell(partial ? "now" : "need", st.targetRpe ? at(escapeHtml(st.targetRpe)) : "Rate")}</button>`;
-  else rpe = `<span ${cell("info", st.toFailure ? "Fail" : st.targetRpe ? at(escapeHtml(st.targetRpe)) : "–", st.toFailure ? "to failure" : "")}</span>`;
+  else if (st.requiresRpe && st.rpe != null) rpe = `${rpeBtn}${cell("rpe", at(fmtRpeShort(st.rpe)), st.targetRpe && st.targetRpe !== String(st.rpe) ? `goal ${escapeHtml(st.targetRpe.replace(/\./g, ","))}` : "")}</button>`;
+  else if (st.requiresRpe) rpe = `${rpeBtn}${cell(partial ? "now" : "need", st.targetRpe ? at(escapeHtml(st.targetRpe.replace(/\./g, ","))) : "Rate")}</button>`;
+  else rpe = `<span ${cell("info", st.toFailure ? "Fail" : st.targetRpe ? at(escapeHtml(st.targetRpe.replace(/\./g, ","))) : "–", st.toFailure ? "to failure" : "")}</span>`;
 
   // KG — the athlete's own load, or the prescribed one (still editable to go lighter).
   // Words instead of a number ("light", "bodyweight") show as the coach typed them.
@@ -199,51 +205,6 @@ function setRow(ex: SessionExercise, st: LoggedSet, si: number, locked: boolean,
 
 /** Lowest whole number in a reps prescription ("5" → 5, "8-10" → 8), else NaN. */
 const repsLowOf = (s: string): number => { const m = String(s ?? "").match(/\d+/); return m ? parseInt(m[0], 10) : NaN; };
-
-/**
- * Small centered popup to log the reps actually done on a set: − / + around a big
- * number, quick picks around the prescription, SAVE, or back to "as prescribed".
- */
-function buildRepsEditor(onSave: (key: string, reps: number | null) => void): { root: HTMLElement; open: (key: string, target: string, current: number | null) => void } {
-  const root = document.createElement("div");
-  root.className = "n-shade";
-  let key = "";
-  let value = 0;
-  const paint = (target: string) => {
-    const low = repsLowOf(target);
-    const base = isFinite(low) ? low : value;
-    const picks = Array.from(new Set([base - 3, base - 2, base - 1, base, base + 1, base + 2].filter((n) => n >= 0)));
-    fillSheet(root, `<div class="n-sheet">
-      <div class="n-head"><h2>Reps done</h2><button data-rx-close class="n-round" aria-label="Close">${icon("x")}</button></div>
-      <p class="n-lead">${isFinite(repsLowOf(target)) ? `Prescribed: ${escapeHtml(target)}.` : "As many as possible."} How many did you do?</p>
-      <div class="n-stepper"><button data-rx-step="-1" class="n-round" aria-label="One less">−</button><b class="n-num">${value}</b><button data-rx-step="1" class="n-round" aria-label="One more">+</button></div>
-      <div class="n-picks n-num">${picks.map((n) => `<button data-rx-pick="${n}" class="${n === value ? "on" : ""}">${n}</button>`).join("")}</div>
-      <button data-rx-save class="n-btn">Save</button>
-      <button data-rx-clear class="n-quiet">As prescribed</button>
-    </div>`);
-  };
-  let target = "";
-  const close = () => closeSheet(root);
-  root.addEventListener("click", (e) => {
-    const t = e.target as HTMLElement;
-    if (t === root || t.closest("[data-rx-close]")) return close();
-    const step = t.closest<HTMLElement>("[data-rx-step]");
-    if (step) { value = Math.max(0, Math.min(100, value + Number(step.dataset.rxStep))); return paint(target); }
-    const pick = t.closest<HTMLElement>("[data-rx-pick]");
-    if (pick) { value = Number(pick.dataset.rxPick); return paint(target); }
-    if (t.closest("[data-rx-save]")) { onSave(key, value); return close(); }
-    if (t.closest("[data-rx-clear]")) { onSave(key, null); return close(); }
-  });
-  const open = (k: string, tgt: string, current: number | null) => {
-    key = k;
-    target = tgt;
-    const low = repsLowOf(tgt);
-    value = current ?? (isFinite(low) ? low : 5);
-    paint(tgt);
-    openSheet(root);
-  };
-  return { root, open };
-}
 
 /** Centered popup: an exercise's rep-maxes 1–12 with the date each was done. */
 function buildRmPopup(): { root: HTMLElement; open: (name: string, b: ExBest | undefined) => void } {
@@ -296,7 +257,7 @@ function exerciseBlock(ex: SessionExercise, ei: number, expanded: boolean, locke
     const why = skipLabel(ex.skipped.reason);
     return `<div class="n-ex skip${ei ? "" : " first"}" data-flip="${exKey}" data-enter><div class="n-exh"><div class="t"><b>${escapeHtml(name)}</b><span class="n-s">Not done${why ? `, ${why}` : ""}</span></div><button data-unskip="${exKey}" class="n-link">Undo</button></div></div>`;
   }
-  const allIn = ex.loggedCount >= ex.setCount && ex.setCount > 0;
+  const allIn = toDo(ex) === 0 && ex.setCount > 0, left = ex.sets.filter(setNotDone).length;
   const rpeOpen = allIn ? unrated(ex) : 0;
   const done = allIn && !rpeOpen;
   // Reference line: last week's loads (per gym where that applies), or all-time bests.
@@ -321,7 +282,7 @@ function exerciseBlock(ex: SessionExercise, ei: number, expanded: boolean, locke
   const clip = !expanded && (ex.video || ex.clip) ? ` <span class="n-acc">${icon("play", "sm").replace("<svg ", '<svg style="display:inline-block;vertical-align:-3px;color:inherit;transform:none" ')}</span>` : "";
   const header = `<button data-ex="${ei}" class="n-exh" aria-expanded="${expanded}">
     <div class="t"><b>${escapeHtml(name)}${clip}</b><span class="n-num n-2">${escapeHtml(prescription(ex))}</span>${ref ? `<span class="n-s n-num">${ref}</span>` : ""}</div>
-    <span class="c n-num ${done ? "ok" : ""}">${done ? "Done" : rpeOpen ? `${rpeOpen} RPE left` : `${ex.loggedCount} of ${ex.setCount}`}</span>${icon("down")}
+    <span class="c n-num ${done && ex.loggedCount ? "ok" : ""}">${done && left ? (ex.loggedCount ? `${ex.loggedCount} of ${ex.setCount} done` : "Not done") : done ? "Done" : rpeOpen ? `${rpeOpen} RPE left` : `${ex.loggedCount} of ${ex.setCount}`}</span>${icon("down")}
   </button>`;
   if (!expanded) return `<div class="n-ex${ei ? "" : " first"}" data-flip="${exKey}" data-enter>${header}</div>`;
   const cue = ex.cue?.trim() ? `<div class="n-cue">${escapeHtml(ex.cue.trim())}</div>` : "";
@@ -499,56 +460,23 @@ function firstOpenDate(athleteId: string, today: string): string {
 
 // Plain-language cue for each RPE, so the picker reads as effort, not a bare number.
 const RPE_WORD: Record<string, string> = {
-  "10": "all out", "9.5": "maybe 1", "9": "1 left", "8.5": "1 to 2 left", "8": "2 left", "7.5": "2 to 3 left", "7": "3 left",
-  "6.5": "3 to 4 left", "6": "4 left", "5.5": "very easy", "5": "warm-up",
+  "10": "All out, nothing left", "9.5": "Maybe 1 rep left", "9": "1 rep left", "8.5": "1 to 2 reps left", "8": "2 reps left", "7.5": "2 to 3 reps left", "7": "3 reps left",
+  "6.5": "3 to 4 reps left", "6": "4 reps left", "5.5": "Easy", "5": "Very easy", "4.5": "Like a warm-up", "4": "Like a warm-up",
 };
 // Session RPE reads as overall energy / how much the whole session took out of you,
 // not reps-in-reserve.
 const SESS_RPE_WORD: Record<string, string> = {
-  "10": "all out", "9": "very hard", "8": "tough", "7": "moderate", "6": "easy", "5": "very light",
+  "10": "All out", "9": "Very hard", "8": "Tough", "7": "Moderate", "6": "Easy", "5": "Light", "4": "Very light",
 };
 
 // Pain scale (0 = none) — optional, defaults to zero until the athlete sets it.
 const PAIN_VALUES = Array.from({ length: 11 }, (_, i) => i); // 0..10
-const painWord = (v: number) => (v === 0 ? "none" : v <= 3 ? "mild" : v <= 6 ? "moderate" : v <= 9 ? "high" : "severe");
+const painWord = (v: number) => (v === 0 ? "No pain" : v <= 3 ? "Mild" : v <= 6 ? "Moderate" : v < 10 ? "High" : "Severe");
 
-// Opaque context carried through the per-set RPE picker (which set + its fixed load).
-type PickCtx = { key: string; fixKg: number | null } | null;
-
-/**
- * A value-picker bottom sheet: a grid of big tappable numbers with a word each, the
- * current pick filled and the coach's target outlined, plus an optional "Failed".
- * Reused for per-set RPE, session RPE and pain.
- */
-function buildPicker(
-  opts: { title: string; sub: string; values: number[]; wordOf: (v: number) => string; allowFail?: boolean; three?: boolean },
-  onPick: (value: number | null, failed: boolean, ctx: PickCtx) => void,
-): { root: HTMLElement; open: (current: number | null, failed: boolean, ctx?: PickCtx, goal?: string) => void } {
-  const root = document.createElement("div");
-  root.className = "n-shade";
-  let ctx: PickCtx = null;
-  const open = (current: number | null, failed: boolean, c: PickCtx = null, goal = "") => {
-    ctx = c;
-    const target = parseFloat(goal.replace(",", "."));
-    root.innerHTML = `<div class="n-sheet">
-      <div class="n-head"><h2>${opts.title}</h2><button data-pk-close class="n-round" aria-label="Close">${icon("x")}</button></div>
-      <p class="n-lead">${isFinite(target) ? `Your target is ${escapeHtml(goal.replace(".", ","))}.` : opts.sub}</p>
-      <div class="n-scale n-num ${opts.three ? "three" : ""}">${opts.values.map((v) => `<button data-pv="${v}" class="${!failed && current === v ? "on" : v === target ? "tgt" : ""}">${fmtRpeShort(v)}<small>${opts.wordOf(v)}</small></button>`).join("")}${opts.allowFail ? `<button data-pv="fail" class="f ${failed ? "on" : ""}">Failed<small>missed reps</small></button>` : ""}</div>
-    </div>`;
-    openSheet(root);
-  };
-  root.addEventListener("click", (e) => {
-    const t = e.target as HTMLElement;
-    if (t === root || t.closest("[data-pk-close]")) return closeSheet(root);
-    const p = t.closest<HTMLElement>("[data-pv]");
-    if (!p) return;
-    const raw = p.dataset.pv!;
-    if (raw === "fail") onPick(null, true, ctx);
-    else onPick(Number(raw), false, ctx);
-    closeSheet(root);
-  });
-  return { root, open };
-}
+/** What the coach asked as [low, high], for the mark on the ruler ("7-8" → 7 and 8). */
+const goalOf = (goal = ""): [number, number] | null => { const n = (goal.replace(/,/g, ".").match(/\d+(\.\d+)?/g) ?? []).map(Number).filter((v) => v <= 10); return n.length ? [n[0], Math.max(n[0], n[1] ?? n[0])] : null; };
+/** The two ways out below the ruler of a set. */
+const setButtons = (failed: boolean) => [{ id: "fail", label: "Failed", on: failed, bad: true }, { id: "not", label: "Not done" }];
 
 /** Small popup: why wasn't this exercise done? (optional) */
 function buildSkipPicker(onPick: (exKey: string, ei: number, reason: string | undefined) => void): { root: HTMLElement; open: (exKey: string, ei: number, name: string) => void } {
@@ -614,7 +542,7 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
   // (some but not all sets done) so logging never collapses under you.
   const manualOpen = new Map<number, boolean>();
   let showBests = false; // reference line: false = last week's loads, true = all-time bests
-  const inProgress = (ex: SessionExercise) => ex.loggedCount > 0 && (ex.loggedCount < ex.setCount || unrated(ex) > 0);
+  const inProgress = (ex: SessionExercise) => (ex.loggedCount > 0 || ex.sets.some(setNotDone)) && (toDo(ex) > 0 || unrated(ex) > 0);
   const isExOpen = (session: Session, ei: number) => {
     if (manualOpen.has(ei)) return manualOpen.get(ei)!;
     const auto = !!session.exercises[ei] && inProgress(session.exercises[ei]);
@@ -656,43 +584,71 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
   document.body.appendChild(calendar.root);
 
   const findSet = (key: string) => getSessionFor(athleteId, selected).exercises.flatMap((ex) => ex.sets).find((st) => st.key === key);
-  // Per-set RPE picker. Choosing a value logs it (and, for a fixed / %1RM set, the
-  // prescribed load too, so one tap completes the set).
-  const rpeSheet = buildPicker(
-    { title: "How hard was that set?", sub: "10 is all out, 5 is very easy.", values: RPE_VALUES, wordOf: (v) => RPE_WORD[String(v)] ?? "", allowFail: true },
-    (rpe, failed, ctx) => {
-      if (isLocked() || !ctx) return;
-      const patch: SetLog = failed ? { failed: true, rpe: null } : { rpe, failed: false };
-      if (ctx.fixKg != null && !failed) {
-        let hasReal = false;
-        getSessionFor(athleteId, selected).exercises.forEach((ex) => ex.sets.forEach((st) => { if (st.key === ctx.key) hasReal = st.weightKg != null && !st.prefill; }));
-        if (!hasReal) patch.weightKg = ctx.fixKg; // log the coach's prescribed load in the same tap
-      }
-      logSet(athleteId, selected, ctx.key, patch);
-    },
-  );
-  // Session-level effort — the same scale for the whole session.
-  const sessRpeSheet = buildPicker(
-    { three: true, title: "How hard was the session?", sub: "How much did the whole session take out of you?", values: [5, 6, 7, 8, 9, 10], wordOf: (v) => SESS_RPE_WORD[String(v)] ?? "" },
-    (v) => { if (!isLocked() && v != null) setSessionMeta(athleteId, selected, { sessionRpe: v }); },
-  );
-  // Pain — optional, defaults to zero (None) until the athlete sets it.
-  const painSheet = buildPicker(
-    { title: "Any pain today?", sub: "0 is none, 10 is severe. From 7 up, message your coach too.", values: PAIN_VALUES, wordOf: painWord },
-    (v) => { if (!isLocked() && v != null) setSessionMeta(athleteId, selected, { pain: v }); },
-  );
-  // Reps actually done on a set — opened by tapping the set's REPS box.
-  const repsEditor = buildRepsEditor((k, reps) => {
+  // One ruler for everything that is a number: RPE, reps, the session's RPE and pain.
+  const slider = buildSlider();
+  document.body.appendChild(slider.root);
+  // A set that wasn't done (0 reps, no load). What stood there comes back with Undo.
+  const before = new Map<string, SetLog>();
+  const markNotDone = (key: string) => {
     if (isLocked()) return;
-    const st = findSet(k);
+    const st = findSet(key);
+    if (st && !setNotDone(st)) before.set(`${selected} ${key}`, { weightKg: st.weightKg, rpe: st.rpe, repsDone: st.repsDone, failed: st.failed, prefill: st.prefill });
+    logSet(athleteId, selected, key, { repsDone: 0, weightKg: null, rpe: null, failed: false });
+  };
+  // Per-set RPE. Saving logs it (and, for a fixed / %1RM set, the prescribed load too, so one
+  // go completes the set).
+  const rateSet = (key: string, fixKg: number | null, goal = "") => {
+    const st = findSet(key), asked = goalOf(goal);
+    slider.open({
+      title: "How hard was that set?", lead: asked ? `Your target is ${escapeHtml(goal.replace(/\./g, ","))}.` : "10 is all out, 4 is a warm-up.",
+      values: RPE_VALUES, value: st?.rpe ?? plannedRpe(goal) ?? 7.5, goal: asked, fmt: fmtRpeShort, word: (v) => RPE_WORD[String(v)] ?? "", save: (v) => `Save RPE ${fmtRpeShort(v)}`,
+      buttons: setButtons(!!st?.failed),
+      onSave: (rpe) => {
+        if (isLocked()) return;
+        const now = findSet(key), patch: SetLog = { rpe, failed: false };
+        if (fixKg != null && !(now?.weightKg != null && !now.prefill)) patch.weightKg = fixKg; // log the coach's prescribed load along
+        logSet(athleteId, selected, key, patch);
+      },
+      onButton: (id) => { if (id === "not") markNotDone(key); else if (!isLocked()) logSet(athleteId, selected, key, { failed: true, rpe: null }); },
+    });
+  };
+  // Reps actually done on a set, opened by tapping the set's REPS box.
+  const saveReps = (key: string, reps: number | null) => {
+    if (isLocked()) return;
+    const st = findSet(key);
     const patch: SetLog = { repsDone: reps };
     // The load is the coach's, so the reps complete the set: store both. Taking an
     // AMRAP's reps back empties it again.
     if (st && reps != null && (st.weightKg == null || st.prefill)) { const kg = prescribedKg(st); if (kg != null) patch.weightKg = kg; }
     if (st?.amrap && reps == null) patch.weightKg = null;
-    logSet(athleteId, selected, k, patch);
+    logSet(athleteId, selected, key, patch);
+  };
+  const countReps = (key: string) => {
+    const st = findSet(key);
+    if (!st) return;
+    const { values, goal, start } = repsSpan(st.targetReps, st.repsDone);
+    const off = (v: number) => { if (!goal) return v === 1 ? "rep" : "reps"; const d = v < goal[0] ? v - goal[0] : v > goal[1] ? v - goal[1] : 0; return d ? `${Math.abs(d)} ${d < 0 ? "less" : "more"} than planned` : "As planned"; };
+    slider.open({
+      title: "Reps done", lead: `${goal ? `Your coach asked for ${escapeHtml(st.targetReps)}.` : "As many as possible."} How many did you do?`,
+      values, value: start, goal, most: 100, fmt: String, word: off, save: (v) => `Save ${v} ${v === 1 ? "rep" : "reps"}`,
+      buttons: setButtons(st.failed),
+      undo: st.repsDone != null ? { label: st.amrap ? "Clear" : "Back to as prescribed", go: () => saveReps(key, null) } : undefined,
+      onSave: (v) => saveReps(key, v),
+      onButton: (id, v, moved) => { if (id === "not") markNotDone(key); else if (!isLocked()) logSet(athleteId, selected, key, { failed: true, rpe: null, ...(moved ? { repsDone: v } : {}) }); },
+    });
+  };
+  // Session-level effort: the same scale for the whole session.
+  const rateSession = (now: number | null) => slider.open({
+    title: "How hard was the session?", lead: "How much did the whole session take out of you?",
+    values: [4, 5, 6, 7, 8, 9, 10], value: now ?? 7, fmt: String, word: (v) => SESS_RPE_WORD[String(v)] ?? "", save: (v) => `Save RPE ${v}`,
+    onSave: (v) => { if (!isLocked()) setSessionMeta(athleteId, selected, { sessionRpe: v }); },
   });
-  document.body.appendChild(repsEditor.root);
+  // Pain: optional, defaults to zero (none) until the athlete sets it.
+  const ratePain = (now: number | null) => slider.open({
+    title: "Any pain today?", lead: "0 is none, 10 is severe. From 7 up, message your coach too.",
+    values: PAIN_VALUES, value: now ?? 0, fmt: String, word: painWord, save: (v) => (v ? `Save pain ${v}` : "No pain"),
+    onSave: (v) => { if (!isLocked()) setSessionMeta(athleteId, selected, { pain: v }); },
+  });
   // "Didn't do this exercise" → optional reason → marked not done (and folded away).
   const skipPicker = buildSkipPicker((exKey, ei, reason) => {
     if (isLocked()) return;
@@ -703,8 +659,6 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
   // Long-press an exercise → its rep maxes (1–12) with dates.
   const rmPopup = buildRmPopup();
   document.body.appendChild(rmPopup.root);
-  document.body.appendChild(rpeSheet.root);
-  document.body.appendChild(sessRpeSheet.root);
   /** Finished: confetti from the button, and then the cards to share. */
   const celebrate = () => {
     const date = selected;
@@ -724,7 +678,6 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
     () => goTo((ex) => unrated(ex) > 0),
   );
   document.body.appendChild(plannedSheet.root);
-  document.body.appendChild(painSheet.root);
 
   // The dock's main button: what it says, whether it does something, and a line below.
   const setFinish = (txt: string, note = "", cls: "" | "wait" | "ok" = "wait") => {
@@ -965,10 +918,15 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
     if (repsEl) {
       const k = repsEl.dataset.repsedit!;
       if (!unlockGate()) return;
-      let target = "";
-      let cur: number | null = null;
-      getSessionFor(athleteId, selected).exercises.forEach((ex) => ex.sets.forEach((st) => { if (st.key === k) { target = st.targetReps; cur = st.repsDone; } }));
-      return repsEditor.open(k, target, cur);
+      return countReps(k);
+    }
+
+    const undone = t.closest<HTMLElement>("[data-undone]");
+    if (undone) {
+      if (!unlockGate()) return;
+      const k = undone.dataset.undone!, was = before.get(`${selected} ${k}`);
+      before.delete(`${selected} ${k}`);
+      return logSet(athleteId, selected, k, was ?? { repsDone: null });
     }
 
     // edits are gated when the session is confirmed/locked
@@ -992,11 +950,7 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
     if (rpeOpen) {
       const k = rpeOpen.dataset.rpeopen!;
       const fixKg = parseFloat(rpeOpen.dataset.fixkg ?? "");
-      let cur: number | null = null;
-      let failed = false;
-      getSessionFor(athleteId, selected).exercises.forEach((ex) => ex.sets.forEach((st) => { if (st.key === k) { cur = st.rpe; failed = st.failed; } }));
-      rpeSheet.open(cur, failed, { key: k, fixKg: isFinite(fixKg) ? fixKg : null }, rpeOpen.dataset.goal);
-      return;
+      return rateSet(k, isFinite(fixKg) ? fixKg : null, rpeOpen.dataset.goal);
     }
 
     const done = t.closest<HTMLElement>("[data-done]");
@@ -1049,10 +1003,10 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
         const rangeLabel = isFinite(lo) && isFinite(cap) && lo !== cap ? `${fmtKg(lo)}–${fmtKg(cap)} kg range` : `${fmtKg(cap)} kg`;
         if (isFinite(cap) && isFinite(kg) && kg > cap) {
           // above the cap → clamp, and reassure (lighter is always the safe direction)
-          showToast(`That's above your ${rangeLabel} — set to ${fmtKg(cap)} kg. Going lighter is completely fine 👍`);
+          showToast(`That's above your ${rangeLabel}, so it's set to ${fmtKg(cap)} kg. Going lighter is always fine.`);
           kg = cap;
         } else if (isFinite(lo) && isFinite(kg) && kg < lo) {
-          showToast(`Below your ${rangeLabel} — that's completely fine, lighter is OK 👍`);
+          showToast(`That's below your ${rangeLabel}. No problem, lighter is always fine.`);
         }
         if (isFinite(kg) && kg > 0 && kg <= MAX_SET_KG) {
           // Mislog guard — only for free (non-capped) entries: a value far above
@@ -1101,11 +1055,11 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
   // Pain / session-RPE: tap opens the centered picker (guarded when locked).
   painBtn?.addEventListener("click", () => {
     if (!unlockGate()) return;
-    painSheet.open(getSessionFor(athleteId, selected).pain ?? 0, false);
+    ratePain(getSessionFor(athleteId, selected).pain);
   });
   sessRpeBtn?.addEventListener("click", () => {
     if (!unlockGate()) return;
-    sessRpeSheet.open(getSessionFor(athleteId, selected).sessionRpe, false);
+    rateSession(getSessionFor(athleteId, selected).sessionRpe);
   });
   finishBtn?.addEventListener("click", () => {
     const s = getSessionFor(athleteId, selected);
@@ -1122,7 +1076,7 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
       const open = openRpes(s);
       if (open.some((o) => o.rpe != null)) plannedSheet.open(open);
       else { showToast(`Rate the RPE on every set first: ${rpeLeft} still to go.`); goTo((ex) => unrated(ex) > 0); }
-    } else goTo((ex) => ex.loggedCount < ex.setCount); // still sets to do
+    } else goTo((ex) => toDo(ex) > 0); // still sets to do
   });
 
   // A new Loom from the coach → popup (here too: the app may reopen on this screen).
@@ -1135,12 +1089,9 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
     unsub();
     closeLoomNotice();
     calendar.root.remove();
-    rpeSheet.root.remove();
-    repsEditor.root.remove();
+    slider.root.remove();
     skipPicker.root.remove();
     rmPopup.root.remove();
-    sessRpeSheet.root.remove();
     plannedSheet.root.remove();
-    painSheet.root.remove();
   };
 }

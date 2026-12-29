@@ -4,7 +4,7 @@
  * truth is the coach's per-athlete Program (mesocycles → dated weeks), the same
  * data the Block Plan draws on — so a week the coach writes shows up in both.
  */
-import { addDays } from "../../lib/program/program";
+import { addDays, setLogged } from "../../lib/program/program";
 import { peekProgram, publishedWeeksAsProgram, mondayOf, weekOrder, dayDate, WEEKDAY_NAME, type Week } from "./coachProgram";
 import { getDashboard, getSessionFor } from "../../lib/data/athleteData";
 import { weekHasLogsIn } from "./coachStats";
@@ -115,7 +115,7 @@ export function weekDetailFor(athleteId: string, monday: string): WeekDetail | n
     for (const ex of s.exercises) {
       for (const st of ex.sets) {
         total++;
-        if ((st.weightKg != null && !st.prefill) || st.failed || st.done || st.repsDone != null) logged++;
+        if (setLogged(st)) logged++;
       }
     }
     const lifts = Array.from(new Set(day.exercises.map((e) => e.name).filter(Boolean))).slice(0, 3).join(" · ");

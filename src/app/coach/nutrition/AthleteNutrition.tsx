@@ -3,7 +3,7 @@ import { addDays, amountText, daysBetween, fineText, itemNutrients, kcalText, kg
 import { flags, logState, maintenance, report, targetOn, typeOn, weekText } from "../../../lib/nutrition/insights";
 import { DAY_TYPE_LABEL, DEFAULT_MEALS, phaseLabel, type DayType, type Entry, type Note, type Plan, type Targets } from "../../../lib/nutrition/types";
 import { slotName } from "../../../lib/nutrition/mealPlans";
-import { avg7, changeOver, classOutlook, trendSeries, weeklyAverages, weeklyRate } from "../../../lib/nutrition/weight";
+import { avg7, changeOver, classOutlook, firstPeriod, periodDays, periodsFor, trendSeries, weeklyAverages, weeklyRate, type Period } from "../../../lib/nutrition/weight";
 import { meetCountdown } from "../../../lib/data/meets";
 import { notifyAthlete } from "../../../lib/auth/coachAuth";
 import { DayBars, TrendChart, mealLook, type Bar, type Mark, type Tone } from "../../athlete/nutrition/ui";
@@ -97,13 +97,13 @@ function Diary({ v, date, onDate }: { v: View; date: string; onDate: (d: string)
 
 /* ----------------------------------------------------------------- bodyweight --- */
 function WeightPanel({ v }: { v: View }) {
-  const today = now(), [r, setR] = useState<"28" | "91" | "182">("91"), w = v.data.weights, plan = planOn(v.data.plans, today);
-  const from = [addDays(today, 1 - +r), w[0]?.date ?? today].sort()[1], points = useMemo(() => trendSeries(w, from, today), [w, from, today]);
+  const today = now(), [picked, setR] = useState<Period | null>(null), w = v.data.weights, rhythm = { today, startsOn: v.side.startsOn, blocks: v.side.blocks }, periods = periodsFor(rhythm), r = picked && periods.some(([p]) => p === picked) ? picked : firstPeriod(w, rhythm), plan = planOn(v.data.plans, today);
+  const { from, to } = periodDays(r, w, rhythm), points = useMemo(() => trendSeries(w, from, to, today), [w, from, to, today]);
   const last = w[w.length - 1], mean = avg7(w, today) ?? (last ? avg7(w, last.date) : null), rate = weeklyRate(w, today), change = changeOver(w, from, today), look = v.data.meet && v.data.classLimit ? classOutlook(w, v.data.classLimit, v.data.meet.date, today) : null, m = maintenance(v.data, today), rows = weeklyAverages(w, v.side.startsOn).reverse().slice(0, 6);
   const goal = plan?.goal?.kg ? +plan.goal.kg : null, marks: Mark[] = [...(v.data.classLimit ? [{ value: v.data.classLimit, label: v.data.className, strong: true }] : []), ...(goal && goal !== v.data.classLimit ? [{ value: goal, label: `Goal ${kgText(goal)}` }] : [])];
   return (
     <section className="cn-card">
-      <div className="cn-between"><div className="cn-h"><h2>Bodyweight</h2><From who="athlete" /></div><Tabs label="Period" value={r} options={[["28", "4 weeks"], ["91", "3 months"], ["182", "6 months"]]} onPick={setR} /></div>
+      <div className="cn-between"><div className="cn-h"><h2>Bodyweight</h2><From who="athlete" /></div><Tabs label="Period" value={r} options={periods} onPick={setR} /></div>
       {!w.length ? <p className="cn-say">No weigh-ins yet.</p> : <>
         <div className="cn-facts n-num">
           <div><b>{mean == null ? "—" : kgText(mean)}</b><span>kg, 7-day average</span></div>
@@ -111,7 +111,7 @@ function WeightPanel({ v }: { v: View }) {
           <div><b>{change == null ? "—" : signed(change)}</b><span>kg since {day(from)}</span></div>
           {look && <div><b>{kgText(Math.abs(look.over))}</b><span>kg {look.over > 0 ? "over" : "under"} {v.data.className}, {meetCountdown(v.data.meet!, today)}</span></div>}
         </div>
-        <TrendChart points={points} marks={marks} fmt={(x) => `${kgText(x)} kg`} height={230} />
+        <TrendChart zoom={r} points={points} marks={marks} fmt={(x) => `${kgText(x)} kg`} height={230} />
         {look && look.over > 0 && <p className={look.pace === "fast" ? "cn-warn" : "cn-info"}>{look.pace === "ontrack" ? `At this pace the average is inside the class in ${look.reach == null || look.reach < 1.5 ? "about a week" : `about ${Math.round(look.reach)} weeks`}.` : look.pace === "steady" ? `Needs about ${kgText(Math.abs(look.neededRate!), 2)}% bodyweight a week to be inside the class by the meet.` : `Would need ${kgText(Math.abs(look.neededRate!), 1)}% bodyweight a week. That is faster than a calm pace: consider the class above.`}</p>}
         <div className="cn-split">
           <table className="cn-table n-num"><thead><tr><th>Week</th><th>Average</th><th>Change</th></tr></thead><tbody>{rows.map((b) => <tr key={b.key}><td>{b.label}<span className="cc-cell-s">{b.count} weigh-in{b.count === 1 ? "" : "s"}</span></td><td><b>{kgText(b.avg)}</b></td><td>{b.change == null ? "" : signed(b.change)}</td></tr>)}</tbody></table>
