@@ -1499,7 +1499,7 @@ export function setPrBaseline(athleteId: string, lift: "squat" | "bench" | "dead
   save(athleteId, { ...d, prs });
 }
 
-type SentNote = { id: string; date: string; text: string; checkedAt?: string };
+type SentNote = { id: string; date: string; text: string; checkedAt?: string; sentAt?: number };
 const FOUR_WEEKS_MS = 28 * 86400000;
 
 /** Normalise stored notes (older items may lack an id). */
@@ -1510,7 +1510,7 @@ export function sentNotes(data: DashboardData): SentNote[] {
   return (data.notes?.sent ?? [])
     .filter((n) => !deleted.has(noteKey(n)) && (n.sentAt ?? 0) >= wipe) // dropped or pre-wipe
     .filter((n) => { const k = noteKey(n); if (seen.has(k)) return false; seen.add(k); return true; }) // de-dupe
-    .map((n) => ({ id: noteKey(n), date: n.date, text: n.text, checkedAt: n.checkedAt }));
+    .map((n) => ({ id: noteKey(n), date: n.date, text: n.text, checkedAt: n.checkedAt, ...(n.sentAt ? { sentAt: n.sentAt } : {}) }));
 }
 
 /** Notes the ATHLETE still sees: unread, or read by the coach within 4 weeks. */
@@ -1531,9 +1531,9 @@ export function sendNoteToCoach(athleteId: string, text: string) {
 }
 
 /** Coach marks a note read — starts its 4-week window on the athlete's screen. */
-export function markNoteChecked(athleteId: string, noteId: string) {
+export function markNoteChecked(athleteId: string, ...noteIds: string[]) {
   const d = getDashboard(athleteId);
-  const sent = sentNotes(d).map((n) => (n.id === noteId && !n.checkedAt ? { ...n, checkedAt: iso(new Date()) } : n));
+  const sent = sentNotes(d).map((n) => (noteIds.includes(n.id) && !n.checkedAt ? { ...n, checkedAt: iso(new Date()) } : n));
   save(athleteId, { ...d, notes: { ...d.notes, sent } });
 }
 
@@ -1621,10 +1621,10 @@ export const ordersOf = (d: DashboardData): ShopOrder[] => joinOrders(d.shopSubm
 const DONE_KEY = "ordersDone";
 export const ordersDone = (): string[] => getSharedData<string[]>(DONE_KEY, []);
 /** Returns whether the cloud has it; if not, everything is put back as it was. */
-export async function setOrderDone(at: string, done: boolean): Promise<boolean> {
+export async function setOrderDone(ats: string[], done: boolean): Promise<boolean> {
   const before = ordersDone();
   const put = (l: string[]) => { try { localStorage.setItem(sharedKey(DONE_KEY), JSON.stringify(l)); } catch { /* only on this screen then */ } listeners.forEach((cb) => cb()); };
-  const change = (l: string[]) => [...new Set([...l.filter((x) => x !== at), ...(done ? [at] : [])])].sort().slice(-400);
+  const change = (l: string[]) => [...new Set([...l.filter((x) => !ats.includes(x)), ...(done ? ats : [])])].sort().slice(-400);
   put(change(before));
   try {
     const table = (sharedRaw as unknown as { from: (t: string) => {

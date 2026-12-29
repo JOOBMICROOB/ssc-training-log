@@ -12,7 +12,7 @@ export const HEAVY = 4;
 /** From this pain (of 10) a session is worth a question. */
 export const PAIN_FROM = 5;
 
-export type Week = { n: number; block: string; done: number; total: number; /** the next session still to do */ next: { date: string; name: string } | null };
+export type Week = { start: string; n: number; block: string; done: number; total: number; /** the next session still to do */ next: { date: string; name: string } | null };
 export type Quiet = { /** null = more than three weeks */ days: number | null; missed: number };
 export type Signals = { quiet: Quiet | null; pain: { date: string; value: number } | null; week: Week | null };
 
@@ -43,7 +43,7 @@ function runningWeek(d: DashboardData, today: string): Week | null {
     if (real(d.programLogs?.[date])) done++;
     else if (!next && date >= today) next = { date, name: s.name };
   }
-  return total ? { n: weekNumber(d.publishedWeeks, start), block: d.publishedWeeks![start].blockName ?? "", done, total, next } : null;
+  return total ? { start, n: weekNumber(d.publishedWeeks, start), block: d.publishedWeeks![start].blockName ?? "", done, total, next } : null;
 }
 
 /** Not trained for a while although it was planned: two sessions missed, or one and six days without any. */
@@ -79,9 +79,33 @@ export function signalsOf(d: DashboardData, today: string): Signals {
 }
 
 /** Checked off: quiet comes back after three days (two weeks for who has been away long), pain only with a new session. */
-export const quietKey = "quiet", painKey = (date: string) => `pain ${date}`;
+export const quietKey = "quiet", painKey = (date: string) => `pain ${date}`, heavyKey = (start: string) => `heavy ${start}`, weekKey = (monday: string) => `week ${monday}`;
 export function isTicked(ticked: Record<string, number> | undefined, key: string, now: number, q?: Quiet): boolean {
   const at = ticked?.[key];
   if (!at || at < 0) return false; // never, or taken back
   return key !== quietKey || now - at < (q?.days == null ? 14 : 3) * 86_400_000;
+}
+
+/* ---------------------------------------------------------------- filter and order --- */
+export type Kind = "message" | "checkin" | "pain" | "quiet" | "week" | "order" | "heavy";
+export type Order = "topic" | "new" | "old";
+export type Entry = { kind: Kind; who: string; /** when it happened, ms */ at: number };
+/** Who is in week 4 has its own place on the page: in the list only when asked for. */
+export const shows = (x: Entry, kind: Kind | "all", who: string) => (kind === "all" ? x.kind !== "heavy" : x.kind === kind) && (!who || x.who === who);
+
+const dayOf = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const daysAgo = (date: string, today: string) => Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${date}T00:00:00Z`)) / 86_400_000);
+/** "Today", "Yesterday", "Sun 27 Dec" */
+export function dayName(date: string, today: string): string {
+  const n = daysAgo(date.slice(0, 10), today);
+  return n === 0 ? "Today" : n === 1 ? "Yesterday" : new Date(`${date.slice(0, 10)}T12:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }).replace(",", "");
+}
+/** One line of time: a heading per day, everything of more than a week ago under one. */
+export function byDay<T extends Entry>(list: T[], today: string, order: "new" | "old"): { title: string; items: T[] }[] {
+  const out: { title: string; items: T[] }[] = [], way = order === "new" ? -1 : 1;
+  for (const x of [...list].sort((a, b) => way * (a.at - b.at))) {
+    const date = dayOf(x.at), title = daysAgo(date, today) > 7 ? "Earlier" : dayName(date, today), last = out[out.length - 1];
+    if (last?.title === title) last.items.push(x); else out.push({ title, items: [x] });
+  }
+  return out;
 }

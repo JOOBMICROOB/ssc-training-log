@@ -104,13 +104,13 @@ describe("shop orders", () => {
   it("handled: adds to what another device handled, and is put back when the cloud doesn't take it", async () => {
     const { setOrderDone, ordersDone } = await load();
     cloud.done = ["a"];
-    expect(await setOrderDone("b", true)).toBe(true);
+    expect(await setOrderDone(["b"], true)).toBe(true);
     expect(cloud.done).toEqual(["a", "b"]);
     expect(ordersDone()).toEqual(["a", "b"]);
-    await setOrderDone("a", false);
+    await setOrderDone(["a"], false);
     expect(cloud.done).toEqual(["b"]);
     cloud.fail = true;
-    expect(await setOrderDone("c", true)).toBe(false);
+    expect(await setOrderDone(["c"], true)).toBe(false);
     expect(ordersDone()).toEqual(["b"]);
   });
 });
@@ -129,4 +129,32 @@ it("other coaches' athletes: only what changed is read again, and one bad part d
   await hydrateAthletesReadonly(list);
   expect(cloud.asked).toEqual(["moments u1,u2,u3,u4,u5,u6", "rows u2,u5,u6"]);
   expect(teamRead.failed).toBe(false);
+});
+
+describe("filter and order of time", () => {
+  const at = (d: string, h = 12) => new Date(`${d}T${String(h).padStart(2, "0")}:00:00`).getTime();
+  const list = [
+    { kind: "message", who: "A", at: at("2027-02-12", 9) }, { kind: "order", who: "B", at: at("2027-02-13", 8) }, { kind: "pain", who: "A", at: at("2027-02-13") },
+    { kind: "quiet", who: "C", at: at("2027-02-01") }, { kind: "heavy", who: "A", at: at("2027-02-08") }, { kind: "checkin", who: "B", at: at("2027-01-20") },
+  ] as import("./today").Entry[];
+  it("a heading per day, newest or oldest first", async () => {
+    const { byDay } = await load();
+    const flat = (o: "new" | "old") => byDay(list.filter((x) => x.kind !== "heavy"), "2027-02-13", o).map((g) => `${g.title}: ${g.items.map((i) => i.kind)}`);
+    expect(flat("new")).toEqual(["Today: pain,order", "Yesterday: message", "Earlier: quiet,checkin"]);
+    expect(flat("old")).toEqual(["Earlier: checkin,quiet", "Yesterday: message", "Today: order,pain"]);
+  });
+  it("by topic and by athlete; the heavy week only when asked for", async () => {
+    const { shows } = await load();
+    const n = (k: import("./today").Kind | "all", who = "") => list.filter((x) => shows(x, k, who)).length;
+    expect([n("all"), n("all", "A"), n("heavy"), n("message", "B")]).toEqual([5, 2, 1, 0]);
+  });
+});
+
+it("reading a message keeps the moment it was sent, so an earlier clean-up can't take it away", async () => {
+  const { markNoteChecked, sentNotes, viewDashboard } = await load();
+  const notes = { tags: [], wipe: 100, sent: [1, 2, 3].map((n) => ({ date: "2027-02-08", text: `note ${n}`, sentAt: 100 + n })) };
+  disk["ssc.dashboard.N1"] = JSON.stringify({ athlete: { firstName: "N" }, notes });
+  const ids = sentNotes(viewDashboard("N1")).map((n) => n.id);
+  markNoteChecked("N1", ids[0], ids[2]);
+  expect(sentNotes(viewDashboard("N1")).map((n) => !!n.checkedAt)).toEqual([true, false, true]);
 });

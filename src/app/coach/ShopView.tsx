@@ -1,6 +1,6 @@
 import { getShopProducts, setShopProducts } from "../../lib/data/athleteData";
 import { COACHES, getClients, refreshTeam } from "./coachData";
-import { finishOrder, openOrders } from "./TodayView";
+import { finishOrders, openOrders } from "./TodayView";
 import { useEffect, useState } from "react";
 import { PhoneTabs } from "./PhoneNav";
 
@@ -97,7 +97,7 @@ export function ShopView({ coachId, head }: { coachId: string; head: boolean }) 
                 {order.note && <div className="cc-cell-s" style={{ marginTop: 6, fontStyle: "italic" }}>{order.note}</div>}
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 10 }}>
                   <span style={{ font: "600 16px/1 var(--font-heading)", color: "var(--navy)" }}>€{total}</span>
-                  {head ? <button className="cc-mini" onClick={() => void finishOrder(order.at)}>Mark done</button> : <span className="cc-cell-s">Handled by the head coach</span>}
+                  {head ? <button className="cc-mini" onClick={() => void finishOrders([order.at])}>Mark done</button> : <span className="cc-cell-s">Handled by the head coach</span>}
                 </div>
               </div>
             );

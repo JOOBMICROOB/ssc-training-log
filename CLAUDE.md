@@ -118,7 +118,8 @@ athletes are Dutch.
   through `nutri_recovery` (0027); what the daily check-in asks is not asked twice (`setCovered`).
 - The console opens on Today (`TodayView.tsx`, first tab; phone: first in the bar, Competing moved to More): what asks something of the coach, to check off.
   The rules are in `today.ts` (pure, tested): week 4, two sessions missed, pain from 5. Keep it short: an empty part is not shown, no part for things that need nothing. Messages, check-ins, pain,
-  missed sessions and weeks are of the coach's own + shared athletes; shop orders of everyone go to the head coach only. What is only "seen" by the coach is a tick in `coach_private` (`ticked`, a minus = taken back).
+  missed sessions and weeks are of the coach's own + shared athletes; shop orders of everyone go to the head coach only. What is only "seen" by the coach is a tick in `coach_private` (`ticked`; a minus, from v150, = taken back).
+  Every item can be filtered (topic, athlete), put in order of time (`byDay`) and cleared; clearing is really done after 8 seconds or on leaving the page (`useClear`), so all of it can be undone: a new kind of item needs a `clears`.
 - Shop orders: `shopOrders` in the athlete's row (`ordersOf`), handled = its moment in `app_shared` `ordersDone` (`setOrderDone`): the head coach can't write in another coach's athletes. No names in there, athletes can read it.
 - Other coaches' athletes are read by `hydrateAthletesReadonly`: first the moments, then only the changed rows, four at a time. Without a row (`isLoaded`) someone is unknown, never 0%.
 - A browser can reinstall the same `sw.js` at every visit (seen in a Chrome that ran for weeks): `registerSw.ts` reloads only when the stored page is another build (`sameBuild`), and

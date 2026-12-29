@@ -79,7 +79,7 @@ export type ClientRow = {
   sessionNotes: { last: string; prev: string; week: string };
   message: string;
   // The athlete's real notes to the coach — the coach sees all of them forever.
-  notes: { id: string; date: string; text: string; checkedAt?: string }[];
+  notes: { id: string; date: string; text: string; checkedAt?: string; sentAt?: number }[];
   hideMaxes: boolean;
   disabled: boolean; // archived by the coach — hidden from board + switcher, reversible
   shared?: boolean; // in this coach's roster because another coach shared them (not owned)
@@ -132,10 +132,9 @@ function setField<K extends Field>(athleteId: string, k: K, value: Private[K]) {
 }
 /** What this coach checked off on Today, per athlete. */
 export const getTicked = (): Record<string, Record<string, number> | undefined> => Object.fromEntries(Object.entries(readOverlay()).map(([id, p]) => [id, p.ticked]));
-/** Taken back = the same with a minus: the last moment counts, so another device doesn't bring the tick back. */
-export function setTicked(athleteId: string, key: string, on: boolean) {
-  const o = readOverlay(), cur = o[athleteId] ?? {}, at = cur.ticked?.[key];
-  o[athleteId] = { ...cur, ticked: { ...cur.ticked, [key]: on ? Date.now() : -Math.max(Date.now(), at ?? 0) } };
+export function setTicked(athleteId: string, key: string) {
+  const o = readOverlay(), cur = o[athleteId] ?? {};
+  o[athleteId] = { ...cur, ticked: { ...cur.ticked, [key]: Date.now() } };
   writePrivate(o);
 }
 /** The coach's structured notes/to-dos for an athlete (shared across the console). */

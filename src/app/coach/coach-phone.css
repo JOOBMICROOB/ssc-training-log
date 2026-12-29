@@ -107,6 +107,8 @@
   .cc-install { display: flex; align-items: center; margin: 0 0 16px; border-radius: 18px; background: var(--n-tint); color: var(--n-on-tint); }
   .cc-install > button:first-child { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 0 8px 16px; border: 0; background: none; color: inherit; font: 400 14px/1.35 var(--n-f); text-align: left; }
   .cc-install b { display: block; font-weight: 600; font-size: 15px; } .cc-install .cc-ico { color: inherit; } .cc-install .n-i { flex: none; }
+  .cc-td-bar { gap: 8px; margin-top: 14px; } .cc-td-bar .cc-chips { flex: 1 0 calc(100% + var(--sal) + var(--sar)); max-width: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--sar)) 0 calc(-1 * var(--sal)); padding: 0 var(--sar) 0 var(--sal); } .cc-td-bar .cc-chips::-webkit-scrollbar { display: none; } .cc-td-bar .cc-chip { flex: none; }
+  .cc-td-tools { width: 100%; } .cc-td-tools .cc-sel { flex: 1 1 0; min-width: 0; max-width: none; padding-left: 12px; } .cc-td-tools .cc-mini { flex: none; }
   .cc-td-grid { grid-template-columns: minmax(0, 1fr); margin-top: 0; } .cc-td h2 small { display: none; } .cc-td-row .cc-td-open { min-height: 62px; }
   .cc-team-grid { grid-template-columns: minmax(0, 1fr); } .cc-filters { margin-top: 16px; } .cc-filters .cc-chips { gap: 2px; }
 
