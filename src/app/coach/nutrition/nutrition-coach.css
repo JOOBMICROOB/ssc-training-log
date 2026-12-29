@@ -51,6 +51,8 @@
 .cn-check input { accent-color: var(--c-green); }
 @media (prefers-reduced-motion: reduce) { .cn-meter i, .cn-item { animation: none; transition: none; } }
 
+.cn-pick { display: grid; margin-top: 10px; } .cn-pick b { display: block; margin-bottom: 2px; } .cn-pick button { padding: 12px 10px; border: 0; border-radius: 14px; background: none; text-align: left; cursor: pointer; } .cn-pick button:hover, .cn-pick button:focus-visible { background: var(--n-soft); }
+
 /* forms */
 .cn .cc-modal { width: min(94vw, 760px); } .cn-wide-modal .cc-modal { width: min(94vw, 860px); }
 .cn .cc-modal .cc-db-search { background-color: var(--n-soft); }

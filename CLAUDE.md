@@ -83,6 +83,8 @@ athletes are Dutch.
   Rights: `app_profiles.training` / `nutrition` / `nutrition_coach` / `admin`, enforced by RLS
   (migration 0021). Without 0021 in the database the app shows nothing of it.
 - Weigh-ins stay in `bwEntries`: never store weight in a `nutri_*` table.
+- One product, many barcodes (can, bottle, Christmas edition): `barcode` + `other_barcodes` (0022);
+  use `codesOf` / `withCodes`, never compare `barcode` alone. Different flavours or recipes stay apart.
 - Diary lines keep a copy of the food's values; calories come from the label, never from 4/4/9.
 - Local test version with its own database and fictional accounts: `npm run sandbox` (5174),
   `sandbox:reset` (fresh data), `sandbox:pwa` (built app, 5175). Never real names in `sandbox/`.

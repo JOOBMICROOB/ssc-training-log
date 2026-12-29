@@ -57,7 +57,8 @@ In Nutrition is het logo groen. Wie maar een module heeft, kan niet wisselen.
 
 Producten uit Google Sheets: Food database, Import. Kopieer de rijen met de kolomnamen en plak
 ze, of kies het CSV-bestand (Bestand, Downloaden, CSV). Voorbeeld: `producten-voorbeeld.csv`.
-Zet de kolom met barcodes in Sheets op platte tekst.
+Zet de kolom met barcodes in Sheets op platte tekst. Extra barcodes van hetzelfde product komen in
+de kolom `alternatieve_codes`. Dubbel in de lijst? Kies bij het product **Same as another product**.
 
 Atleet en coach tegelijk open kan in een venster: ze hebben elk hun eigen login. Voor twee
 atleten tegelijk gebruik je een prive-venster.

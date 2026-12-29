@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { addDays, amountText, carbsFor, dayTypeOn, foodItem, itemNutrients, kcalText, litres, macroKcal, parseNum, planOn, recipeItem, signed, sum, targetKcal, targetsOf, totalsByDay, uid, weekStart } from "./calc";
 import { lastMeal, recentItems } from "./suggest";
 import { eanCheckDigit, eanProblem, normalizeEan } from "./ean";
-import { emptyFood, findDouble, foodErrors, foodWarnings, parseCsv, readFoods, searchFoods, writeFoods } from "./foods";
+import { codesOf, emptyFood, findDouble, foodErrors, foodWarnings, parseCsv, readFoods, searchFoods, writeFoods } from "./foods";
 import { flags, logState, maintenance, report, weekText, type AthleteData } from "./insights";
 import type { DayTotals, Entry, Food, Plan } from "./types";
 import { avg7, changeOver, classLimit, className, classOutlook, monthlyAverages, weeklyAverages, weeklyRate } from "./weight";
@@ -91,7 +91,7 @@ describe("the food database", () => {
   it("finds doubles by barcode and by name", () => {
     const a = food({ name: "Skyr Natural", brand: "Farm", barcode: "4006381333931" });
     expect(findDouble(food({ name: "Other", barcode: "4006381333931" }), [a])?.by).toBe("barcode"); expect(findDouble(food({ name: "natural  SKYR", brand: "farm" }), [a])?.by).toBe("name");
-    expect(findDouble(food({ name: "Skyr Natural", brand: "Farm", barcode: "96385074" }), [a])).toBeNull(); expect(findDouble(a, [a])).toBeNull(); expect(findDouble(food({ name: "Other", barcode: "4006381333931" }), [{ ...a, archived: true }])).toBeNull();
+    expect(findDouble(food({ name: "Skyr Natural", brand: "Farm", barcode: "96385074" }), [a])?.by).toBe("name"); expect(findDouble(a, [a])).toBeNull(); expect(findDouble(food({ name: "Other", barcode: "4006381333931" }), [{ ...a, archived: true }])).toBeNull();
   });
   it("searches on name and brand, accents ignored, best first", () => {
     const l = [food({ name: "Oat bar" }), food({ name: "Rolled oats", brand: "Crème" }), food({ name: "Oat drink", archived: true }), food({ name: "Rice" })];
@@ -102,6 +102,12 @@ describe("the food database", () => {
     const { rows, problem } = readFoods('Naam;Merk;Barcode;Kcal;Eiwitten;Koolhydraten;Vetten;Zout\r\n"Yoghurt; vol";Boer;4006381333931;61,5;3,4;4,7;3,3;0,1\r\nFout;;123;abc;1;1;1;\r\nDubbel;;4006381333931;50;1;1;1;0\r\n', []);
     expect(problem).toBeNull(); expect(rows[0]).toMatchObject({ errors: [], food: { name: "Yoghurt; vol", kcal: 61.5, salt: 0.1, barcode: "4006381333931" } });
     expect(rows[1].errors.length).toBeGreaterThan(1); expect(rows[2].errors[0]).toContain("line 2");
+    // One product, many barcodes: wrong ones and ones of another product are left out, known ones stay.
+    const can = food({ name: "Cola", brand: "X", barcode: "4006381333931", other_barcodes: ["96385074"] });
+    const many = readFoods("naam;merk;barcode;alternatieve_codes;kcal;eiwit;koolhydraten;vet\nCola;X;5449000000996;54491472, 0123, 05449000054227, 8710448564546;42;0;10,6;0\nMayo;Y;8710448564546;54491472;429;1;6;44", [can]).rows;
+    expect(many[0].double?.food.id).toBe(can.id); expect(codesOf(many[0].food).sort()).toEqual(["4006381333931", "5449000000996", "5449000054227", "54491472", "96385074"]);
+    expect(codesOf(many[1].food)).toEqual(["8710448564546"]); expect(readFoods(writeFoods([can]), []).rows[0].food.other_barcodes).toEqual(["96385074"]);
+    expect(findDouble(food({ name: "Other", barcode: "96385074" }), [can])?.by).toBe("barcode");
     // Rows copied out of Google Sheets: tabs, and a barcode the sheet turned into a short number.
     const sheet = readFoods("Product\tMerk\tBarcode\tkcal\teiwit\tkoolhydraten\tvet\nMelk\tBoer\t4006381333931\t46\t3,4\t4,7\t1,5\nKaas\tBoer\t4,00638E+12\t360\t25\t0\t29", []).rows;
     expect(sheet[0]).toMatchObject({ errors: [], food: { name: "Melk", barcode: "4006381333931", protein: 3.4 } }); expect(sheet[1].errors.join()).toContain("shortened");

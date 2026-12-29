@@ -12,7 +12,8 @@ type Row = { client_at: number; updated_at?: string };
 export type Food = Row & {
   id: string;
   owner: string | null; // null = our own database, else the athlete who made it
-  name: string; brand: string; barcode: string | null; category: string; image: string | null;
+  name: string; brand: string; barcode: string | null; other_barcodes?: string[]; // other sizes and editions of the same product (0022)
+  category: string; image: string | null;
   unit: "g" | "ml";
   package_size: number | null; package_label: string;
   serving_size: number | null; serving_label: string;

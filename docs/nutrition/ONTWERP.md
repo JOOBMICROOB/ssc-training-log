@@ -78,7 +78,7 @@ eigen gegevens (atleet).
 
 ## Online zetten (nog niet gedaan)
 
-1. Voer `0021_nutrition.sql` uit in de Supabase SQL editor en lees de lijst onderaan na: daar staat
+1. Voer eerst `0021_nutrition.sql` en daarna `0022_food_barcodes.sql` (meerdere barcodes per product) uit in de Supabase SQL editor en lees de lijst onderaan na: daar staat
    wie wat mag. De coach met de naam die met "noa" begint wordt beheerder.
 2. Voeg de branch `worktree-nutrition` samen met `main`, verhoog `CACHE` in `public/sw.js`, push.
 3. Let op: atleten bij wie Nutrition nu al aangevinkt staat, krijgen de module meteen.

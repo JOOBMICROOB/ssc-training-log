@@ -6,7 +6,7 @@ import type { Food } from "./types";
 export type FoodDraft = Omit<Food, "client_at" | "updated_at" | "owner">;
 export const CATEGORIES = ["Bread & cereals", "Dairy & eggs", "Drinks", "Fats & oils", "Fish", "Fruit", "Legumes & nuts", "Meat & poultry", "Pasta, rice & potatoes", "Ready meals", "Sauces & spreads", "Snacks & sweets", "Supplements", "Vegetables", "Other"];
 export const emptyFood = (): FoodDraft => ({
-  id: uid(), name: "", brand: "", barcode: null, category: "", image: null, unit: "g", package_size: null, package_label: "",
+  id: uid(), name: "", brand: "", barcode: null, other_barcodes: [], category: "", image: null, unit: "g", package_size: null, package_label: "",
   serving_size: null, serving_label: "", kcal: NaN, protein: NaN, carbs: NaN, fat: NaN, sat_fat: null, sugars: null, fiber: null, salt: null,
   micros: {}, source: "", is_test: false, archived: false,
 });
@@ -23,6 +23,7 @@ export function foodErrors(f: FoodDraft): string[] {
   for (const [k, label] of [["sat_fat", "Saturated fat"], ["sugars", "Sugars"], ["fiber", "Fibre"], ["salt", "Salt"]] as const) if (f[k] != null && (!(f[k]! >= 0) || f[k]! > 100)) out.push(`${label} has to be between 0 and 100.`);
   for (const [k, label] of [["package_size", "Pack size"], ["serving_size", "Serving size"]] as const) if (f[k] != null && !(f[k]! > 0)) out.push(`${label} has to be more than 0.`);
   if (f.barcode && !normalizeEan(f.barcode)) out.push(`Barcode: ${eanProblem(f.barcode) ?? "not right."}`);
+  for (const c of f.other_barcodes ?? []) if (!normalizeEan(c)) out.push(`Other barcode ${c}: ${eanProblem(c) ?? "not right."}`);
   return out;
 }
 /** Things that look odd but can be true. */
@@ -38,12 +39,20 @@ export function foodWarnings(f: FoodDraft): string[] {
 
 const plain = (s: string) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^a-z0-9%]+/g, " ").trim();
 export const foodKey = (f: Pick<Food, "name" | "brand">) => `${plain(f.name).split(" ").sort().join(" ")}|${plain(f.brand)}`;
+/** One product, many barcodes: a can, a large bottle and a Christmas edition are the same product. */
+export const codesOf = (f: Pick<Food, "barcode" | "other_barcodes">) => [...(f.barcode ? [f.barcode] : []), ...(f.other_barcodes ?? [])];
+export const splitCodes = (s: string) => s.split(/[\s,;]+/).filter(Boolean);
+/** `f` with these barcodes added to it. */
+export function withCodes<T extends Pick<Food, "barcode" | "other_barcodes">>(f: T, codes: string[]): T {
+  const all = [...new Set([...codesOf(f), ...codes].map((c) => normalizeEan(c.length === 14 && c[0] === "0" ? c.slice(1) : c)).filter((c): c is string => !!c))];
+  return { ...f, barcode: all[0] ?? null, other_barcodes: all.slice(1) };
+}
 /** The same product already in the list: same barcode, or same name and brand. */
-export function findDouble(f: Pick<Food, "id" | "name" | "brand" | "barcode">, list: Food[]): { food: Food; by: "barcode" | "name" } | null {
-  const active = list.filter((x) => !x.archived && x.id !== f.id), code = f.barcode ? normalizeEan(f.barcode) : null;
-  const same = code ? active.find((x) => x.barcode === code) : undefined;
+export function findDouble(f: Pick<Food, "id" | "name" | "brand" | "barcode" | "other_barcodes">, list: Food[]): { food: Food; by: "barcode" | "name" } | null {
+  const active = list.filter((x) => !x.archived && x.id !== f.id), codes = new Set(codesOf(f).map((c) => normalizeEan(c)).filter(Boolean));
+  const same = codes.size ? active.find((x) => codesOf(x).some((c) => codes.has(c))) : undefined;
   if (same) return { food: same, by: "barcode" };
-  const k = foodKey(f), named = active.find((x) => foodKey(x) === k && !(code && x.barcode && x.barcode !== code)); // two barcodes = two pack sizes
+  const k = foodKey(f), named = active.find((x) => foodKey(x) === k);
   return named ? { food: named, by: "name" } : null;
 }
 
@@ -63,7 +72,7 @@ export function searchFoods(list: Food[], q: string, boost: Map<string, number> 
 
 /* ------------------------------------------------------------------------------ CSV --- */
 const COLUMNS: [keyof FoodDraft, string[]][] = [
-  ["id", ["id"]], ["name", ["name", "product", "productnaam", "naam", "product name"]], ["brand", ["brand", "merk", "brands"]], ["barcode", ["barcode", "ean", "code", "gtin"]],
+  ["id", ["id"]], ["name", ["name", "product", "productnaam", "naam", "product name"]], ["brand", ["brand", "merk", "brands"]], ["barcode", ["barcode", "ean", "code", "gtin"]], ["other_barcodes", ["other_barcodes", "other barcodes", "andere barcodes", "alternatieve_codes", "alternatieve codes", "alternatieve barcodes"]],
   ["category", ["category", "categorie", "productcategorie"]], ["unit", ["unit", "eenheid"]],
   ["package_size", ["package_size", "pack size", "verpakkingsgrootte", "inhoud"]], ["package_label", ["package_label", "pack", "verpakking", "verpakkingseenheid"]],
   ["serving_size", ["serving_size", "serving size", "portie", "portiegrootte"]], ["serving_label", ["serving_label", "serving", "portienaam"]],
@@ -101,17 +110,19 @@ export function readFoods(text: string, existing: Food[]): { rows: ImportRow[]; 
   const missing = (["name", "kcal", "protein", "carbs", "fat"] as const).filter((k) => !at.has(k));
   if (missing.length) return { rows: [], problem: `These columns are missing: ${missing.join(", ")}.` };
   const codes = new Map<string, number>();
-  const rows = lines.map((cells, i): ImportRow => {
+  const read = lines.map((cells, i): ImportRow => {
     const f = emptyFood(), errors: string[] = [], line = i + 2;
     for (const [k, col] of at) {
       const v = (cells[col] ?? "").trim();
       if (!v) continue;
       if (NUMBERS.has(k)) { const n = parseNum(v.replace(/\s*(g|ml|kcal)$/i, "")); if (n == null) errors.push(`"${v}" isn't a number (${k}).`); else (f as Record<string, unknown>)[k] = n; }
       else if (k === "unit") f.unit = /^m/i.test(v) ? "ml" : "g";
+      else if (k === "other_barcodes") f.other_barcodes = splitCodes(v);
       else if (k === "archived") f.archived = /^(true|1|yes|ja)$/i.test(v);
       else if (k === "id") { if (/^[0-9a-f-]{36}$/i.test(v)) f.id = v.toLowerCase(); }
       else (f as Record<string, unknown>)[k] = v;
     }
+    f.other_barcodes = codesOf(withCodes({ barcode: null, other_barcodes: [] }, f.other_barcodes ?? [])); // shop codes and the like are left out
     errors.push(...foodErrors(f));
     if (f.barcode) f.barcode = normalizeEan(f.barcode) ?? f.barcode;
     if (f.barcode && codes.has(f.barcode)) errors.push(`Same barcode as line ${codes.get(f.barcode)}.`);
@@ -119,12 +130,20 @@ export function readFoods(text: string, existing: Food[]): { rows: ImportRow[]; 
     const known = existing.find((x) => x.id === f.id);
     return { line, food: f, errors, warnings: errors.length ? [] : foodWarnings(f), double: known ? { food: known, by: "name" } : findDouble(f, existing) };
   });
+  // A barcode belongs to one product: the main one first, then whoever is first in the list.
+  const taken = new Map(existing.filter((x) => !x.archived).flatMap((x) => codesOf(x).map((c) => [c, x.id] as const)));
+  const rows = read.map((r) => {
+    if (r.errors.length) return r;
+    const me = r.double?.food.id ?? r.food.id, free = r.food.other_barcodes!.filter((c) => c !== r.food.barcode && !codes.has(c) && (taken.get(c) ?? me) === me);
+    free.forEach((c) => taken.set(c, me));
+    return { ...r, food: withCodes({ ...r.food, other_barcodes: free }, r.double ? codesOf(r.double.food).filter((c) => (codes.get(c) ?? r.line) === r.line) : []) }; // what was known stays known
+  });
   return { rows, problem: null };
 }
 /** Opens straight in Excel (Belgian settings: semicolons and decimal commas), and reads back in here. */
 export function writeFoods(list: Food[]): string {
   const keys = COLUMNS.map(([k]) => k).filter((k) => k !== "image");
   // A cell that starts like a formula is written as plain text, so a spreadsheet never runs it.
-  const cell = (v: unknown) => { const s = v == null ? "" : typeof v === "number" ? String(v).replace(".", ",") : String(v).replace(/^(?=[=+@-])/, "'"); return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const cell = (v: unknown) => { const s = v == null ? "" : Array.isArray(v) ? v.join(" ") : typeof v === "number" ? String(v).replace(".", ",") : String(v).replace(/^(?=[=+@-])/, "'"); return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   return `\uFEFF${[keys.join(";"), ...list.map((f) => keys.map((k) => cell(NUMBERS.has(k) && f[k] != null ? +f[k]! : f[k])).join(";"))].join("\r\n")}\r\n`;
 }

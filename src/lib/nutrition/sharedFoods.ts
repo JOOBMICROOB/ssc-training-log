@@ -7,7 +7,7 @@ import type { Food } from "./types";
  * without internet, and a phone asks the cloud only for products that changed. Photos
  * are left out (they are read one at a time, when a product is opened).
  */
-const COLS = "id,owner,name,brand,barcode,category,unit,package_size,package_label,serving_size,serving_label,kcal,protein,carbs,fat,sat_fat,sugars,fiber,salt,micros,source,is_test,archived,client_at,updated_at";
+const COLS = "id,owner,name,brand,barcode,other_barcodes,category,unit,package_size,package_label,serving_size,serving_label,kcal,protein,carbs,fat,sat_fat,sugars,fiber,salt,micros,source,is_test,archived,client_at,updated_at";
 const EVERY_MS = 3 * 3600_000;
 type Saved = { rows: Food[]; cursor: string; at: number };
 
@@ -24,7 +24,7 @@ export class SharedFoods {
 
   subscribe = (cb: () => void) => { this.subs.add(cb); return () => { this.subs.delete(cb); }; };
   snapshot = () => this.version;
-  private changed() { this.codes = new Map(this.list().filter((f) => f.barcode).map((f) => [f.barcode!, f])); this.version++; this.subs.forEach((f) => f()); }
+  private changed() { const l = this.list(); this.codes = new Map([...l.flatMap((f) => (f.other_barcodes ?? []).map((c) => [c, f] as const)), ...l.filter((f) => f.barcode).map((f) => [f.barcode!, f] as const)]); this.version++; this.subs.forEach((f) => f()); }
 
   async open() {
     try { const s = await this.kv.get<Saved>("foods"); if (s) { this.rows = new Map(s.rows.map((r) => [r.id, r])); this.cursor = s.cursor; this.at = s.at; } } catch { /* from the cloud then */ }
