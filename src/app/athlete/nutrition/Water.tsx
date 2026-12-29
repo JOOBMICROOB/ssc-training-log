@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { litres } from "../../../lib/nutrition/calc";
-import { reducedMotion } from "../motion";
+import { reducedMotion, sparks } from "../motion";
 import { dayFacts, dayName, useNutri } from "./state";
-import { I, Num, Sheet, SheetHead, sparks } from "./ui";
+import { I, Num, Sheet, SheetHead } from "./ui";
 
 const GLASS = 250, HARD = 7; // m/s² on top of gravity: a real shake or a brisk walk, not a phone in the hand
 /** iPhones only tell a page that they move after the athlete said yes, and only when asked from a tap. */

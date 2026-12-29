@@ -35,7 +35,7 @@ import { openBlockNotes, maybeLoomNotice, closeLoomNotice } from "./blockNotesSh
 import { pickSessionGym } from "./gymSheet";
 import { icon } from "./icons";
 import { soft } from "./softText";
-import { closeSheet, fillSheet, openSheet, repaint } from "./motion";
+import { closeSheet, confetti, fillSheet, openSheet, reducedMotion, repaint } from "./motion";
 
 /**
  * Wires the session-log screen: the week strip, the session title with a calendar
@@ -705,6 +705,12 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
   document.body.appendChild(rmPopup.root);
   document.body.appendChild(rpeSheet.root);
   document.body.appendChild(sessRpeSheet.root);
+  /** Finished: confetti from the button, and then the cards to share. */
+  const celebrate = () => {
+    const date = selected;
+    confetti(finishBtn);
+    setTimeout(() => { if (finishBtn?.isConnected) void showShareSheet(athleteId, date); }, reducedMotion() ? 0 : 550);
+  };
   /** Open the first exercise that still needs something, and bring it into view. */
   const goTo = (needs: (ex: SessionExercise) => boolean) => {
     const s = getSessionFor(athleteId, selected), i = s.exercises.findIndex((ex) => !ex.skipped && needs(ex));
@@ -714,7 +720,7 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
     body?.querySelector<HTMLElement>(`[data-ex="${i}"]`)?.scrollIntoView({ block: "start", behavior: "smooth" });
   };
   const plannedSheet = buildPlannedSheet(
-    () => { if (isLocked()) return; if (rateAsPlanned(athleteId, selected)) showShareSheet(athleteId, selected); else goTo((ex) => unrated(ex) > 0); },
+    () => { if (isLocked()) return; if (rateAsPlanned(athleteId, selected)) celebrate(); else goTo((ex) => unrated(ex) > 0); },
     () => goTo((ex) => unrated(ex) > 0),
   );
   document.body.appendChild(plannedSheet.root);
@@ -1111,7 +1117,7 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
     const { sets, setsLeft, rpeLeft } = openWork(s);
     if (setsLeft === 0 && rpeLeft === 0 && s.setCount > 0) {
       setSessionMeta(athleteId, selected, { finished: true });
-      if (sets > 0) showShareSheet(athleteId, selected); // nothing to share when all was skipped
+      if (sets > 0) celebrate(); // nothing to share when all was skipped
     } else if (setsLeft === 0) {
       const open = openRpes(s);
       if (open.some((o) => o.rpe != null)) plannedSheet.open(open);

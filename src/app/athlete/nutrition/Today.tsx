@@ -10,7 +10,8 @@ import { CheckinForm } from "./CheckinPage";
 import { WeighSheet } from "./DaySheets";
 import { AmountSheet } from "./FoodSheets";
 import { dayFacts, dayName, longDate, mealsOf, shortDate, useNutri } from "./state";
-import { Count, Fold, I, MacroLine, Sheet, SheetHead, mealLook, sparks, Tile, useFold } from "./ui";
+import { Count, Fold, I, MacroLine, Sheet, SheetHead, mealLook, Tile, useFold } from "./ui";
+import { sparks } from "../motion";
 import { WaterButton } from "./Water";
 
 /** The day: what is left, what was eaten, and one tap to add something. */
