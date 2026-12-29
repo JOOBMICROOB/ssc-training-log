@@ -56,7 +56,7 @@ export function WeightView({ w: n }: { w: WeightData }) {
 function History({ weights, onOpen }: { weights: Weigh[]; onOpen: (d: string) => void }) {
   const [open, setOpen] = useState(false), rows = [...weights].reverse();
   return <div className="n-sec"><button className="n-row" aria-expanded={open} onClick={() => setOpen(!open)}><span className="t"><b>All weigh-ins</b><span className="n-s">{rows.length}, tap one to change it</span></span><I n="down" cls="go" /></button>
-    {open && rows.slice(0, 200).map((x) => <button key={x.date} className="n-row sm n-num" onClick={() => onOpen(x.date)}><span className="t"><b>{shortDate(x.date)}</b>{x.at && <span className="n-s">{new Date(x.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</span>}</span><span className="v">{kgText(x.kg)} kg</span></button>)}</div>;
+    {open && rows.map((x) => <button key={x.date} className="n-row sm n-num" onClick={() => onOpen(x.date)}><span className="t"><b>{shortDate(x.date)}</b>{x.at && <span className="n-s">{new Date(x.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</span>}</span><span className="v">{kgText(x.kg)} kg</span></button>)}</div>;
 }
 
 /** A weigh-in, for today or an earlier day. Training shows the same number. */
@@ -75,7 +75,7 @@ export function WeighSheet({ w: n, date: start, onClose }: { w: WeightData; date
         {kg != null && !ok && kg > 25 && <p className="nu-warn">Weight has to be between 30 and 300 kg.</p>}
         <button className="n-btn" style={{ marginTop: 18 }} disabled={!ok}>Save</button>
       </form>
-      {had && <button className="n-quiet n-bad" onClick={() => close(() => { removeWeighIn(n.athleteId, date); n.say("Weigh-in removed", () => saveWeighIn(n.athleteId, had.date, had.kg, Date.now())); })}>Remove this weigh-in</button>}
+      {had && <button className="n-quiet n-bad" onClick={() => close(() => { removeWeighIn(n.athleteId, date); n.say("Weigh-in removed", () => saveWeighIn(n.athleteId, had.date, had.kg, had.at)); })}>Remove this weigh-in</button>}
     </>}</Sheet>
   );
 }
