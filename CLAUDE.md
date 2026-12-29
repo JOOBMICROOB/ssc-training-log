@@ -55,6 +55,9 @@ athletes are Dutch.
 - One-time athlete popups: `NOTICES` in `src/app/athlete/wireDashboard.ts`; the
   matching one-time push per coach account: `BROADCASTS` in
   `src/lib/auth/coachAuth.ts`. Always show Noa the text first.
+- Scheduled pushes: texts and rules in `supabase/functions/daily-notifications/pushes.ts` (playful, English, never
+  guilt; quiet after three missed sessions), tested by `src/lib/push/pushes.test.ts`. It repeats the streak rules of
+  `lib/calc/streak.ts`: change both. The repo is public: never write a secret in it, also not in a README.
 - Gyms: machine / cable / dumbbell work is tracked per gym (`lib/program/gyms.ts`);
   barbell work never. Placeholders stay generic ("Gym name", "City").
 - Builder RPE helper: `lib/calc/rpeChart.ts` (Noa's chart, ±4%, rounded to 2.5).
@@ -70,6 +73,8 @@ athletes are Dutch.
   `logBodyweight` / `saveWeighIn` / `removeWeighIn` (a removed day leaves a tombstone in `bwRemoved`).
 - Finishing a session with open RPEs: `rateAsPlanned` fills in the coach's RPE (a range = its middle), only
   where the athlete rated nothing.
+- Day streak: the rules are in `lib/calc/streak.ts` (pure, tested), worked out from the logs and never stored. Half a
+  session counts, a started one never breaks it, two days to log late, one missed session per two weeks forgiven.
 - Look of the athlete app: `src/app/athlete/appearance.ts` (light / dark / automatic + one accent colour each,
   `data-mode` / `data-accent` on `<html>`), colours in `look.css`, `color.css`, `accents.css`. Blue is the
   default and is marked as such.

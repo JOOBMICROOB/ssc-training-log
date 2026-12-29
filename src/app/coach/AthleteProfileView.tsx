@@ -271,8 +271,9 @@ function FullProfile({ client, coachUserId, onRosterChange }: { client: ClientRo
 /* -------------------------------------------------------- streak freeze ----- */
 /**
  * Freeze a missed training day so it doesn't break the athlete's streak (it then
- * counts as neither a break nor a streak day). Shows the day that ended the current
- * streak, and every frozen day with an undo.
+ * counts as neither a break nor a streak day). One missed session per two weeks is
+ * forgiven by itself (lib/calc/streak.ts). Shows the day that ended the current streak,
+ * what was forgiven last, and every frozen day with an undo.
  */
 function StreakFreeze({ athleteId, firstName }: { athleteId: string; firstName: string }) {
   const [, force] = useState(0);
@@ -296,6 +297,7 @@ function StreakFreeze({ athleteId, firstName }: { athleteId: string; firstName: 
         ) : (
           <span style={{ font: "400 13px/1.45 var(--font-body)", color: "var(--muted)" }}>No missed session breaking it.</span>
         )}
+        {info.forgiven[0] && <span style={{ font: "400 13px/1.45 var(--font-body)", color: "var(--muted)" }}>Missed {fmt(info.forgiven[0])}, forgiven (one per two weeks).</span>}
       </div>
       {info.frozen.length > 0 && (
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 }}>

@@ -74,7 +74,7 @@ function AttemptCard({ athleteId, athleteName, compId, title, date, level, rm, b
 
   const publish = () => {
     set({ ...plan, published: true });
-    void notifyAthlete(athleteId, "Your attempts are ready", title);
+    void notifyAthlete(athleteId, "Your attempts are in 🎯", `${title}. Read them once, then trust them.`);
     alert(`Published ${athleteName.split(" ")[0]}'s attempts for ${title} — visible in their app under My attempts.`);
   };
   const unpublish = () => set({ ...plan, published: false });

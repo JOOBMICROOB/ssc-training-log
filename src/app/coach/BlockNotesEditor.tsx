@@ -42,7 +42,7 @@ export function BlockNotesEditor({ athleteId, athleteName, meso, onClose }: { at
     const note: BlockNote = { id: meso.id, blockName: meso.name, ...blockSpan(meso), loomUrl: loomUrl.trim() || undefined, sections, updatedAt: Date.now() };
     if (!noteHasContent(note)) { alert("Add a Loom link or some notes first."); return; }
     saveBlockNote(athleteId, note);
-    if (notify) void notifyAthlete(athleteId, "New block notes", `${meso.name} — your coach added notes for this block.`);
+    if (notify) void notifyAthlete(athleteId, "Your coach left you a note 📝", `${meso.name}: worth a read before your next session.`);
     onClose();
   };
 

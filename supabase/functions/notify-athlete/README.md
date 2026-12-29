@@ -10,7 +10,7 @@ never ships to the browser.
    pair; the public half is already baked into the app):
 
    ```bash
-   npx supabase secrets set VAPID_PRIVATE_KEY=704DuhwPslKKFdryu-Dw7njgufkPrJjT0kC3tRcHfk8 --project-ref skdjpydjkqjqwrdgqpco
+   npx supabase secrets set VAPID_PRIVATE_KEY=<the private key> --project-ref skdjpydjkqjqwrdgqpco
    ```
 
 2. **Deploy the function:**
@@ -21,6 +21,8 @@ never ships to the browser.
 
 `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` are injected
 automatically — you don't set those.
+
+**Never write the key itself in this repository: it is public.** It lives in Supabase only.
 
 ## How it works
 
