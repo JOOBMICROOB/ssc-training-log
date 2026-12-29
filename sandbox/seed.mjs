@@ -85,6 +85,13 @@ const MENU = {
 };
 const T = (kcal, protein, fat, water) => ({ kcal, protein, fat, carbs: Math.round((kcal - 4 * protein - 9 * fat) / 4), water });
 
+/** A test database made earlier also gets the products that were added to foods.mjs since. */
+export async function addNewFoods(db) {
+  const rows = FOODS.map((f) => ({ ...f, owner: null, micros: {}, archived: false, created_at: new Date().toISOString(), updated_at: new Date().toISOString(), client_at: 1 })), cols = Object.keys(rows[0]).join(", ");
+  const { rows: added } = await db.query(`insert into nutri_foods (${cols}) select ${cols} from jsonb_populate_recordset(null::nutri_foods, $1::text::jsonb) on conflict do nothing returning name`, [JSON.stringify(rows)]);
+  return added.map((r) => r.name);
+}
+
 export async function seed(db) {
   const id = new Map();
   for (const s of STAFF) {

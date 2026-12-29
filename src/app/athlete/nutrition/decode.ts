@@ -40,12 +40,13 @@ export function watchVideo(video: HTMLVideoElement, onCode: (ean: string) => voi
   void (async () => {
     let det = await native(), read: Awaited<ReturnType<typeof loadZxing>> | null = null;
     const c = canvas();
+    let glance = 0;
     while (!stop) {
       if (video.readyState >= 2 && !document.hidden) {
         let code: string | null = null;
         try {
           if (det) code = first((await det.detect(video)).map((r) => r.rawValue));
-          else { read ??= await loadZxing(); const img = pixels(video, c, 960, true); if (img) code = first(await read(img, false)); }
+          else { read ??= await loadZxing(); const img = pixels(video, c, 960, true); if (img) code = first(await read(img, glance++ % 2 === 1)); } // every other look also finds a code that is on its side, like on a bottle
         } catch { if (det) det = null; else { if (!stop) onFail(); return; } }
         if (stop) return;
         if (code && code === last) { onCode(code); return; }

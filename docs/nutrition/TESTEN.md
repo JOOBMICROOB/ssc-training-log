@@ -25,9 +25,11 @@ met `npm run sandbox`. Stoppen: `Ctrl + C`. Zegt hij dat poort 5174 bezet is, da
 npm run sandbox:phone
 ```
 
-Zet je telefoon op dezelfde wifi als de Mac en open het adres dat achter `Network` staat, met
-`/coach` erachter voor de coach. Zolang dit draait, kan iedereen op die wifi de testversie
-openen. De camera, installeren en offline werken zo nog niet: dat vraagt een https-adres.
+Zet je telefoon op dezelfde wifi als de Mac en open het adres onder `On your phone` (begint met
+`https`, eindigt op `:5443`), met `/coach` erachter voor de coach. De telefoon waarschuwt een keer
+dat hij het certificaat niet kent: dat klopt, het is op deze Mac gemaakt (`.local-cert/`, niet in
+git). Ga alleen verder als het adres exact dat van je Mac is. Zolang dit draait, kan iedereen op
+die wifi de testversie openen. Installeren en offline werken zo nog niet.
 
 ## Testaccounts
 
@@ -68,10 +70,9 @@ atleten tegelijk gebruik je een prive-venster.
 
 ## Barcode scannen
 
-- Op de Mac mag de browser de camera op `localhost` gebruiken. Met een echte camera is dit nog
-  niet getest, wel met beelden van streepjescodes.
-- Op je telefoon werkt de camera pas op een beveiligd adres (https), dus na publicatie op een
-  testadres. De regels van de browser laten dat lokaal niet toe.
+- Op je telefoon: via het https-adres hierboven. Echt product om te proberen: Yildriz pittige
+  chili mayo (8710448564546). Zelf toevoegen: `REAL` in `sandbox/foods.mjs`, daarna herstarten.
+- Op de Mac mag de browser de camera op `localhost` gebruiken.
 - Een foto kiezen en de cijfers typen werkt altijd.
 
 ## Zonder internet testen

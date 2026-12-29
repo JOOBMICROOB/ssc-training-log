@@ -49,9 +49,14 @@ const ROWS = [
   ["Oat bar", M, "Snacks & sweets", "g", 40, "bar", 240, "6 bars", 432, 7.5, 61, 16, 4, 22, 7, 0.4],
   ["Frozen pizza margherita", M, "Ready meals", "g", 340, "pizza", 340, "pizza", 232, 9.8, 28.5, 8.2, 4, 3.3, 2.1, 1.2],
 ];
-export const FOODS = ROWS.map(([name, brand, category, unit, serving_size, serving_label, package_size, package_label, kcal, protein, carbs, fat, sat_fat, sugars, fiber, salt], i) => ({
+// Real products, copied from the pack, to scan in real life. Not test data.
+const REAL = [
+  { id: "00000000-0000-4000-9000-000000000001", name: "Pittige chili mayo", brand: "Yildriz", category: "Sauces & spreads", unit: "ml", serving_size: 15, serving_label: "tablespoon", package_size: 265, package_label: "bottle",
+    kcal: 429, protein: 0.6, carbs: 6, fat: 44, sat_fat: 3.2, sugars: 4.1, fiber: null, salt: 1.7, barcode: "8710448564546", source: "Label", is_test: false },
+];
+export const FOODS = [...ROWS.map(([name, brand, category, unit, serving_size, serving_label, package_size, package_label, kcal, protein, carbs, fat, sat_fat, sugars, fiber, salt], i) => ({
   id: `00000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`, name, brand, category, unit, serving_size, serving_label, package_size, package_label,
   kcal, protein, carbs, fat, sat_fat, sugars, fiber, salt,
   barcode: !package_size ? null : i % 9 === 4 ? check(`20${String(i).padStart(5, "0")}`) : check(`2000000${String(i + 1).padStart(5, "0")}`),
   source: "Test data", is_test: true,
-}));
+})), ...REAL];

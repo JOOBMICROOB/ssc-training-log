@@ -10,4 +10,5 @@ supabase/.temp/
 
 # Local test database and build (npm run sandbox)
 .local-db/
+.local-cert/
 .sandbox-dist/
