@@ -61,6 +61,10 @@ self.addEventListener("message", (e) => {
 self.addEventListener("push", (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { /* plain text / empty */ }
+  // A 1 on the app's icon, only for what matters: something from the coach, the last day of the check-in, the
+  // streak that ends tonight. Opening the app takes it away again (src/lib/push/badge.ts).
+  const matters = d.tag === "ssc-program" || d.tag === "ssc-streak" || (d.tag === "ssc-morning" && /check in|check-in/i.test(d.body || ""));
+  if (matters && self.navigator.setAppBadge) e.waitUntil(self.navigator.setAppBadge(1).catch(() => {}));
   e.waitUntil(self.registration.showNotification(d.title || "SSC Training", {
     body: d.body || "",
     icon: "/icon-192.png",

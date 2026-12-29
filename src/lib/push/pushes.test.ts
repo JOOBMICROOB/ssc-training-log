@@ -1,3 +1,4 @@
+import sw from "../../../public/sw.js?raw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as P from "../../../supabase/functions/daily-notifications/pushes";
 
@@ -102,5 +103,43 @@ describe("the morning push", () => {
     expect(P.morningPushes(s, "2026-12-02")).toEqual([{ title: "3 weeks out", body: "Test Open is getting real. Trust the plan." }]);
     expect(P.morningPushes(s, "2026-12-22")[0].title).toContain("Tomorrow");
     expect(P.morningPushes(s, "2026-12-03")).toEqual([]);
+  });
+});
+
+describe("the 1 on the app's icon", () => {
+  /** The real service worker, with a push coming in. */
+  const arrives = (d: object) => {
+    const on: Record<string, (e: object) => void> = {}, badge: number[] = [];
+    const self = { addEventListener: (k: string, f: (e: object) => void) => { on[k] = f; }, navigator: { setAppBadge: (n: number) => { badge.push(n); return Promise.resolve(); } }, registration: { showNotification: () => Promise.resolve() } };
+    new Function("self", sw)(self);
+    on.push({ data: { json: () => d }, waitUntil: () => {} });
+    return badge;
+  };
+  const who = ["a", "b", "c", "d", "e", "f"], sent = (slot: string, p: P.Push | null) => arrives({ ...p, tag: `ssc-${slot}` });
+  it("comes with the check-in, the streak and a word from the coach", () => {
+    for (const w of who) {
+      expect(sent("morning", P.morningPushes(athlete("2026-12-06"), "2026-12-06", w)[0])).toEqual([1]);
+      expect(sent("streak", P.streakPush(athlete("2026-12-04", ["2026-12-02"]), "2026-12-04", w))).toEqual([1]);
+    }
+    expect(sent("program", { title: "Fresh program", body: "Go see" })).toEqual([1]);
+  });
+  it("stays away for an ordinary reminder or a meet weeks ahead", () => {
+    const meet = athlete("2026-12-01", [], { optedInComps: ["m"], competitions: [{ id: "m", name: "Test Open", date: "2026-12-23" }] });
+    for (const w of who) {
+      expect(sent("evening", P.sessionPush(athlete("2026-12-01"), "2026-12-02", w))).toEqual([]);
+      expect(sent("session-reminder", P.unfinishedPush("2026-12-02", w))).toEqual([]);
+      expect(sent("morning", P.morningPushes(meet, "2026-12-02", w)[0])).toEqual([]);
+    }
+  });
+  it("is the same in the app: the last day of the check-in and the last evening for the streak", async () => {
+    const A = await import("../data/athleteData");
+    const wait = (s: P.AState, day: string) => { mem.set("ssc.dashboard.B", JSON.stringify(s)); return A.cantWait("B", new Date(`${day}T12:00:00`)); };
+    expect(wait(athlete("2026-12-06"), "2026-12-05")).toBeNull();
+    expect(wait(athlete("2026-12-06"), "2026-12-06")).toBe("checkin");
+    expect(wait(athlete("2026-12-06", [], { checkin: { submitted: true, weekStart: "2026-11-30" } }), "2026-12-06")).toBeNull();
+    expect(wait(athlete("2026-12-04", ["2026-12-02"]), "2026-12-03")).toBeNull();
+    expect(wait(athlete("2026-12-04", ["2026-12-02"]), "2026-12-04")).toBe("streak");
+    mem.delete("ssc.dashboard.C");
+    expect(A.cantWait("C", new Date("2026-12-06T12:00:00"))).toBeNull(); // nothing loaded yet
   });
 });

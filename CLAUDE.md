@@ -60,6 +60,8 @@ athletes are Dutch.
 - Scheduled pushes: texts and rules in `supabase/functions/daily-notifications/pushes.ts` (playful, English, never
   guilt; quiet after three missed sessions), tested by `src/lib/push/pushes.test.ts`. It repeats the streak rules of
   `lib/calc/streak.ts`: change both. The repo is public: never write a secret in it, also not in a README.
+- The 1 on the app's icon: never a count, only for what can't wait (`cantWait`, `lib/push/badge.ts`); while the app is closed
+  `public/sw.js` sets it, by the tag and text of the push.
 - Gyms: machine / cable / dumbbell work is tracked per gym (`lib/program/gyms.ts`);
   barbell work never. Placeholders stay generic ("Gym name", "City").
 - Builder RPE helper: `lib/calc/rpeChart.ts` (Noa's chart, ±4%, rounded to 2.5).

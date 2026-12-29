@@ -585,6 +585,16 @@ export function getDashboardModel(athleteId: string, today = new Date()): Dashbo
 const weekReported = (data: DashboardData, week: string) =>
   reportedDuring(data.externals, week) || (data.checkin.submitted && data.checkin.weekStart === week);
 
+/** What can't wait until tomorrow, for the 1 on the app's icon: the weekly check-in on its last day, or the last
+ *  evening a missed session can still be logged for the streak (the same moment as `streakPush` in pushes.ts). */
+export function cantWait(athleteId: string, today = new Date()): "checkin" | "streak" | null {
+  const data = getDashboard(athleteId), day = iso(today), week = isoWeekStart(data, today);
+  if (isUntouchedBlank(data)) return null; // nothing loaded yet: say nothing
+  if (addDays(week, 6) === day && !weekReported(data, week)) return "checkin";
+  const { streak, open } = streakOf(data, today);
+  return streak >= 3 && open.includes(addDays(day, -2)) ? "streak" : null;
+}
+
 /** This training week and the next, as the keys of `externals`. */
 export function externalWeeks(athleteId: string, today = new Date()): { now: string; next: string } {
   const now = isoWeekStart(getDashboard(athleteId), today);

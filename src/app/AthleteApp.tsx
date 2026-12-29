@@ -12,6 +12,7 @@ import { wireProgress } from "./athlete/wireProgress";
 import { wireShop } from "./athlete/wireShop";
 import { wireCompetitions } from "./athlete/wireCompetitions";
 import type { MainLift } from "../lib/program/program";
+import { keepBadge } from "../lib/push/badge";
 import { getSession, signOut, subscribe, type AthleteSession } from "../lib/auth/authClient";
 import { finalizeWeeklyAdherence, hydrateFromServer, autoLockStaleSessions, isBlankDashboard } from "../lib/data/athleteData";
 import { wirePullToRefresh } from "./athlete/pullToRefresh";
@@ -110,6 +111,8 @@ export function AthleteApp() {
   }, [session?.athleteId]);
 
   useEffect(enablePressFeedback, []);
+  const trains = !!session && modules?.training !== false;
+  useEffect(() => keepBadge(trains ? session!.athleteId : null), [trains, session?.athleteId]);
 
   // Light or dark, and the accent colour: on <html>, before the first paint.
   useLayoutEffect(() => keepLook(), []);
