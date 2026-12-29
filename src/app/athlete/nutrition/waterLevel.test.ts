@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("../motion", () => ({ reducedMotion: () => true }));
-import { waterPath } from "./waterLevel";
+import { waterPart, waterPath } from "./waterLevel";
 
 const points = (d: string) => d.replace("Z", "").split(/[ML]/).filter(Boolean).map((p) => p.split(" ").map(Number));
 describe("the water in the button", () => {
@@ -21,5 +21,9 @@ describe("the water in the button", () => {
   it("lies on the side when the page was turned back", () => {
     expect(new Set(points(waterPath(160, 64, 0.25, 0, 0, "left")).slice(1, -1).map(([x]) => x))).toEqual(new Set([40]));
     expect(new Set(points(waterPath(160, 64, 0.25, 0, 0, "right")).slice(1, -1).map(([x]) => x))).toEqual(new Set([120]));
+  });
+  it("rises with every glass, with and without a target", () => {
+    for (const goal of [0, 3000]) for (let ml = 0; ml < 3000; ml += 250) expect((waterPart(ml + 250, goal) - waterPart(ml, goal)) * 64).toBeGreaterThan(1); // px
+    expect(waterPart(9000, 0)).toBeLessThan(0.95); expect(waterPart(9000, 3000)).toBe(1);
   });
 });

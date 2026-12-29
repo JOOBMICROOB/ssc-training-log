@@ -1,37 +1,43 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import { icon, type IconName } from "./icons";
 import { hop, shrinkOnScroll } from "./motion";
 
 export type NavItem = { key: string; icon: IconName; label: string; name?: string; tone: string };
 
-/**
- * The bottom menu, the same one in Training and in Nutrition. A lamp on its edge slides to the
- * page that opens and shines on it; while the page scrolls the menu makes itself a little smaller.
- */
-export function NavBar({ items, active, onPick, label }: { items: NavItem[]; active: string; onPick: (key: string) => void; label: string }) {
-  const nav = useRef<HTMLElement>(null), row = useRef<HTMLDivElement>(null), lamp = useRef<HTMLElement>(null), at = useRef("");
-  const i = items.findIndex((n) => n.key === active);
-
+/** Puts the lamp above button `i` of `row`; -1 = a page that is not in the menu. `on` = the menu is there. */
+export function useLamp(row: RefObject<HTMLElement>, lamp: RefObject<HTMLElement>, i: number, tone?: string, on = true) {
+  const at = useRef("");
   useLayoutEffect(() => {
-    const p = lamp.current!, buttons = [...row.current!.querySelectorAll("button")];
+    if (!on || !row.current || !lamp.current) { at.current = ""; return; }
+    const p = lamp.current, buttons = [...row.current.querySelectorAll("button")];
     const place = (glide: boolean) => {
       const b = buttons[i], spot = b ? `translateX(${b.offsetLeft + b.offsetWidth / 2}px)` : "";
       if (spot === at.current) return;
       const fresh = !at.current;
       at.current = spot;
-      if (!b) { p.style.opacity = "0"; return; } // a page that is not in the menu
+      if (!b) { p.style.opacity = "0"; return; }
       if (!glide || fresh) p.style.transition = "opacity .2s";
       p.style.transform = spot;
-      p.style.color = `var(--c-${items[i].tone}-t)`;
+      if (tone) p.style.color = tone;
       p.style.opacity = "1";
       if (!glide || fresh) { void p.offsetWidth; p.style.transition = ""; }
       else hop(b.querySelector(".n-i"), p.firstElementChild);
     };
     place(true);
     const ro = new ResizeObserver(() => place(false)); // another width, or the font that arrives
-    buttons.forEach((b) => ro.observe(b)); ro.observe(row.current!);
+    buttons.forEach((b) => ro.observe(b)); ro.observe(row.current);
     return () => ro.disconnect();
-  }, [i, items]);
+  }, [i, tone, on]);
+}
+
+/**
+ * The bottom menu, the same one in Training and in Nutrition. A lamp on its edge slides to the
+ * page that opens and shines on it; while the page scrolls the menu makes itself a little smaller.
+ */
+export function NavBar({ items, active, onPick, label }: { items: NavItem[]; active: string; onPick: (key: string) => void; label: string }) {
+  const nav = useRef<HTMLElement>(null), row = useRef<HTMLDivElement>(null), lamp = useRef<HTMLElement>(null);
+  const i = items.findIndex((n) => n.key === active);
+  useLamp(row, lamp, i, items[i] && `var(--c-${items[i].tone}-t)`);
   useEffect(() => shrinkOnScroll(nav.current!, ".n-view"), []);
 
   return (

@@ -9,6 +9,9 @@ export type Water = { to: (part: number) => void; stir: (much?: number) => void;
 
 const LONG = 92, HIGH = 4.5; // px: from wave to wave, and the most it can rise
 
+/** How full the button is. Without a target every glass still raises it, a little less each time: it never says "enough". */
+export const waterPart = (ml: number, goal: number) => (goal > 0 ? Math.min(1, ml / goal) : 0.1 + 0.8 * (1 - Math.exp(-ml / 1500)));
+
 /** The outline: `side` is where the ground is, as the page may be turned back (upright.ts). */
 export function waterPath(w: number, h: number, part: number, high: number, phase: number, side: "down" | "left" | "right" = "down"): string {
   const along = side === "down" ? w : h, deep = side === "down" ? h : w, level = Math.max(0, Math.min(1, part)) * deep;
@@ -32,7 +35,7 @@ export function waterIn(box: HTMLElement, path: SVGPathElement, start: number): 
     path.setAttribute("d", waterPath(box.clientWidth, box.clientHeight, level, high, phase, c.contains("turn-l") ? "left" : c.contains("turn-r") ? "right" : "down"));
   };
   const step = (now: number) => {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
     level += (goal - level) * (1 - Math.exp(-dt * 5));
     high *= Math.exp(-dt * 1.5);
     phase += dt * 6;
@@ -43,6 +46,7 @@ export function waterIn(box: HTMLElement, path: SVGPathElement, start: number): 
   };
   const run = () => {
     if (reducedMotion()) { level = goal; high = 0; draw(); return; }
+    if (id && performance.now() - last > 400) { cancelAnimationFrame(id); id = 0; } // the phone dropped it while the app was away
     if (!id) { last = performance.now(); id = requestAnimationFrame(step); }
   };
   draw();

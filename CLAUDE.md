@@ -87,6 +87,8 @@ athletes are Dutch.
   at the top and from the tile on Home); its distance to the bottom edge is `--nav-b`.
 - Motion lives in `motion.ts`: call `pageOut` right before another page is shown and `screenIn` after it; rows of choices
   (`.n-seg`, `.n-days`) glide by themselves. Behind every popup the page is slightly blurred (`::before` of `.n-shade` / `.cc-modal-scrim`). Only transform / opacity, nothing with reduced motion.
+- The coach console has the same motion: one observer in `src/app/coach/coachMotion.ts` + `coach-motion.css` (pages, weeks, chosen buttons, windows).
+  A new page (`.cc-page`), row (`ROWS`) or window (`.cc-modal-scrim`) gets it by its class; don't animate them one by one. What is chosen in a row lies on `::before`.
 - Numbers in the training log (RPE, reps, session RPE, pain) are chosen on one ruler: `slider.ts`; the range for reps follows from the
   prescription (`repsSpan`). A single set marked "Not done" = 0 reps without a load: always ask `setLogged` / `setNotDone`
   (`program.ts`, repeated in `pushes.ts`), so it is settled but never counts for the week, streak or volume.

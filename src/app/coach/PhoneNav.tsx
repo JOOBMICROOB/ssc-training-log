@@ -5,6 +5,7 @@ import { Icon } from "./Icon";
 import { install, isApple, isInstalled, useInstallOffer, useOnline, usePhone } from "./phone";
 import type { IconName } from "../athlete/icons";
 import { shrinkOnScroll } from "../athlete/motion";
+import { useLamp } from "../athlete/NavBar";
 
 /** A window from the bottom of the screen, above the bottom bar and the keyboard. */
 export function Sheet({ title, onClose, children, tall }: { title: ReactNode; onClose: () => void; children: ReactNode; tall?: boolean }) {
@@ -26,12 +27,15 @@ export type NavItem = { label: string; icon: IconName; on: boolean; go: () => vo
 /** What used to be two rows of tabs: the pages a coach opens all day, one tap away, at the thumb. */
 export function PhoneNav({ items, more, moreOn = false }: { items: NavItem[]; more: (close: () => void) => ReactNode; moreOn?: boolean }) {
   const phone = usePhone();
-  const [open, setOpen] = useState(false), bar = useRef<HTMLElement>(null);
+  const [open, setOpen] = useState(false), bar = useRef<HTMLElement>(null), lamp = useRef<HTMLElement>(null);
   useEffect(() => (bar.current ? shrinkOnScroll(bar.current) : undefined), [phone]);
+  const lit = items.findIndex((it) => it.on);
+  useLamp(bar, lamp, lit < 0 && moreOn ? items.length : lit, undefined, phone);
   if (!phone) return null;
   const close = () => setOpen(false);
   return <>
     <nav className="cc-tabbar" aria-label="Main" ref={bar}>
+      <i className="lamp" ref={lamp} aria-hidden="true"><i /></i>
       {items.map((it) => <button key={it.label} type="button" aria-current={it.on ? "page" : undefined} onClick={it.go}><Icon name={it.icon} /><span>{it.label}</span></button>)}
       <button type="button" aria-current={moreOn ? "page" : undefined} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}><Icon name="more" /><span>More</span></button>
     </nav>

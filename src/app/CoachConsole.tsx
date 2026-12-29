@@ -2,6 +2,8 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import "./athlete/look.css";
 import "./coach/coach.css";
 import "./coach/coach-phone.css";
+import "./coach/coach-motion.css";
+import { useCoachMotion } from "./coach/coachMotion";
 import { ProgramPage } from "./coach/ProgramPage";
 import { CompetingView } from "./coach/CompetingView";
 import { BlockPlanView } from "./coach/BlockPlanView";
@@ -98,6 +100,7 @@ export function CoachConsole() {
   const [session, setSession] = useState<CoachSession | null | "loading" | "unreachable">("loading");
   useKeyboardRoom();
   useLeaveFields();
+  useCoachMotion();
   // Null = this database has no Nutrition: everything works exactly as before.
   const [rights, setRights] = useState<StaffRights | null>(null);
 

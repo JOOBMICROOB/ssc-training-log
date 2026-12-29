@@ -3,7 +3,7 @@ import { litres } from "../../../lib/nutrition/calc";
 import { sparks } from "../motion";
 import { dayFacts, dayName, useNutri } from "./state";
 import { I, Num, Sheet, SheetHead } from "./ui";
-import { waterIn, type Water } from "./waterLevel";
+import { waterIn, waterPart, type Water } from "./waterLevel";
 
 const GLASS = 250, HARD = 7; // m/s² on top of gravity: a real shake or a brisk walk, not a phone in the hand
 /** iPhones only tell a page that they move after the athlete said yes, and only when asked from a tap. */
@@ -20,11 +20,11 @@ export function useWater(date: string) {
 /**
  * The water of the day as a button: every tap is a glass and the level rises. The surface is a
  * plain line; it only moves after a tap or when the phone is really moved about (waterLevel.ts).
- * Without a target there is a little water, that says nothing about how much it should be.
+ * Without a target every glass raises it too, without ever saying that it is enough.
  */
 export function WaterButton({ date }: { date: string }) {
   const { ml, goal, reached, now, set } = useWater(date), box = useRef<HTMLDivElement>(null), shape = useRef<SVGPathElement>(null), water = useRef<Water | null>(null), [sheet, setSheet] = useState(false), was = useRef(reached);
-  const part = goal > 0 ? Math.min(1, ml / goal) : ml > 0 ? 0.25 : 0.1;
+  const part = waterPart(ml, goal);
   useLayoutEffect(() => {
     const w = (water.current = waterIn(box.current!, shape.current!, part)), again = () => requestAnimationFrame(w.draw), ro = new ResizeObserver(w.draw);
     ro.observe(box.current!); window.addEventListener("resize", again); // another width, or the page that turns

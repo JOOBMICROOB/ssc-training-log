@@ -448,6 +448,7 @@ export function AthletePanels({ client, interactiveBw = true, readOnly = false }
           {m.bw.last ? (
             <div style={{ position: "relative", marginTop: 12 }} onClick={interactiveBw ? onBwClick : undefined}>
               <div
+                className="cc-draw"
                 style={{ cursor: interactiveBw ? "pointer" : "default" }}
                 dangerouslySetInnerHTML={{ __html: `<svg viewBox="0 0 320 130" preserveAspectRatio="xMidYMid meet" style="display:block;width:100%;height:auto;">${renderBwSvgInner(m.bw, DASH_STYLE)}</svg>` }}
               />
