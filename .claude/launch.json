@@ -20,6 +20,15 @@
       "port": 5174
     },
     {
+      "name": "sandbox-phone",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "sandbox:phone"
+      ],
+      "port": 5174
+    },
+    {
       "name": "sandbox-pwa",
       "runtimeExecutable": "npm",
       "runtimeArgs": [

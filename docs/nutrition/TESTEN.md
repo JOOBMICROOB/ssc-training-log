@@ -19,6 +19,16 @@ met `npm run sandbox`. Stoppen: `Ctrl + C`. Zegt hij dat poort 5174 bezet is, da
 - Atleet: http://localhost:5174/
 - Coach: http://localhost:5174/coach
 
+### Op je telefoon
+
+```bash
+npm run sandbox:phone
+```
+
+Zet je telefoon op dezelfde wifi als de Mac en open het adres dat achter `Network` staat, met
+`/coach` erachter voor de coach. Zolang dit draait, kan iedereen op die wifi de testversie
+openen. De camera, installeren en offline werken zo nog niet: dat vraagt een https-adres.
+
 ## Testaccounts
 
 Allemaal verzonnen mensen met hetzelfde wachtwoord. Dat staat in de terminal zodra de
