@@ -10,6 +10,8 @@ import { closeSheet, openSheet, reducedMotion } from "./motion";
 export type Mode = "light" | "dark";
 export const ACCENTS = ["blue", "teal", "green", "gold", "orange", "red", "pink", "violet"] as const;
 export type Accent = (typeof ACCENTS)[number];
+/** The colour of Specific Strength: what everyone starts with, and marked as such in the sheet. */
+export const DEFAULT_ACCENT: Accent = "blue";
 export type Look = { mode: Mode | "auto"; light: Accent; dark: Accent };
 
 const KEY = "ssc.look", OLD_KEY = "ssc.theme";
@@ -21,13 +23,13 @@ const OLD: Record<string, Look> = {
   nature: { mode: "light", light: "green", dark: "green" },
   neon: { mode: "dark", light: "violet", dark: "violet" },
 };
-const FRESH: Look = { mode: "auto", light: "blue", dark: "blue" };
+const FRESH: Look = { mode: "auto", light: DEFAULT_ACCENT, dark: DEFAULT_ACCENT };
 
 export function readLook(stored: string | null, oldTheme: string | null): Look {
   try {
     const l = JSON.parse(stored ?? "null") as Partial<Look> | null;
     if (l && typeof l === "object") {
-      const accent = (a: unknown): Accent => (ACCENTS.includes(a as Accent) ? (a as Accent) : "blue");
+      const accent = (a: unknown): Accent => (ACCENTS.includes(a as Accent) ? (a as Accent) : DEFAULT_ACCENT);
       return { mode: l.mode === "light" || l.mode === "dark" ? l.mode : "auto", light: accent(l.light), dark: accent(l.dark) };
     }
   } catch { /* unreadable: as if nothing was chosen */ }
@@ -77,8 +79,8 @@ export const lookName = () => NAME[getLook().mode];
 
 /** A tiny app in a mode, in the accent that belongs to it. */
 const tiny = (m: Mode) => `<span class="n-mini" data-mode="${m}" data-tiny="${m}"><i class="t"></i><i class="h"></i><i class="r"></i><i class="r"></i><i class="b"></i></span>`;
-const swatches = (m: Mode) => `<div class="n-accents" data-for="${m}"><h3>Accent colour</h3><div class="n-swatches">${ACCENTS.map((a) =>
-  `<button type="button" data-pick="${a}" aria-label="${a[0].toUpperCase() + a.slice(1)}"><i data-mode="${m}" data-accent="${a}">${icon("check")}</i></button>`).join("")}</div></div>`;
+const swatches = (m: Mode) => `<div class="n-accents" data-for="${m}"><div class="n-between"><h3>Accent colour</h3><button type="button" class="n-link" data-default>Back to default</button></div><div class="n-swatches">${ACCENTS.map((a) =>
+  `<button type="button" data-pick="${a}" aria-label="${a[0].toUpperCase() + a.slice(1)}${a === DEFAULT_ACCENT ? ", default" : ""}"><i data-mode="${m}" data-accent="${a}">${icon("check")}</i>${a === DEFAULT_ACCENT ? "<small>Default</small>" : ""}</button>`).join("")}</div></div>`;
 
 export function openAppearance(onChange: () => void = () => {}): void {
   const sheet = document.createElement("div");
@@ -99,6 +101,7 @@ export function openAppearance(onChange: () => void = () => {}): void {
       const m = row.dataset.for as Mode;
       row.hidden = l.mode !== "auto" && l.mode !== m;
       row.querySelector("h3")!.textContent = l.mode === "auto" ? `Accent colour in ${m}` : "Accent colour";
+      row.querySelector<HTMLElement>("[data-default]")!.style.visibility = l[m] === DEFAULT_ACCENT ? "hidden" : "";
       row.querySelectorAll<HTMLElement>("[data-pick]").forEach((b) => { const on = b.dataset.pick === l[m]; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
     });
   };
@@ -109,7 +112,7 @@ export function openAppearance(onChange: () => void = () => {}): void {
     const at = e.target as HTMLElement;
     if (at === sheet || at.closest("[data-close]")) return closeSheet(sheet, true);
     const look = at.closest<HTMLElement>("[data-look]")?.dataset.look as Look["mode"] | undefined;
-    const pick = at.closest<HTMLElement>("[data-pick]")?.dataset.pick as Accent | undefined;
+    const pick = at.closest("[data-default]") ? DEFAULT_ACCENT : (at.closest<HTMLElement>("[data-pick]")?.dataset.pick as Accent | undefined);
     if (look) setLook({ mode: look });
     else if (pick) setLook({ [at.closest<HTMLElement>("[data-for]")!.dataset.for as Mode]: pick });
     else return;
