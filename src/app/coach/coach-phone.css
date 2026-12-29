@@ -107,6 +107,7 @@
   .cc-install { display: flex; align-items: center; margin: 0 0 16px; border-radius: 18px; background: var(--n-tint); color: var(--n-on-tint); }
   .cc-install > button:first-child { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 0 8px 16px; border: 0; background: none; color: inherit; font: 400 14px/1.35 var(--n-f); text-align: left; }
   .cc-install b { display: block; font-weight: 600; font-size: 15px; } .cc-install .cc-ico { color: inherit; } .cc-install .n-i { flex: none; }
+  .cc-td-grid { grid-template-columns: minmax(0, 1fr); margin-top: 0; } .cc-td h2 small { display: none; } .cc-td-row .cc-td-open { min-height: 62px; }
   .cc-team-grid { grid-template-columns: minmax(0, 1fr); } .cc-filters { margin-top: 16px; } .cc-filters .cc-chips { gap: 2px; }
 
   /* ---- weeks ---- */

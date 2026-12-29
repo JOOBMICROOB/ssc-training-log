@@ -19,6 +19,8 @@ import {
   sentNotes,
   sessionOnDate,
   viewDashboard,
+  hydrateAthletesReadonly,
+  isLoaded,
   type DashboardModel,
   type DashboardData,
 } from "../../lib/data/athleteData";
@@ -95,7 +97,15 @@ export type RealAthlete = { athleteId: string; userId: string; name: string; coa
 let realAthletes: RealAthlete[] = [];
 export function setRealAthletes(list: RealAthlete[]) {
   realAthletes = list;
+  teamAt = Date.now(); // they were just read
   emit();
+}
+let teamAt = 0;
+/** The other coaches' athletes again, on opening Today, Team or Shop. Cheap: only what changed is read (hydrateAthletesReadonly). */
+export async function refreshTeam(now = false): Promise<void> {
+  if (!now && Date.now() - teamAt < 60_000) return;
+  teamAt = Date.now();
+  await hydrateAthletesReadonly(realAthletes.filter((a) => !a.owned && !a.shared));
 }
 /** The Supabase user id behind an athlete code (for sharing) — null if unknown. */
 export function getAthleteUserId(athleteId: string): string | null {
@@ -118,6 +128,14 @@ type Field = "note" | "hideMaxes" | "coachId" | "disabled";
 function setField<K extends Field>(athleteId: string, k: K, value: Private[K]) {
   const o = readOverlay(), cur = o[athleteId] ?? {};
   o[athleteId] = { ...cur, [k]: value, t: { ...cur.t, [k]: Date.now() } };
+  writePrivate(o);
+}
+/** What this coach checked off on Today, per athlete. */
+export const getTicked = (): Record<string, Record<string, number> | undefined> => Object.fromEntries(Object.entries(readOverlay()).map(([id, p]) => [id, p.ticked]));
+/** Taken back = the same with a minus: the last moment counts, so another device doesn't bring the tick back. */
+export function setTicked(athleteId: string, key: string, on: boolean) {
+  const o = readOverlay(), cur = o[athleteId] ?? {}, at = cur.ticked?.[key];
+  o[athleteId] = { ...cur, ticked: { ...cur.ticked, [key]: on ? Date.now() : -Math.max(Date.now(), at ?? 0) } };
   writePrivate(o);
 }
 /** The coach's structured notes/to-dos for an athlete (shared across the console). */
@@ -326,7 +344,8 @@ export function teamSummary() {
   const all = getClients();
   return COACHES.map((c) => {
     const roster = all.filter((r) => r.coachId === c.id);
-    const avg = roster.length ? Math.round(roster.reduce((s, r) => s + r.adherence, 0) / roster.length) : 0;
+    const read = roster.filter((r) => isLoaded(r.athleteId)); // someone who could not be read is unknown, not 0%
+    const avg = read.length ? Math.round(read.reduce((s, r) => s + r.adherence, 0) / read.length) : null;
     return {
       coach: c,
       count: roster.length,

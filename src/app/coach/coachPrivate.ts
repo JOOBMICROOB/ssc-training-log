@@ -8,7 +8,7 @@ import { coachSupabase } from "../../lib/supabase";
 
 export type CoachTodo = { id: string; text: string; done: boolean; at: number; /** last change */ ts?: number; /** removed: stays, so another device doesn't bring it back */ gone?: boolean };
 type Fields = { note?: string; hideMaxes?: boolean; coachId?: string; disabled?: boolean };
-export type Private = Fields & { todos?: CoachTodo[]; /** when each field last changed */ t?: Partial<Record<keyof Fields, number>> };
+export type Private = Fields & { todos?: CoachTodo[]; /** what was checked off on Today, and when; with a minus = taken back (today.ts) */ ticked?: Record<string, number>; /** when each field last changed */ t?: Partial<Record<keyof Fields, number>> };
 export type PrivateMap = Record<string, Private>;
 
 const FIELDS = ["note", "hideMaxes", "coachId", "disabled"] as const;
@@ -39,6 +39,9 @@ export function mergePrivate(mine: PrivateMap, cloud: PrivateMap, now = Date.now
     const todos = new Map<string, CoachTodo>();
     for (const x of [...(b.todos ?? []), ...(a.todos ?? [])]) { const old = todos.get(x.id); if (!old || (x.ts ?? 0) > (old.ts ?? 0)) todos.set(x.id, x); }
     if (todos.size) r.todos = [...todos.values()].sort((x, y) => x.at - y.at);
+    // Checked off on Today: the last moment counts, and after a month nobody asks for it any more.
+    const ticks = Object.entries({ ...b.ticked, ...a.ticked }).map(([k]) => { const x = a.ticked?.[k] ?? 0, y = b.ticked?.[k] ?? 0; return [k, Math.abs(x) > Math.abs(y) ? x : y] as const; }).filter(([, at]) => now - Math.abs(at) < 31 * 86_400_000);
+    if (ticks.length) r.ticked = Object.fromEntries(ticks);
     if (Object.keys(r).length) out[id] = r;
   }
   return out;

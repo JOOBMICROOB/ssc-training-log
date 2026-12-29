@@ -11,6 +11,7 @@ import { BlockPlanView } from "./coach/BlockPlanView";
 import { AthleteProfileView, AthletePanels } from "./coach/AthleteProfileView";
 import { ExercisesView } from "./coach/ExercisesView";
 import { ShopView } from "./coach/ShopView";
+import { TodayView } from "./coach/TodayView";
 import { AttemptsView } from "./coach/AttemptsView";
 import { WeeksGridView } from "./coach/WeeksGridView";
 import { NotesPopup } from "./coach/NotesPopup";
@@ -23,6 +24,7 @@ import {
   COACHES,
   getClients,
   teamSummary,
+  refreshTeam,
   setCoachNote,
   setHideMaxes,
   setAthleteDisabled,
@@ -40,7 +42,7 @@ import { loadStaffRights, type StaffRights } from "../lib/nutrition/access";
 import { ModuleSwitch, useModule } from "./coach/ModuleSwitch";
 import { startPrivate, syncPrivate } from "./coach/coachPrivate";
 import { InstallHint, InstallSheet, MoreItem, MoreWho, NetBar, PhoneFold, PhoneNav, PhoneNote, canInstall } from "./coach/PhoneNav";
-import { isPhone, useKeyboardRoom, useLeaveFields, usePhone } from "./coach/phone";
+import { useKeyboardRoom, useLeaveFields, usePhone } from "./coach/phone";
 import { coachSupabase } from "../lib/supabase";
 import { setAthleteCoachLabel } from "../lib/data/athleteData";
 import { enableCoachProgramSync, repairProgramsFromPublished, pullCoachPrograms, disableCoachProgramSync } from "./coach/coachProgramSync";
@@ -84,7 +86,7 @@ const HEADINGS: [Heading, string][] = [
   ["competing", "Competing"],
 ];
 const SUBNAV: Record<Heading, [string, string][]> = {
-  dashboard: [["team", "Team"], ["clients", "Clients"], ["weeks", "Weeks"], ["exercises", "Exercises"], ["shop", "Shop"]],
+  dashboard: [["today", "Today"], ["team", "Team"], ["clients", "Clients"], ["weeks", "Weeks"], ["exercises", "Exercises"], ["shop", "Shop"]],
   program: [["athlete", "Athlete"], ["calendar", "Calendar & block plan"], ["program", "Program"]],
   competing: [["calendar", "Calendar"], ["attempts", "Attempts"]],
 };
@@ -246,8 +248,7 @@ function restoreNav(): { heading: Heading; sub: string } {
   } catch {
     /* ignore */
   }
-  // A phone is for the daily work: who trained, and who needs a week.
-  return { heading: "dashboard", sub: isPhone() ? "clients" : "team" };
+  return { heading: "dashboard", sub: "today" }; // every day starts with what asks for attention
 }
 
 function ConsoleShell({ session, rights, onSignOut }: { session: CoachSession; rights: StaffRights | null; onSignOut: () => void }) {
@@ -317,6 +318,7 @@ function ConsoleShell({ session, rights, onSignOut }: { session: CoachSession; r
   // The logged-in coach's OWN athletes drive the program pages + switcher; the
   // client board can still filter to other coaches for the head-coach overview.
   const myCoach = session.code;
+  const isHead = rights ? rights.admin : /^noa/i.test(session.name);
   // Program work (build/edit) is limited to athletes this coach OWNS or was SHARED.
   // The Team + Clients boards, by contrast, use allClients (the whole team).
   const myAthletes = allClients.filter((c) => c.owned || c.shared);
@@ -476,6 +478,9 @@ function ConsoleShell({ session, rights, onSignOut }: { session: CoachSession; r
       )}
       <NetBar />
 
+      {heading === "dashboard" && sub === "today" && (
+        <TodayView mine={myAthletes} head={isHead} myCoach={myCoach} onOpenProgram={openProgram} onOpenAthlete={openAthlete} onSeeCoach={(id) => { setCoachId(id); show("dashboard", "clients"); }} />
+      )}
       {heading === "dashboard" && sub === "team" && (
         <TeamView onSeeCoach={(id) => { setCoachId(id); setSub("clients"); }} />
       )}
@@ -486,7 +491,7 @@ function ConsoleShell({ session, rights, onSignOut }: { session: CoachSession; r
         <WeeksGridView roster={myAthletes} onOpenProgram={openProgram} onSelect={setSelectedId} />
       )}
       {heading === "dashboard" && sub === "exercises" && <ExercisesView />}
-      {heading === "dashboard" && sub === "shop" && <ShopView coachId={myCoach} />}
+      {heading === "dashboard" && sub === "shop" && <ShopView coachId={myCoach} head={isHead} />}
       {heading === "program" && sub !== "athlete" && selected && !canEditSelected && (
         <div className="cc-page">
           <div className="cc-panel cc-corner" style={{ position: "relative", padding: 28, maxWidth: 520 }}>
@@ -536,17 +541,18 @@ function ConsoleShell({ session, rights, onSignOut }: { session: CoachSession; r
 
       <PhoneNav
         items={[
+          { label: "Today", icon: "home", on: heading === "dashboard" && sub === "today", go: () => show("dashboard", "today") },
           { label: "Clients", icon: "list", on: heading === "dashboard" && sub === "clients", go: () => show("dashboard", "clients") },
           { label: "Weeks", icon: "cal", on: heading === "dashboard" && sub === "weeks", go: () => show("dashboard", "weeks") },
           { label: "Program", icon: "bar", on: heading === "program", go: () => show("program", "program") },
-          { label: "Competing", icon: "cup", on: heading === "competing", go: () => show("competing", "calendar") },
         ]}
-        moreOn={heading === "dashboard" && ["team", "exercises", "shop"].includes(sub)}
+        moreOn={heading === "competing" || (heading === "dashboard" && ["team", "exercises", "shop"].includes(sub))}
         more={(close) => {
           const to = (s: string) => () => { close(); show("dashboard", s); };
           return <>
             <MoreWho name={session.name} photo={myPhoto} />
             <MoreItem icon="chart" on={heading === "dashboard" && sub === "team"} onClick={to("team")} hint="How every coach's group is doing">Team</MoreItem>
+            <MoreItem icon="cup" on={heading === "competing"} onClick={() => { close(); show("competing", "calendar"); }} hint="Meets, and the attempts for them">Competing</MoreItem>
             <MoreItem icon="book" on={heading === "dashboard" && sub === "exercises"} onClick={to("exercises")}>Exercises</MoreItem>
             <MoreItem icon="bag" on={heading === "dashboard" && sub === "shop"} onClick={to("shop")}>Shop</MoreItem>
             {rights?.nutrition && <MoreItem icon="food" onClick={() => { close(); setModule("nutrition"); window.scrollTo(0, 0); }}>Open Nutrition</MoreItem>}
@@ -565,6 +571,7 @@ function ConsoleShell({ session, rights, onSignOut }: { session: CoachSession; r
 
 /* ------------------------------------------------------------------ Team --- */
 function TeamView({ onSeeCoach }: { onSeeCoach: (coachId: string) => void }) {
+  useEffect(() => { void refreshTeam(); }, []);
   const summary = teamSummary();
   const totals = {
     athletes: summary.reduce((s, r) => s + r.count, 0),
@@ -599,11 +606,11 @@ function TeamView({ onSeeCoach }: { onSeeCoach: (coachId: string) => void }) {
               </div>
             </div>
             <div className="cc-tri">
-              <div><b>{count ? `${avgAdherence}%` : "–"}</b><span className="cc-cell-s">Adherence</span></div>
+              <div><b>{avgAdherence == null ? "–" : `${avgAdherence}%`}</b><span className="cc-cell-s">Adherence</span></div>
               <div><b>{dueSoon}</b><span className="cc-cell-s">Due in 3 days</span></div>
               <div className={flagged ? "cc-hot" : ""}><b>{flagged}</b><span className="cc-cell-s">Overdue</span></div>
             </div>
-            <div className="cc-bar-track"><div className="cc-bar-fill" style={{ width: `${avgAdherence}%` }} /></div>
+            <div className="cc-bar-track"><div className="cc-bar-fill" style={{ width: `${avgAdherence ?? 0}%` }} /></div>
             {count > 0 && (
               <div className="cc-stack" title={names.join(", ")}>
                 {names.slice(0, 7).map((n, i) => <Avatar key={n + i} src={avatars[i]} name={n} size={36} />)}

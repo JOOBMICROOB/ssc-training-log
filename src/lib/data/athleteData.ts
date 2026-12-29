@@ -104,7 +104,9 @@ export type DashboardData = {
   }[];
   shopOrder: { size: string; cart: Record<string, number>; note: string };
   // The order the athlete last sent to the coach (so the coach sees it).
-  shopSubmitted?: { at: string; size: string; cart: Record<string, number>; note: string };
+  shopSubmitted?: ShopOrder;
+  /** Every order that was sent (the last 20), so a second one never pushes away one that is still open. `shopSubmitted` = the last. */
+  shopOrders?: ShopOrder[];
   // Coach-managed competition calendar + the athlete's opt-ins (coach follows up).
   competitions: Meet[];
   optedInComps: string[];
@@ -177,6 +179,7 @@ export type DashboardData = {
   events?: AthleteEvent[];
 };
 
+export type ShopOrder = { at: string; size: string; cart: Record<string, number>; note: string };
 export type AthleteEvent = { id: string; date: string; endDate?: string; type: "vacation" | "event"; title: string };
 
 /** The flat view the UI renders: raw data plus computed adherence + bw chart. */
@@ -1593,14 +1596,53 @@ export function setShopNote(athleteId: string, note: string) {
 /** Send the request to the coach and reset it. Ordering the free tee claims it. */
 export function submitShopOrder(athleteId: string) {
   const d = getDashboard(athleteId);
+  // Snapshot the order so the head coach can see + fulfil it, then clear the cart.
+  const order: ShopOrder = { at: new Date().toISOString(), size: d.shopOrder.size, cart: { ...d.shopOrder.cart }, note: d.shopOrder.note };
   const claimedFreeTee = d.shopProducts.some((p) => p.freeEligible && (d.shopOrder.cart[p.id] ?? 0) > 0);
   save(athleteId, {
     ...d,
     athlete: { ...d.athlete, freeTeeUsed: d.athlete.freeTeeUsed || claimedFreeTee },
-    // Snapshot the order so the coach can see + fulfil it, then clear the cart.
-    shopSubmitted: { at: new Date().toISOString(), size: d.shopOrder.size, cart: { ...d.shopOrder.cart }, note: d.shopOrder.note },
+    shopSubmitted: order,
+    shopOrders: joinOrders(d.shopSubmitted ? [d.shopSubmitted] : [], d.shopOrders, [order]),
     shopOrder: { ...d.shopOrder, cart: {}, note: "" },
   });
+}
+
+/** Orders of two devices together: the moment it was sent is what tells one from another. */
+const joinOrders = (...lists: (ShopOrder[] | undefined)[]): ShopOrder[] =>
+  [...new Map(lists.flatMap((l) => l ?? []).map((o) => [o.at, o])).values()].sort((a, b) => a.at.localeCompare(b.at)).slice(-20);
+/** Everything this athlete ordered, newest first. */
+export const ordersOf = (d: DashboardData): ShopOrder[] => joinOrders(d.shopSubmitted ? [d.shopSubmitted] : [], d.shopOrders).filter((o) => Object.values(o.cart ?? {}).some((n) => n > 0)).reverse();
+
+/**
+ * Which orders are handled: a shared list of moments (no names: athletes can read it), written by the head coach. Not in the
+ * athlete's own row, because the head coach may not write in the rows of another coach's athletes.
+ */
+const DONE_KEY = "ordersDone";
+export const ordersDone = (): string[] => getSharedData<string[]>(DONE_KEY, []);
+/** Returns whether the cloud has it; if not, everything is put back as it was. */
+export async function setOrderDone(at: string, done: boolean): Promise<boolean> {
+  const before = ordersDone();
+  const put = (l: string[]) => { try { localStorage.setItem(sharedKey(DONE_KEY), JSON.stringify(l)); } catch { /* only on this screen then */ } listeners.forEach((cb) => cb()); };
+  const change = (l: string[]) => [...new Set([...l.filter((x) => x !== at), ...(done ? [at] : [])])].sort().slice(-400);
+  put(change(before));
+  try {
+    const table = (sharedRaw as unknown as { from: (t: string) => {
+      select: (c: string) => { eq: (c: string, v: string) => { maybeSingle: () => PromiseLike<{ data: { data: string[] } | null; error: unknown }> } };
+      upsert: (v: object, o: object) => PromiseLike<{ error: unknown }>;
+    } }).from("app_shared");
+    const now = await table.select("data").eq("key", DONE_KEY).maybeSingle(); // another device may have handled one in the meantime
+    if (now.error) throw now.error;
+    const next = change(now.data?.data ?? []);
+    const { error } = await table.upsert({ key: DONE_KEY, data: next }, { onConflict: "key" });
+    if (error) throw error;
+    put(next);
+    return true;
+  } catch (e) {
+    console.warn("[sync] order not saved", e);
+    put(before);
+    return false;
+  }
 }
 
 /** Coach edits the shop catalogue — reaches every athlete. */
@@ -1759,6 +1801,7 @@ export function mergeDashboard(server: Partial<DashboardData>, incoming: Dashboa
     checkin: obj("checkin") as DashboardData["checkin"],
     ...(server.externals || incoming.externals ? { externals: mergeStamped(server.externals, incoming.externals) } : {}),
     ...(server.externalsSeen || incoming.externalsSeen ? { externalsSeen: mergeClears(server.externalsSeen, incoming.externalsSeen) } : {}),
+    ...(server.shopOrders || incoming.shopOrders ? { shopOrders: joinOrders(server.shopOrders, incoming.shopOrders) } : {}),
     notes: mergeNotes(server.notes, incoming.notes),
     blockNotes: mergeBlockNotes(server.blockNotes, incoming.blockNotes),
     gyms: mergeGyms(server.gyms, incoming.gyms),
@@ -1947,29 +1990,53 @@ export async function hydrateAthletes(list: { athleteId: string; userId: string 
   await Promise.all(Array.from({ length: Math.min(4, queue.length) }, worker));
 }
 
+/** How the last reading of the other coaches' athletes went: who the database gave nothing for, and whether it failed. */
+export const teamRead = { asked: 0, got: 0, failed: false };
+const readAt = new Map<string, string>(); // user → the version this device holds
+/** Is there really a dashboard of this athlete here, or only an empty one to fill the screen? */
+export const isLoaded = (athleteId: string): boolean => !!readDash(athleteId);
+
 /**
  * Coach-side, READ-ONLY: pull other coaches' athletes' state once (no live
  * channel) so the Team + Clients pages can show everyone's scores. These rows are
  * never edited here (RLS blocks writes to non-owned athletes anyway).
+ * First only the moments of the last change, then the rows that changed, a few at a time: all of them in one
+ * question (some 10 MB) can run into the database's time limit, and then nobody came in.
  */
 export async function hydrateAthletesReadonly(list: { athleteId: string; userId: string }[]): Promise<void> {
+  Object.assign(teamRead, { asked: list.length, got: 0, failed: false });
   if (!list.length) return;
-  const sb = coachRaw as unknown as { from: (t: string) => { select: (c: string) => { in: (col: string, v: string[]) => Promise<{ data: { user_id: string; data?: DashboardData }[] | null; error: unknown }> } } };
+  type Rows = { data: { user_id: string; updated_at: string; data?: DashboardData }[] | null; error: unknown };
+  const read = (cols: string, ids: string[]) => (coachRaw as unknown as { from: (t: string) => { select: (c: string) => { in: (col: string, v: string[]) => PromiseLike<Rows> } } }).from("app_state").select(cols).in("user_id", ids);
   const byUser = new Map(list.map((a) => [a.userId, a.athleteId]));
   try {
-    const { data } = await sb.from("app_state").select("user_id,data").in("user_id", list.map((a) => a.userId));
-    for (const row of data ?? []) {
-      const aid = byUser.get(row.user_id);
-      if (aid && row.data) { try { writeDash(aid, row.data); } catch { /* storage full/unavailable */ } }
-    }
-    listeners.forEach((cb) => cb());
-  } catch {
-    /* best-effort — the board just won't show those athletes until next refresh */
+    const { data: moments, error } = await read("user_id,updated_at", [...byUser.keys()]);
+    if (error) throw error;
+    teamRead.got = moments?.length ?? 0;
+    const todo = (moments ?? []).filter((r) => readAt.get(r.user_id) !== r.updated_at || !isLoaded(byUser.get(r.user_id)!)).map((r) => r.user_id);
+    const parts = Array.from({ length: Math.ceil(todo.length / 4) }, (_, i) => todo.slice(i * 4, i * 4 + 4));
+    const worker = async () => {
+      for (let ids = parts.shift(); ids; ids = parts.shift()) {
+        const { data, error } = await read("user_id,updated_at,data", ids);
+        if (error) { teamRead.failed = true; console.warn("[sync] team not read", error); continue; }
+        for (const row of data ?? []) {
+          if (!row.data) continue;
+          try { writeDash(byUser.get(row.user_id)!, row.data); readAt.set(row.user_id, row.updated_at); } catch { /* storage full/unavailable */ }
+        }
+        listeners.forEach((cb) => cb());
+      }
+    };
+    await Promise.all([worker(), worker()]);
+  } catch (e) {
+    teamRead.failed = true;
+    console.warn("[sync] team not read", e);
   }
+  listeners.forEach((cb) => cb());
 }
 
 /** Drop all cloud connections (on sign-out). */
 export function stopSync() {
+  readAt.clear();
   for (const id of Object.keys(syncTargets)) {
     syncTargets[id].channel?.unsubscribe();
     delete syncTargets[id];

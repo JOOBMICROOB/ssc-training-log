@@ -1,25 +1,22 @@
-import { getShopProducts, setShopProducts, getDashboardModel, updateFromCoach } from "../../lib/data/athleteData";
-import { getClients } from "./coachData";
-import { useState } from "react";
+import { getShopProducts, setShopProducts } from "../../lib/data/athleteData";
+import { COACHES, getClients, refreshTeam } from "./coachData";
+import { finishOrder, openOrders } from "./TodayView";
+import { useEffect, useState } from "react";
 import { PhoneTabs } from "./PhoneNav";
 
 /**
  * Dashboard → Shop. Coach-managed catalogue (shared to every athlete's shop) +
- * the orders athletes have sent in. Editing a product here changes what the
+ * the orders athletes have sent in: every athlete's for the head coach, who handles them; another coach follows their own. Editing a product here changes what the
  * athlete sees; submitted orders come straight from the athlete app.
  */
 
 type Product = ReturnType<typeof getShopProducts>[number];
 
-export function ShopView({ coachId }: { coachId: string }) {
+export function ShopView({ coachId, head }: { coachId: string; head: boolean }) {
+  useEffect(() => { if (head) void refreshTeam(); }, [head]);
   const products = getShopProducts();
   const [pane, setPane] = useState<"orders" | "products">("orders");
-  const clients = getClients(coachId);
-
-  // Pull each athlete's last submitted order.
-  const orders = clients
-    .map((c) => ({ client: c, order: getDashboardModel(c.athleteId).shopSubmitted }))
-    .filter((o) => o.order && Object.keys(o.order.cart).length > 0);
+  const orders = openOrders(getClients(head ? undefined : coachId, { includeDisabled: true })).map(({ c, o }) => ({ client: c, order: o }));
 
   const update = (id: string, patch: Partial<Product>) => setShopProducts(products.map((p) => (p.id === id ? { ...p, ...patch } : p)));
   const remove = (id: string) => { if (confirm("Remove this product from the shop?")) setShopProducts(products.filter((p) => p.id !== id)); };
@@ -37,7 +34,7 @@ export function ShopView({ coachId }: { coachId: string }) {
         <div className="cc-stats">
           <Stat k="Products" v={products.length} />
           <Stat k="Open orders" v={orders.length} />
-          <Stat k="Order total €" v={orders.reduce((s, o) => s + Object.entries(o.order!.cart).reduce((a, [id, q]) => a + priceOf(id) * q, 0), 0)} />
+          <Stat k="Order total €" v={orders.reduce((s, o) => s + Object.entries(o.order.cart).reduce((a, [id, q]) => a + priceOf(id) * q, 0), 0)} />
         </div>
       </div>
 
@@ -80,26 +77,27 @@ export function ShopView({ coachId }: { coachId: string }) {
           <div className="cc-side-k" style={{ marginBottom: 10 }}>Orders</div>
           {orders.length === 0 && <div className="cc-cell-s">No orders yet.</div>}
           {orders.map(({ client, order }) => {
-            const total = Object.entries(order!.cart).reduce((a, [id, q]) => a + priceOf(id) * q, 0);
+            const total = Object.entries(order.cart).reduce((a, [id, q]) => a + priceOf(id) * q, 0);
             return (
-              <div key={client.athleteId} className="cc-panel cc-corner" style={{ position: "relative", marginBottom: 10 }}>
+              <div key={client.athleteId + order.at} className="cc-panel cc-corner" style={{ position: "relative", marginBottom: 10 }}>
                 <i />
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
                   <div style={{ font: "600 15px/1.1 var(--font-heading)", color: "var(--navy)" }}>{client.name}</div>
-                  <div className="cc-cell-s">size {order!.size}</div>
+                  <div className="cc-cell-s">size {order.size}</div>
                 </div>
                 <div style={{ marginTop: 8, display: "flex", flexDirection: "column", gap: 4 }}>
-                  {Object.entries(order!.cart).map(([id, q]) => (
+                  {Object.entries(order.cart).map(([id, q]) => (
                     <div key={id} style={{ display: "flex", justifyContent: "space-between", fontSize: 13.5 }}>
                       <span style={{ color: "var(--navy)" }}>{nameOf(id)} ×{q}</span>
                       <span className="cc-cell-s">€{priceOf(id) * q}</span>
                     </div>
                   ))}
                 </div>
-                {order!.note && <div className="cc-cell-s" style={{ marginTop: 6, fontStyle: "italic" }}>{order!.note}</div>}
+                <div className="cc-cell-s" style={{ marginTop: 6 }}>{head && client.coachId !== coachId && `Coach ${COACHES.find((c) => c.id === client.coachId)?.name.split(" ")[0] ?? "unknown"}, `}{new Date(order.at).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}</div>
+                {order.note && <div className="cc-cell-s" style={{ marginTop: 6, fontStyle: "italic" }}>{order.note}</div>}
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 10 }}>
                   <span style={{ font: "600 16px/1 var(--font-heading)", color: "var(--navy)" }}>€{total}</span>
-                  <button className="cc-mini" onClick={() => updateFromCoach(client.athleteId, { shopSubmitted: undefined })}>Mark done</button>
+                  {head ? <button className="cc-mini" onClick={() => void finishOrder(order.at)}>Mark done</button> : <span className="cc-cell-s">Handled by the head coach</span>}
                 </div>
               </div>
             );

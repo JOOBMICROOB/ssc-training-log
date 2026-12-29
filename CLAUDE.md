@@ -116,6 +116,11 @@ athletes are Dutch.
   no topics = all normal), athlete `externalsSheet.ts` ("Weekly check-in", on Home under today's session, above it with "Due …" in the last three days of the athlete's training week: `checkinDue`), coach `ExternalsView.tsx`. Sending also sets `checkin.weekStart/submitted`
   (adherence, reminder push). It never changes a program. Coaches without Nutrition get averages of sleep, stress and recovery only
   through `nutri_recovery` (0027); what the daily check-in asks is not asked twice (`setCovered`).
+- The console opens on Today (`TodayView.tsx`, first tab; phone: first in the bar, Competing moved to More): what asks something of the coach, to check off.
+  The rules are in `today.ts` (pure, tested): week 4, two sessions missed, pain from 5. Keep it short: an empty part is not shown, no part for things that need nothing. Messages, check-ins, pain,
+  missed sessions and weeks are of the coach's own + shared athletes; shop orders of everyone go to the head coach only. What is only "seen" by the coach is a tick in `coach_private` (`ticked`, a minus = taken back).
+- Shop orders: `shopOrders` in the athlete's row (`ordersOf`), handled = its moment in `app_shared` `ordersDone` (`setOrderDone`): the head coach can't write in another coach's athletes. No names in there, athletes can read it.
+- Other coaches' athletes are read by `hydrateAthletesReadonly`: first the moments, then only the changed rows, four at a time. Without a row (`isLoaded`) someone is unknown, never 0%.
 - The console holds ~50 dashboards of ~300 kB: to LOOK at one use `viewDashboard` / `viewProgram` / `plannedWeeks` (unpacked once, the same object until
   something changes, frozen in dev and tests), to CHANGE one `getDashboard` / `loadProgram` (a copy of its own). Never `getDashboard` in a render of the coach.
 - A session is `finished` only when nothing is left to log (`openWork`); one that locked by itself with open sets is `confirmed`, not finished, and
