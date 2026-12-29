@@ -1,0 +1,118 @@
+import { icon } from "./icons";
+import { closeSheet, openSheet, reducedMotion } from "./motion";
+
+/**
+ * How the athlete app looks: light, dark, or along with the phone, and an accent colour for
+ * each of the two. Kept per device. It is two attributes on <html>, so sheets and messages
+ * outside the app frame take part; the colours themselves are in look.css, color.css and
+ * accents.css. The small script in index.html reads the same choice before the first paint.
+ */
+export type Mode = "light" | "dark";
+export const ACCENTS = ["blue", "teal", "green", "gold", "orange", "red", "pink", "violet"] as const;
+export type Accent = (typeof ACCENTS)[number];
+export type Look = { mode: Mode | "auto"; light: Accent; dark: Accent };
+
+const KEY = "ssc.look", OLD_KEY = "ssc.theme";
+/** The five themes there were before: who had chosen one keeps its mode and its colour. */
+const OLD: Record<string, Look> = {
+  strength: { mode: "light", light: "blue", dark: "blue" },
+  flower: { mode: "light", light: "pink", dark: "pink" },
+  flame: { mode: "light", light: "orange", dark: "orange" },
+  nature: { mode: "light", light: "green", dark: "green" },
+  neon: { mode: "dark", light: "violet", dark: "violet" },
+};
+const FRESH: Look = { mode: "auto", light: "blue", dark: "blue" };
+
+export function readLook(stored: string | null, oldTheme: string | null): Look {
+  try {
+    const l = JSON.parse(stored ?? "null") as Partial<Look> | null;
+    if (l && typeof l === "object") {
+      const accent = (a: unknown): Accent => (ACCENTS.includes(a as Accent) ? (a as Accent) : "blue");
+      return { mode: l.mode === "light" || l.mode === "dark" ? l.mode : "auto", light: accent(l.light), dark: accent(l.dark) };
+    }
+  } catch { /* unreadable: as if nothing was chosen */ }
+  return { ...((oldTheme && Object.hasOwn(OLD, oldTheme) && OLD[oldTheme]) || FRESH) };
+}
+
+let now: Look | null = null; // also holds the choice when the phone refuses to store it
+export function getLook(): Look {
+  if (now) return now;
+  try { now = readLook(localStorage.getItem(KEY), localStorage.getItem(OLD_KEY)); } catch { now = { ...FRESH }; }
+  return now;
+}
+const phoneIsDark = () => matchMedia("(prefers-color-scheme: dark)").matches;
+export const shownMode = (l: Look = getLook()): Mode => (l.mode === "auto" ? (phoneIsDark() ? "dark" : "light") : l.mode);
+
+function paint() {
+  const l = getLook(), mode = shownMode(l), root = document.documentElement;
+  root.dataset.mode = mode; root.dataset.accent = l[mode];
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", mode === "dark" ? "#0E141B" : "#1d2d3d");
+}
+
+export function setLook(change: Partial<Look>): void {
+  now = { ...getLook(), ...change };
+  try { localStorage.setItem(KEY, JSON.stringify(now)); } catch { /* for this visit then */ }
+  // The whole page melts into the new colours, where the browser can do that.
+  const doc = document as Document & { startViewTransition?: (f: () => void) => { ready: Promise<void>; finished: Promise<void> } };
+  if (!doc.startViewTransition || reducedMotion()) { paint(); return; }
+  const t = doc.startViewTransition(paint);
+  t.ready.catch(() => {}); t.finished.catch(() => {}); // a quick second tap cuts the first one short
+}
+
+/** Keep the page in the chosen look, also when the phone itself turns dark or light. */
+export function keepLook(): () => void {
+  paint();
+  const m = matchMedia("(prefers-color-scheme: dark)"), again = () => paint();
+  m.addEventListener("change", again); document.addEventListener("visibilitychange", again);
+  return () => {
+    m.removeEventListener("change", again); document.removeEventListener("visibilitychange", again);
+    delete document.documentElement.dataset.mode; delete document.documentElement.dataset.accent;
+  };
+}
+
+// --- the sheet ------------------------------------------------------------------
+
+const NAME = { light: "Light", dark: "Dark", auto: "Automatic" };
+export const lookName = () => NAME[getLook().mode];
+
+/** A tiny app in a mode, in the accent that belongs to it. */
+const tiny = (m: Mode) => `<span class="n-mini" data-mode="${m}" data-tiny="${m}"><i class="t"></i><i class="h"></i><i class="r"></i><i class="r"></i><i class="b"></i></span>`;
+const swatches = (m: Mode) => `<div class="n-accents" data-for="${m}"><h3>Accent colour</h3><div class="n-swatches">${ACCENTS.map((a) =>
+  `<button type="button" data-pick="${a}" aria-label="${a[0].toUpperCase() + a.slice(1)}"><i data-mode="${m}" data-accent="${a}">${icon("check")}</i></button>`).join("")}</div></div>`;
+
+export function openAppearance(onChange: () => void = () => {}): void {
+  const sheet = document.createElement("div");
+  sheet.className = "n-shade";
+  sheet.innerHTML = `<div class="n-sheet" role="dialog" aria-label="Appearance">
+      <div class="n-head"><h2>Appearance</h2><button type="button" data-close class="n-round" aria-label="Close">${icon("x")}</button></div>
+      <div class="n-modes">${(["light", "dark", "auto"] as const).map((m) =>
+        `<button type="button" data-look="${m}"><span class="n-pv2">${m === "auto" ? tiny("light") + tiny("dark") : tiny(m)}</span><b>${NAME[m]}</b></button>`).join("")}</div>
+      <p class="n-s" data-auto>Follows the light or dark setting of your phone.</p>
+      ${swatches("light")}${swatches("dark")}
+    </div>`;
+  const mark = () => {
+    const l = getLook();
+    sheet.querySelectorAll<HTMLElement>("[data-look]").forEach((b) => { const on = b.dataset.look === l.mode; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
+    sheet.querySelectorAll<HTMLElement>("[data-tiny]").forEach((t) => { t.dataset.accent = l[t.dataset.tiny as Mode]; });
+    sheet.querySelector<HTMLElement>("[data-auto]")!.hidden = l.mode !== "auto";
+    sheet.querySelectorAll<HTMLElement>("[data-for]").forEach((row) => {
+      const m = row.dataset.for as Mode;
+      row.hidden = l.mode !== "auto" && l.mode !== m;
+      row.querySelector("h3")!.textContent = l.mode === "auto" ? `Accent colour in ${m}` : "Accent colour";
+      row.querySelectorAll<HTMLElement>("[data-pick]").forEach((b) => { const on = b.dataset.pick === l[m]; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
+    });
+  };
+  mark();
+  document.body.appendChild(sheet);
+  openSheet(sheet);
+  sheet.addEventListener("click", (e) => {
+    const at = e.target as HTMLElement;
+    if (at === sheet || at.closest("[data-close]")) return closeSheet(sheet, true);
+    const look = at.closest<HTMLElement>("[data-look]")?.dataset.look as Look["mode"] | undefined;
+    const pick = at.closest<HTMLElement>("[data-pick]")?.dataset.pick as Accent | undefined;
+    if (look) setLook({ mode: look });
+    else if (pick) setLook({ [at.closest<HTMLElement>("[data-for]")!.dataset.for as Mode]: pick });
+    else return;
+    mark(); onChange();
+  });
+}

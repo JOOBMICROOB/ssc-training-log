@@ -3,6 +3,18 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <!-- Dark from the very first paint for who uses it dark; the rest is in appearance.ts -->
+    <script>
+      try {
+        if (!/^\/coach/.test(location.pathname)) {
+          var l = JSON.parse(localStorage.getItem("ssc.look") || "null"), t = localStorage.getItem("ssc.theme");
+          var m = l ? l.mode : t ? (t === "neon" ? "dark" : "light") : "auto";
+          if (m === "dark" || (m !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)) {
+            document.documentElement.dataset.mode = "dark"; document.documentElement.style.backgroundColor = "#0E141B";
+          }
+        }
+      } catch (e) {}
+    </script>
     <title>SSC Training Log</title>
     <meta name="description" content="Specific Strength Coaching — training log for athletes and coaches." />
     <link rel="manifest" href="/manifest.webmanifest" />

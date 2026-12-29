@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { signOut } from "../../../lib/auth/authClient";
+import { openAppearance } from "../appearance";
 import { addDays, fineText, kcalText, kgText, uid, weekStart } from "../../../lib/nutrition/calc";
 import { oddSweat, sweat, type Sweat } from "../../../lib/nutrition/sweat";
 import { ACTIVITIES, type Activity, type Checkin as Answers, type CheckinField, type Endurance, type Note, type SweatTest } from "../../../lib/nutrition/types";
@@ -41,7 +42,7 @@ export function Checkin({ date: picked, setDate, onlyModule }: { date: string; s
 
     <WeekNote />
 
-    <div className="nu-foot"><button className="n-link" onClick={() => setData(true)}>My data and privacy</button>{onlyModule && <button className="n-link" onClick={() => { if (confirm("Log out of the app?")) void signOut(); }}>Log out</button>}</div>
+    <div className="nu-foot"><button className="n-link" onClick={() => setData(true)}>My data and privacy</button><button className="n-link" onClick={() => openAppearance()}>Appearance</button>{onlyModule && <button className="n-link" onClick={() => { if (confirm("Log out of the app?")) void signOut(); }}>Log out</button>}</div>
 
     {form && <CheckinForm date={date} had={answers} onClose={() => setForm(false)} />}
     {run && <EnduranceSheet date={date} had={run === "new" ? null : run} onClose={() => setRun(null)} />}

@@ -82,5 +82,4 @@ export const dayName = (iso: string, today: string) => {
   const diff = Math.round((Date.parse(iso) - Date.parse(today)) / 864e5);
   return diff === 0 ? "Today" : diff === -1 ? "Yesterday" : diff === 1 ? "Tomorrow" : new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { weekday: "long" });
 };
-export const longDate = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: iso.slice(0, 4) === localIso().slice(0, 4) ? undefined : "numeric" });
-export const shortDate = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+export { longDate, shortDate } from "../../../lib/nutrition/calc";

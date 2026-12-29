@@ -5,42 +5,32 @@
 @import url('https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap');
 
 :root { --sat: env(safe-area-inset-top); --sab: env(safe-area-inset-bottom); }
-:root, [data-theme="strength"] {
+:root, [data-mode="light"] {
   --n-f: Figtree, system-ui, -apple-system, sans-serif;
   --n-bg: #fff; --n-sheet: #fff; --n-soft: #F3F6F9; --n-line: #E8ECF0; --n-raise: #fff;
   --n-ink: #16202B; --n-ink2: #5B6672; --n-ink3: #6F7A86; --n-faint: #A3ADB7;
   --n-accent: #356A9E; --n-tint: #E6EFF7; --n-on-tint: #254E77; --n-mid: #9CC2E4;
   --n-btn: #16202B; --n-on-btn: #fff;
   --n-good: #23764F; --n-goodbg: #E5F3EC; --n-warn: #8A560B; --n-warnbg: #FBF1E1; --n-bad: #A94343; --n-badbg: #FAEAEA;
-  --n-top: #16202B;
+  --n-top: #16202B; --n-toast: #16202B; --n-veil: rgba(12, 18, 26, .46); --n-lift: rgba(22, 32, 43, .22);
   --n-ease: cubic-bezier(.22, 1, .36, 1);
 }
-[data-theme="flower"] {
-  --n-bg: #fff; --n-sheet: #fff; --n-soft: #FAF2F7; --n-line: #F2E4ED; --n-raise: #fff;
-  --n-ink: #3A2048; --n-ink2: #6E5A78; --n-ink3: #7F6C88; --n-faint: #BBA9C2;
-  --n-accent: #A8447A; --n-tint: #FBE8F2; --n-on-tint: #85305E; --n-mid: #EBAACB; --n-btn: #4A285C; --n-top: #4A285C;
+/* Dark: the navy of the brand taken down to night, in layers. The page is the darkest, a sheet
+   lies above it, a field above that; nothing is pure black or pure white, so it stays calm. */
+[data-mode="dark"] {
+  --n-bg: #0E141B; --n-sheet: #161E27; --n-soft: #1B242E; --n-line: #27323E; --n-raise: #26313D;
+  --n-ink: #E8EDF2; --n-ink2: #ABB6C1; --n-ink3: #8C98A5; --n-faint: #56636F;
+  --n-accent: #76B6F7; --n-tint: #1A3147; --n-on-tint: #B5D8FE; --n-mid: #4378AD;
+  --n-btn: #62AEFB; --n-on-btn: #071523;
+  --n-good: #7FD0A6; --n-goodbg: #17342A; --n-warn: #E9BC72; --n-warnbg: #392D18; --n-bad: #EF9C9C; --n-badbg: #402428;
+  --n-top: var(--n-bg); --n-toast: #2A3643; --n-veil: rgba(3, 6, 10, .62); --n-lift: rgba(0, 0, 0, .5);
 }
-[data-theme="flame"] {
-  --n-bg: #fff; --n-sheet: #fff; --n-soft: #FBF4F1; --n-line: #F4E5DF; --n-raise: #fff;
-  --n-ink: #45151F; --n-ink2: #755751; --n-ink3: #846A65; --n-faint: #C4ABA5;
-  --n-accent: #B0462D; --n-tint: #FDEAE3; --n-on-tint: #8C3520; --n-mid: #F0AD98; --n-btn: #762234; --n-top: #762234;
-}
-[data-theme="nature"] {
-  --n-bg: #fff; --n-sheet: #fff; --n-soft: #F3F8EF; --n-line: #E3ECDC; --n-raise: #fff;
-  --n-ink: #1D3A22; --n-ink2: #55695A; --n-ink3: #687B6C; --n-faint: #A5B5A5;
-  --n-accent: #44762A; --n-tint: #E8F4DE; --n-on-tint: #355D21; --n-mid: #B4D996; --n-btn: #26542E; --n-top: #26542E;
-}
-[data-theme="neon"] {
-  --n-bg: #1C1C21; --n-sheet: #25252B; --n-soft: #2B2B32; --n-line: #38383F; --n-raise: #38383F;
-  --n-ink: #EFEDF5; --n-ink2: #BDB9CA; --n-ink3: #A39FB1; --n-faint: #77738A;
-  --n-accent: #C79FFF; --n-tint: #3A2D52; --n-on-tint: #DCC6FF; --n-mid: #7B55B5; --n-btn: #B884FF; --n-on-btn: #1A1226;
-  --n-good: #7FD3A6; --n-goodbg: #203A2E; --n-warn: #EDBB6A; --n-warnbg: #3D301C; --n-bad: #F2A0A0; --n-badbg: #432528;
-  --n-top: #141418;
-}
+html[data-mode="dark"] { color-scheme: dark; } html[data-mode="light"] { color-scheme: light; }
+html[data-mode="dark"] body { background: var(--n-bg); }
 /* --n-top is the strip behind the clock of the installed iPhone app. Up to iOS 18 the clock is
    white, so the strip is dark. From iOS 26 on, iOS lays a light haze over it and picks a dark
    clock: there the strip takes the page's own colour, otherwise it turns grey. */
-@supports (-webkit-touch-callout: none) and (animation-timeline: scroll()) { :root, [data-theme] { --n-top: var(--n-bg); } }
+@supports (-webkit-touch-callout: none) and (animation-timeline: scroll()) { :root, [data-mode] { --n-top: var(--n-bg); } }
 
 /* ---------- base ---------- */
 .n, .n-shade { font: 400 15px/1.45 var(--n-f); color: var(--n-ink); letter-spacing: 0; }
@@ -72,7 +62,7 @@
 .n-bar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 22px 6px; min-height: 60px; background: var(--n-bg); }
 .n-bar-l { display: flex; align-items: center; gap: 14px; }
 .n-logo { height: 28px; width: auto; filter: brightness(0); opacity: .86; cursor: pointer; }
-[data-theme="neon"] .n-logo { filter: none; opacity: 1; }
+[data-mode="dark"] .n-logo { filter: none; opacity: 1; }
 .n button.n-blk { font-size: 14px; font-weight: 500; color: var(--n-ink2); padding: 10px 0; text-align: right; }
 :is(.n, .n-shade) .n-round, .n-shade .n-round { flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--n-soft); display: grid; place-items: center; }
 .n-sec { margin-top: 36px; }
@@ -189,7 +179,7 @@
 .n-seg { display: flex; gap: 4px; padding: 4px; border-radius: 17px; background: var(--n-soft); }
 :is(.n, .n-shade) .n-seg button, .n-shade .n-seg button { flex: 1; min-width: 0; height: 42px; padding: 0 10px; border-radius: 13px; font-weight: 500; color: var(--n-ink2); white-space: nowrap; }
 :is(.n, .n-shade) .n-seg .on, .n-shade .n-seg .on { background: var(--n-btn); color: var(--n-on-btn); font-weight: 600; }
-.n-dock { flex: none; position: relative; z-index: 2; display: grid; gap: 10px; padding: 12px 22px 14px; background: var(--n-bg); box-shadow: 0 -10px 24px -14px rgba(22, 32, 43, .22); }
+.n-dock { flex: none; position: relative; z-index: 2; display: grid; gap: 10px; padding: 12px 22px 14px; background: var(--n-bg); box-shadow: 0 -10px 24px -14px var(--n-lift); }
 .n-dock-r { display: grid; grid-template-columns: 74px 92px 1fr; gap: 8px; }
 :is(.n, .n-shade) .n-pill { height: 54px; border-radius: 16px; background: var(--n-soft); display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 13px; line-height: 1.3; color: var(--n-ink2); }
 .n-pill b { font-size: 16px; font-weight: 600; color: var(--n-ink); } :is(.n, .n-shade) .n-pill.pain { background: var(--n-badbg); } .n-pill.pain b { color: var(--n-bad); } :is(.n, .n-shade) .n-pill.set { background: var(--n-goodbg); } .n-pill.set b { color: var(--n-good); }
@@ -212,7 +202,7 @@
 @keyframes n-side { from { transform: translateX(28px); opacity: 0; } }
 
 /* ---------- bottom sheets ---------- */
-.n-shade { position: fixed; inset: 0; z-index: 1000; display: none; align-items: flex-end; justify-content: center; background: rgba(12, 18, 26, .46); animation: n-fade .2s ease-out; }
+.n-shade { position: fixed; inset: 0; z-index: 1000; display: none; align-items: flex-end; justify-content: center; background: var(--n-veil); animation: n-fade .2s ease-out; }
 .n-sheet { width: 100%; max-width: 460px; max-height: calc(var(--app-h, 100dvh) - 40px - var(--sat)); overflow-y: auto; background: var(--n-sheet); border-radius: 30px 30px 0 0; padding: 24px 22px calc(24px + var(--sab)); box-sizing: border-box; animation: n-up .3s var(--n-ease); scrollbar-width: none; overscroll-behavior: contain; }
 .n-sheet::-webkit-scrollbar { display: none; }
 @media (min-width: 700px) { .n-shade { align-items: center; } .n-sheet { border-radius: 30px; width: 420px; } }
@@ -244,11 +234,16 @@
 .n-badge { display: inline-block; margin-left: 8px; padding: 2px 9px; border-radius: 9px; background: var(--n-tint); color: var(--n-on-tint); font-size: 13px; font-weight: 600; vertical-align: 1px; }
 .n-block h3, .n-sub { font: 600 15px/1.3 var(--n-f); letter-spacing: 0; } .n-block .txt { white-space: pre-wrap; margin: 4px 0 16px; color: var(--n-ink2); }
 
-/* ---------- themes ---------- */
-.n-themes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
-.n-shade .n-themes button { padding: 10px 10px 14px; border-radius: 22px; background: var(--n-bg); color: var(--n-ink); text-align: left; box-shadow: inset 0 0 0 1px var(--n-line); } .n-shade .n-themes .on { box-shadow: inset 0 0 0 2.5px var(--n-accent); }
-.n-pv { height: 74px; border-radius: 14px; background: var(--n-soft); padding: 12px; display: flex; align-items: flex-end; gap: 6px; margin-bottom: 10px; } .n-pv i { flex: 1; border-radius: 6px; background: var(--n-mid); } .n-pv i:last-child { background: var(--n-btn); }
-.n-themes b { display: block; font-weight: 600; padding: 0 4px; } .n-themes .n-s { padding: 0 4px; }
+/* ---------- appearance ---------- */
+.n-modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 4px; } .n-modes + .n-s { margin-top: 12px; }
+.n-shade .n-modes button { padding: 0; border-radius: 22px; text-align: center; color: var(--n-ink2); } .n-modes b { display: block; padding: 9px 0 4px; font-weight: 500; font-size: 14.5px; } .n-shade .n-modes .on { color: var(--n-ink); } .n-modes .on b { font-weight: 600; }
+.n-pv2 { position: relative; display: block; height: 118px; border-radius: 20px; overflow: hidden; box-shadow: 0 0 0 1px var(--n-line); transition: box-shadow .2s; } .n-modes .on .n-pv2 { box-shadow: 0 0 0 2.5px var(--n-accent); }
+.n-mini { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 7px; padding: 14px 13px; background: var(--n-bg); } .n-pv2 .n-mini + .n-mini { clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+.n-mini i { display: block; flex: none; border-radius: 4px; } .n-mini .t { width: 46%; height: 8px; background: var(--n-ink); } .n-mini .h { height: 26px; border-radius: 9px; background: var(--c-hero); box-shadow: inset 0 0 0 1px var(--n-line); } .n-mini .r { height: 9px; background: var(--n-soft); } .n-mini .r + .r { width: 72%; } .n-mini .b { height: 16px; margin-top: auto; border-radius: 7px; background: var(--c-pop); }
+.n-accents { margin-top: 22px; } .n-accents h3 { font: 600 15px/1.3 var(--n-f); } .n-swatches { display: grid; grid-template-columns: repeat(8, 1fr); margin: 6px -5px 0; }
+.n-shade .n-swatches button { height: 48px; display: grid; place-items: center; } .n-swatches i { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--c-pop); color: var(--c-onpop); transition: transform .28s var(--n-ease); } .n-swatches .n-i { width: 18px; height: 18px; stroke-width: 2.6; opacity: 0; transform: scale(.5); transition: opacity .16s, transform .28s var(--n-ease); }
+.n-swatches .on i { transform: scale(1.12); } .n-swatches .on .n-i { opacity: 1; transform: none; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .26s; }
 
 /* ---------- bottom menu ---------- */
 .n-nav { flex: none; display: flex; justify-content: space-around; padding: 6px 14px calc(8px + var(--sab)); border-top: 1px solid var(--n-line); background: var(--n-bg); }
@@ -264,7 +259,7 @@
 @keyframes n-pulse { from { opacity: 1; } to { opacity: .45; } }
 
 /* ---------- toast ---------- */
-.n-toast { position: fixed; left: 0; right: 0; top: calc(64px + var(--sat)); z-index: 9999; margin: 0 auto; width: max-content; max-width: min(88vw, 430px); padding: 13px 18px; border-radius: 18px; background: #16202B; color: #fff; font: 500 14px/1.45 var(--n-f, system-ui); text-align: center; box-shadow: 0 14px 34px rgba(12, 18, 26, .32); pointer-events: none; opacity: 0; transform: translateY(-14px) scale(.97); transition: opacity .2s ease-out, transform .28s var(--n-ease, ease-out); }
+.n-toast { position: fixed; left: 0; right: 0; top: calc(64px + var(--sat)); z-index: 9999; margin: 0 auto; width: max-content; max-width: min(88vw, 430px); padding: 13px 18px; border-radius: 18px; background: var(--n-toast, #16202B); color: #fff; font: 500 14px/1.45 var(--n-f, system-ui); text-align: center; box-shadow: 0 14px 34px rgba(12, 18, 26, .32); pointer-events: none; opacity: 0; transform: translateY(-14px) scale(.97); transition: opacity .2s ease-out, transform .28s var(--n-ease, ease-out); }
 .n-toast.on { opacity: 1; transform: none; }
 
 @media (prefers-reduced-motion: reduce) {

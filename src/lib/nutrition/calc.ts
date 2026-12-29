@@ -129,3 +129,7 @@ export const splitsDays = (p: Plan | null) => !!p && (["training", "heavy", "res
 /** Carbs fill what protein and fat leave open, so a target's calories always match its macros. */
 export const carbsFor = (kcal: number, protein: number, fat: number) => Math.max(0, Math.round((kcal - 4 * protein - 9 * fat) / 4));
 export const targetKcal = (t: Pick<Targets, "protein" | "carbs" | "fat">) => 4 * t.protein + 4 * t.carbs + 9 * t.fat;
+
+export const longDate = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: iso.slice(0, 4) === localIso().slice(0, 4) ? undefined : "numeric" });
+export const shortDate = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+export const shortDay = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
