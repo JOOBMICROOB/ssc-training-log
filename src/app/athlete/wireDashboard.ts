@@ -29,6 +29,8 @@ import { sessionPhoto } from "./sessionPhoto";
 import { meetAhead, meetCountdown, meetDays, meetIsOver } from "../../lib/data/meets";
 import { soft, softDate } from "./softText";
 import { openSheet, closeSheet, fillSheet, pop } from "./motion";
+import { enablePush, pushPermission, pushSupported } from "../../lib/push/push";
+import { showToast } from "./toast";
 
 /**
  * Makes the injected 2a dashboard interactive:
@@ -263,7 +265,8 @@ function maybeAvatarPrompt(athleteId: string, hasAvatar: boolean): (() => void) 
  */
 // `action`: an optional main button that does something (e.g. open My gym); the ok
 // button then becomes a quiet secondary one. Either button marks the notice seen.
-type Notice = { id: string; until: string; icon: string; title: string; html: string; ok: string; action?: { label: string; run: (athleteId: string) => void } };
+// `when`: only for the athletes it concerns.
+type Notice = { id: string; until: string; when?: (athleteId: string) => boolean; icon: string; title: string; html: string; ok: string; action?: { label: string; run: (athleteId: string) => void } };
 const para = (t: string) => `<p>${t}</p>`;
 const bold = (t: string) => `<b>${t}</b>`;
 const NOTICES: Notice[] = [
@@ -317,12 +320,34 @@ const NOTICES: Notice[] = [
       para("Zie je iets vreemds? Stuur je coach een berichtje."),
     ok: "Oké, laat zien",
   },
+  {
+    // 29 Dec 2026: the streak warning and the other reminders. Only where they can be turned on
+    // (an iPhone needs the app on its home screen) and aren't on yet; who refused is left alone.
+    id: "push-2026-12-29",
+    until: "2027-03-31",
+    when: (athleteId) => pushSupported() && (pushPermission() === "default" || (pushPermission() === "granted" && !getDashboard(athleteId).pushSub)),
+    icon: "🔔",
+    title: "Mogen we je af en toe roepen?",
+    html:
+      para("Zet meldingen aan en je krijgt een seintje als:") +
+      para("🔥 je streak in gevaar is<br>🏋️ je een sessie vergat te loggen<br>📋 je coach een nieuw programma klaarzet<br>🏆 je wedstrijd dichterbij komt") +
+      para("Log je een tijdje niet, dan stoppen de trainingsherinneringen vanzelf."),
+    ok: "Liever niet",
+    action: {
+      label: "Zet meldingen aan",
+      run: async (athleteId) => {
+        const r = await enablePush(athleteId); // asks right away: an iPhone only allows that straight from the tap
+        showToast(r.ok ? "Notifications are on" : r.error ?? "Could not turn on notifications.", r.ok ? undefined : 5000);
+        if (r.ok) document.querySelector("#pushRow")?.remove();
+      },
+    },
+  },
 ];
 const noticeFlag = (athleteId: string, id: string) => `ssc.athlete.notice.${id}.${athleteId}`;
 function unseenNotices(athleteId: string): Notice[] {
   const today = new Date().toISOString().slice(0, 10);
   return NOTICES.filter((n) => {
-    if (today > n.until) return false;
+    if (today > n.until || (n.when && !n.when(athleteId))) return false;
     try { return localStorage.getItem(noticeFlag(athleteId, n.id)) !== "1"; } catch { return true; }
   });
 }

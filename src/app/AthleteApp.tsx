@@ -214,6 +214,7 @@ export function AthleteApp() {
       if (rows && session && pushSupported() && pushPermission() !== "granted") {
         const nb = document.createElement("button");
         nb.className = "n-row";
+        nb.id = "pushRow";
         const label = (state: string) => { nb.innerHTML = `${icon("bell")}<span class="t">Notifications</span><span class="n-s">${state}</span>`; };
         label("Turn on");
         nb.addEventListener("click", async () => {
