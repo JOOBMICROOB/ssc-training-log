@@ -32,9 +32,11 @@ athletes are Dutch.
   programs/drafts live in the coach's own row (`coachPrograms`, plus
   `coachProgramsBackups` / `coachProgramsConflicts`).
 - SQL migrations live in `supabase/migrations/`; Noa runs them by hand in the
-  Supabase SQL editor. **Never write destructive migrations** (no PITR on the free
-  plan). Edge Functions (`supabase/functions/`) need the Supabase CLI to deploy.
-- Free plan: keep DB traffic low (the project once went down from load). No
+  Supabase SQL editor. **Never write destructive migrations** (daily
+  backups only, no PITR). Edge Functions (`supabase/functions/`) need the Supabase CLI to deploy.
+- Pro plan since Dec 2026 (measured then: 31 MB database, 12.7 GB traffic a month for 49 athletes; 8 / 250 GB
+  included). Still keep DB traffic low (the project once went down from load): every save reads and writes the
+  athlete's WHOLE row (~300 kB, growing). No
   polling; the coach console throttles resyncs.
 
 ## Code map / rules learned the hard way
@@ -111,6 +113,8 @@ athletes are Dutch.
 - Library recipes (`nutri_library`) are the coaches'; an athlete's own stay in `nutri_recipes`.
 - For athletes with `tracking` the app never turns with the phone (the others still get the rotate prompt): `src/app/athlete/upright.ts` turns the page back. Code that
   measures the screen uses `appPoint` / `appRect`; CSS uses `--app-h`, `--sat`, `--sab`, not `env()`/`dvh`.
+- Scanner: the camera's picture already follows the phone, so `html.turned .nu-cam video` turns it back; `decode.ts`
+  reads a square in every direction (a can's code stands up).
 - Diary lines keep a copy of the food's values; calories come from the label, never from 4/4/9.
 - Local test version with its own database and fictional accounts: `npm run sandbox` (5174),
   `sandbox:reset` (fresh data), `sandbox:pwa` (built app, 5175). Never real names in `sandbox/`.
