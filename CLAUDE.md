@@ -84,9 +84,6 @@ athletes are Dutch.
   publish through `toApp`, so the week's pain alternative goes along. `readOnly` = the
   nutritionist.
 
-- Look of the athlete app: `src/app/athlete/appearance.ts` (light / dark / automatic + one accent colour each,
-  `data-mode` / `data-accent` on `<html>`), colours in `look.css`, `color.css`, `accents.css`. Blue is the
-  default and is marked as such.
 
 ## Nutrition module (docs/nutrition/)
 - A module next to Training, for athletes (`src/app/athlete/nutrition/`) and coaches
