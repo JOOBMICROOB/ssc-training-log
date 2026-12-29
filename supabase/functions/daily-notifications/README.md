@@ -18,45 +18,16 @@ It is a system call (pg_cron), protected by a shared `CRON_SECRET` header instea
 
 ## Set up, or replace the secret
 
-Run these from the project folder.
+```bash
+bash supabase/functions/daily-notifications/setup.sh
+```
 
-1. Make a new secret, store it in Supabase and copy it to the clipboard:
+It deploys the function (without JWT check: the schedule has no login, the secret protects it), stores
+a new secret in Supabase and puts the SQL for the four jobs on the clipboard. Paste that in the
+Supabase **SQL Editor** and run it; jobs that exist already are replaced.
 
-   ```bash
-   K=$(openssl rand -hex 24) && npx supabase secrets set CRON_SECRET=$K --project-ref skdjpydjkqjqwrdgqpco && printf %s "$K" | pbcopy
-   ```
-
-2. Deploy the function (the schedule has no login, so without JWT check; the secret protects it):
-
-   ```bash
-   npx supabase functions deploy daily-notifications --no-verify-jwt --project-ref skdjpydjkqjqwrdgqpco
-   ```
-
-3. In the Supabase **SQL Editor**, paste the secret on the first line and run this. A job that
-   exists already is replaced. (First time only: enable **pg_cron** and **pg_net** under
-   Database → Extensions.)
-
-   ```sql
-   do $do$
-   declare
-     k text := 'PASTE THE SECRET HERE';
-     j record;
-   begin
-     for j in select * from (values
-       ('ssc-morning', '0 7 * * *', 'morning'),
-       ('ssc-evening', '0 16 * * *', 'evening'),
-       ('ssc-streak', '0 19 * * *', 'streak'),
-       ('ssc-session-reminder', '*/15 * * * *', 'session-reminder')
-     ) as t(name, at, slot) loop
-       perform cron.schedule(j.name, j.at, format(
-         $c$select net.http_post(url := %L, headers := jsonb_build_object('x-cron-secret', %L, 'Content-Type', 'application/json'), body := '{}'::jsonb)$c$,
-         'https://skdjpydjkqjqwrdgqpco.supabase.co/functions/v1/daily-notifications?slot=' || j.slot, k));
-     end loop;
-   end $do$;
-   ```
-
-   The 15 minutes of the session reminder must stay the same as the window in `index.ts`, so each
-   reminder goes out once.
+The 15 minutes of the session reminder must stay the same as the window in `index.ts`, so each
+reminder goes out once.
 
 ## Check
 
