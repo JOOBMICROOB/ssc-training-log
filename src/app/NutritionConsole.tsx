@@ -8,6 +8,8 @@ import { ModuleSwitch, useModule } from "./coach/ModuleSwitch";
 import { InstallHint, NetBar } from "./coach/PhoneNav";
 import { usePhone } from "./coach/phone";
 import "./coach/coach-phone.css";
+import { Icon } from "./coach/Icon";
+import { openAppearance } from "./athlete/appearance";
 import type { StaffRights } from "../lib/nutrition/access";
 import { startNutritionistSync, getNutritionistPhoto, setNutritionistPhoto, stampNutritionist, type CoachSession } from "../lib/auth/coachAuth";
 
@@ -100,6 +102,7 @@ export function NutritionConsole({ session, rights, onSignOut }: { session: Coac
             <span className="cc-cell-s">{session.name}</span>
             <button className="cc-mini" style={{ padding: "3px 8px", fontSize: 13 }} onClick={pickPhoto}>Change photo</button>
           </div>
+          <button className="cc-ico" title="Appearance: light, dark or automatic" aria-label="Appearance" onClick={() => openAppearance()}><Icon name="moon" /></button>
           <button className="cc-mini" onClick={onSignOut}>Sign out</button>
         </div>
       </header>

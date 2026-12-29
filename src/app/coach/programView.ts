@@ -5,8 +5,8 @@ import {
 } from "./coachProgram";
 import { epleyE1rm } from "../../lib/calc/epley";
 import { fmtKg } from "../../lib/calc/records";
-import { getDashboard, getSessionFor, loggedDatesForWeek } from "../../lib/data/athleteData";
-import type { MainLift, SessionCardio } from "../../lib/program/program";
+import { viewDashboard, getSessionFor, loggedDatesForWeek } from "../../lib/data/athleteData";
+import { partLogged, type MainLift, type SessionCardio } from "../../lib/program/program";
 
 /** What the program page shows for a week: the plan, with the athlete's real numbers on top. */
 
@@ -17,7 +17,7 @@ export type ViewEx = { rowId: string; row?: ExRow; name: string; mainLift: MainL
 export const SKIP_LABEL: Record<string, string> = { pain: "pain", time: "no time", equipment: "equipment", other: "other" };
 // `swap`: the athlete did the day's Option B or the week's pain alternative instead of
 // the planned session — the day then shows what they actually did.
-export type ViewDay = { dayId: string; weekday: number; date: string | null; rest: boolean; done: boolean; note: string; alt?: ExRow[]; exercises: ViewEx[]; sessionRpe: number | null; pain: number | null; diff: DayDiff; cardio: SessionCardio[]; swap?: "B" | "P" };
+export type ViewDay = { dayId: string; weekday: number; date: string | null; rest: boolean; done: boolean; /** "12 of 16 sets", when only some of it is logged */ part: string; note: string; alt?: ExRow[]; exercises: ViewEx[]; sessionRpe: number | null; pain: number | null; diff: DayDiff; cardio: SessionCardio[]; swap?: "B" | "P" };
 
 export const LIFTS: MainLift[] = ["squat", "bench", "deadlift"];
 export const LIFT_LABEL: Record<MainLift, string> = { squat: "Squat", bench: "Bench", deadlift: "Deadlift" };
@@ -79,7 +79,7 @@ export function weekSyncStatus(athleteId: string, week: Week): SyncStatus | null
   if (!week.startDate) return null;
   const hasTraining = week.days.some((d) => !d.rest && d.exercises.length > 0);
   if (!hasTraining) return null; // rest-only / empty week — nothing to confirm
-  const published = getDashboard(athleteId).publishedWeeks?.[week.startDate]?.week;
+  const published = viewDashboard(athleteId).publishedWeeks?.[week.startDate]?.week;
   if (!published) return "unsent";
   const built = toTemplate(week);
   // Already-logged days are intentionally preserved on publish (they keep the
@@ -94,7 +94,7 @@ export function weekSyncStatus(athleteId: string, week: Week): SyncStatus | null
   }
   // The week's pain alternative counts too: edited after publishing → "edited".
   const builtPain = toPainTemplate(week);
-  const pubPain = getDashboard(athleteId).publishedWeeks?.[week.startDate]?.pain;
+  const pubPain = viewDashboard(athleteId).publishedWeeks?.[week.startDate]?.pain;
   const canonPain = (p: typeof builtPain) => JSON.stringify(p ? { ex: p.exercises.map(canonEx), note: (p.note ?? "").trim() } : null);
   if (canonPain(builtPain) !== canonPain(pubPain)) return "stale";
   return "synced";
@@ -128,7 +128,7 @@ export function buildDays(week: Week, live: boolean, athleteId: string, prevWeek
     const found = live && date ? getSessionFor(athleteId, date) : null;
     const swapped = !!found && found.option !== "A";
     const session = rest || (swapped && planOnly.has(wd)) ? null : found;
-    const base = { dayId: d.id, weekday: wd, date, rest, done: !!found?.finished, note: d.note ?? "", alt: d.alt };
+    const base = { dayId: d.id, weekday: wd, date, rest, done: !!found?.finished, part: found ? partLogged(found) : "", note: d.note ?? "", alt: d.alt };
     // Swapped to Option B / the pain alternative → show the session they really did
     // (its own exercises + logs), not the planned rows with mismatched logs on top.
     if (session && session.option !== "A") {

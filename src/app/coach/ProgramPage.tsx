@@ -25,7 +25,7 @@ import { showToast } from "../athlete/toast";
 import { soft } from "../athlete/softText";
 import { noteHasContent } from "../../lib/program/blockNotes";
 import { notifyAthletePublished } from "../../lib/auth/coachAuth";
-import { clearAthleteProgram, clearWeekLogs, exerciseBests, getDashboard, getDashboardModel, loggedDatesForWeek, publishProgramWeek, setProgramLabels } from "../../lib/data/athleteData";
+import { clearAthleteProgram, clearWeekLogs, exerciseBests, viewDashboard, getDashboardModel, loggedDatesForWeek, publishProgramWeek, setProgramLabels } from "../../lib/data/athleteData";
 
 /**
  * The program page: opens on the running week, with every other week one click away in
@@ -498,7 +498,7 @@ export function ProgramPage({ athleteId, athleteName, avatar, live, coachName = 
 
   const ctx = useMemo<ProgramCtx>(() => ({ api: readOnly ? null : api, athleteId, athleteName, live, bests, oneRm, diffs, maxes, suggest, ramp, phone }), [readOnly, api, athleteId, athleteName, live, bests, oneRm, diffs, maxes, suggest, ramp, phone]);
   const flip = (set: (f: (v: boolean) => boolean) => void) => () => set((v) => !v);
-  const hasNotes = noteHasContent(getDashboard(athleteId).blockNotes?.[meso.id]);
+  const hasNotes = noteHasContent(viewDashboard(athleteId).blockNotes?.[meso.id]);
   const opt = (m: Mesocycle) => <option key={m.id} value={m.id}>{soft(m.name)}, {m.weeks.length} wk</option>;
   const dlgWeek = dialog && "weekId" in dialog ? ops.findWeek(program, dialog.weekId)?.week : undefined;
 

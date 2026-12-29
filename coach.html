@@ -7,7 +7,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <title>SSC Coach</title>
     <meta name="description" content="Specific Strength Coaching: the coach console." />
-    <meta name="color-scheme" content="light" />
+    <meta name="color-scheme" content="light dark" />
     <link rel="manifest" href="/coach.webmanifest" />
     <meta name="theme-color" content="#ffffff" />
     <link rel="icon" type="image/png" href="/icon-coach-192.png" />
@@ -16,8 +16,16 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="SSC Coach" />
-    <style>html, body { background: #fff; }</style>
+    <style>html, body { background: #fff; } html[data-mode="dark"], html[data-mode="dark"] body { background: #0E141B; }</style>
     <script>
+      // Dark from the very first paint for who uses it dark; the rest is in appearance.ts
+      try {
+        var m = (JSON.parse(localStorage.getItem("ssc.look.coach") || "null") || {}).mode;
+        if (m === "dark" || (m !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)) {
+          document.documentElement.dataset.mode = "dark"; document.querySelector('meta[name="theme-color"]').content = "#0E141B";
+        }
+      } catch (e) {}
+
       // Android offers the installation once, often before the console has loaded: kept for its own button.
       addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); window.sscInstall = e; dispatchEvent(new Event("ssc-install")); });
     </script>

@@ -760,13 +760,13 @@ function mountCalendarWidget(host: HTMLElement, athleteId: string): () => void {
     const comps = (d.competitions ?? []).filter((c) => (d.optedInComps ?? []).includes(c.id) && !meetIsOver(c, today));
     const compByDate: Record<string, { name: string; date: string }> = {};
     comps.forEach((c) => meetDays(c).forEach((day) => { compByDate[day] = c; }));
-    const hasTraining = cells.some((c) => c.date && (c.status === "training" || c.status === "logged"));
+    const hasTraining = cells.some((c) => c.date && c.status !== "rest");
 
     const grid = cells
       .map((c) => {
         if (!c.date) return `<div></div>`;
         const comp = compByDate[c.date];
-        const cls = [c.status === "logged" ? "on" : c.status === "training" ? "plan" : "", comp ? "meet" : "", c.isToday ? "today" : ""].join(" ");
+        const cls = [c.status === "logged" ? "on" : c.status === "part" ? "part" : c.status === "training" ? "plan" : "", comp ? "meet" : "", c.isToday ? "today" : ""].join(" ");
         return `<span class="${cls}" title="${comp ? escapeHtml(comp.name) : ""}">${Number(c.date.slice(-2))}${comp ? '<sup class="n-acc">★</sup>' : ""}</span>`;
       })
       .join("");
@@ -783,7 +783,7 @@ return `<div class="n-between" style="margin-top:8px"><span style="font-weight:6
       <div class="n-head"><h2>${CAL_MONTHS[view.m]}${view.y === now.getFullYear() ? "" : ` ${view.y}`}</h2><span style="display:flex;gap:6px"><button data-cw="prev" class="n-round" aria-label="Previous month">${icon("back")}</button><button data-cw="next" class="n-round" aria-label="Next month">${icon("go")}</button></span></div>
       <div class="n-cal n-num">${["M", "T", "W", "T", "F", "S", "S"].map((w) => `<span class="h">${w}</span>`).join("")}${grid}</div>
       ${hasTraining ? "" : '<p class="n-s" style="margin-top:10px">No sessions planned this month yet.</p>'}
-      <div class="n-key n-s"><span><i style="background:var(--n-tint)"></i>Logged</span><span><i style="border:1.5px solid var(--n-faint)"></i>Planned</span><span><span class="n-acc">★</span>Competition</span></div>
+      <div class="n-key n-s"><span><i style="background:var(--n-tint)"></i>Logged</span><span><i class="part"></i>Partly</span><span><i style="border:1.5px solid var(--n-faint)"></i>Planned</span><span><span class="n-acc">★</span>Competition</span></div>
       ${compLine ? `<div style="margin-top:14px">${compLine}</div>` : ""}`;
   };
   render();

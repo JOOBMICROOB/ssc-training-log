@@ -62,7 +62,7 @@ export function wireCompetitions(host: HTMLElement, athleteId: string): () => vo
       .map((cell) => {
         if (!cell.date) return "<span></span>";
         const meet = meetOn.get(cell.date);
-        const training = cell.status === "training" || cell.status === "logged";
+        const training = cell.status !== "rest";
         const cls = [meet ? (meet.level === "international" || meet.opted ? "now" : "meet") : "", cell.isToday ? "today" : ""].join(" ");
         const dot = !meet && training ? '<i style="position:absolute;bottom:3px;width:5px;height:5px;border-radius:50%;background:var(--n-mid)"></i>' : "";
         return `<span class="${cls}">${cell.day}${meet?.opted ? '<sup class="n-acc">★</sup>' : ""}${dot}</span>`;

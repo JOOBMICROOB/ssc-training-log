@@ -9,7 +9,7 @@ import { nameKey, resolveName, sameExercise, standardName } from "../../lib/prog
 import { DEFAULT_WEEK } from "../../lib/program/seedProgram";
 import { addDays, looseLift } from "../../lib/program/program";
 export { looseLift };
-import { getSharedData, setSharedData, getDashboard } from "../../lib/data/athleteData";
+import { getSharedData, sealed, setSharedData, viewDashboard } from "../../lib/data/athleteData";
 import { inferLift } from "../../lib/program/deriveRecords";
 import { stepRow } from "./progression";
 import type { ExerciseTemplate, MainLift, WeekTemplate, CardioItem } from "../../lib/program/program";
@@ -469,8 +469,8 @@ function daysFromTemplate(week: WeekTemplate): Day[] {
  * builder view from those. Returns null when the athlete has nothing published.
  */
 function programFromPublished(athleteId: string, after = ""): Program | null {
-  let published: NonNullable<ReturnType<typeof getDashboard>["publishedWeeks"]>;
-  try { published = getDashboard(athleteId).publishedWeeks ?? {}; } catch { return null; }
+  let published: NonNullable<ReturnType<typeof viewDashboard>["publishedWeeks"]>;
+  try { published = viewDashboard(athleteId).publishedWeeks ?? {}; } catch { return null; }
   const keys = Object.keys(published).filter((k) => k > after).sort();
   if (!keys.length) return null;
   const weeks: Week[] = keys.map((startDate, i) => ({
@@ -538,6 +538,15 @@ export function loadProgram(athleteId: string): Program {
   const p = recoverIfEmpty(athleteId, seedProgram(athleteId));
   saveProgramLocalOnly(p);
   return p;
+}
+const seen = new Map<string, { raw: string | undefined; day: string; program: Program | null }>();
+/** The same program to LOOK at, never to change: only unpacked again when it changed (see viewDashboard). */
+export function viewProgram(athleteId: string): Program | null {
+  const raw = progMem.get(athleteId), day = new Date().toDateString(), h = seen.get(athleteId);
+  if (h && h.raw === raw && h.day === day) return h.program;
+  const program = sealed(peekProgram(athleteId));
+  seen.set(athleteId, { raw, day, program });
+  return program;
 }
 /** Read a saved program without creating a seed — for read-only planning views. */
 export function peekProgram(athleteId: string): Program | null {

@@ -14,7 +14,7 @@ const saveChecks = (s: Set<string>) => { try { localStorage.setItem(CHECKS_KEY, 
 
 /** Square style for a planned week: solid, or a half square for a part-week. */
 function cellFill(state: "filled" | "avail" | "draft", coverage: Coverage, now: boolean): import("react").CSSProperties {
-  const fill = state === "filled" ? "var(--good)" : state === "avail" ? "var(--navy)" : "color-mix(in srgb, var(--accent) 32%, transparent)";
+  const fill = state === "filled" ? "var(--good)" : state === "avail" ? "var(--strong)" : "color-mix(in srgb, var(--accent) 32%, transparent)";
   const border = state === "draft" ? "1.5px dashed var(--accent-700)" : `1px solid ${fill}`;
   const bg =
     coverage === "full"
@@ -32,7 +32,7 @@ function cellFill(state: "filled" | "avail" | "draft", coverage: Coverage, now: 
     boxSizing: "border-box",
     cursor: "pointer",
     // The week in progress right now stands out with an amber ring — it's the one being filled in.
-    ...(now ? { boxShadow: "0 0 0 2px var(--bg, #fff), 0 0 0 3.5px var(--accent-700)" } : {}),
+    ...(now ? { boxShadow: "0 0 0 2px var(--bg), 0 0 0 3.5px var(--accent-700)" } : {}),
   };
 }
 
@@ -106,13 +106,8 @@ export function WeeksGridView({
     })(),
   );
 
-  // Per-athlete planned-week map, computed once.
-  const plans = useMemo(() => {
-    const m = new Map<string, ReturnType<typeof plannedWeeks>>();
-    rows.forEach((r) => m.set(r.athleteId, plannedWeeks(r.athleteId)));
-    return m;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [year, rows.length]);
+  // Per-athlete planned weeks (plannedWeeks only works them out again when something changed).
+  const plans = new Map(rows.map((r) => [r.athleteId, plannedWeeks(r.athleteId)] as const));
 
   const totalPlanned = rows.reduce((s, r) => s + (plans.get(r.athleteId)?.size ?? 0), 0);
   const covered = rows.filter((r) => (plans.get(r.athleteId)?.size ?? 0) > 0).length;
@@ -185,9 +180,9 @@ export function WeeksGridView({
                     onClick={() => toggleCheck(r.athleteId)}
                     title={checked.has(r.athleteId) ? "Uncheck" : "Check for this work session"}
                     style={{ flex: "0 0 auto", width: 18, height: 18, borderRadius: 5, cursor: "pointer",
-                      border: `1.5px solid ${checked.has(r.athleteId) ? "var(--good, #4f9d69)" : "rgba(29,31,32,.3)"}`,
+                      border: `1.5px solid ${checked.has(r.athleteId) ? "var(--good, #4f9d69)" : "var(--n-faint)"}`,
                       background: checked.has(r.athleteId) ? "var(--good, #4f9d69)" : "transparent",
-                      color: "#fff", font: "600 13px/1 var(--font-heading)", display: "grid", placeItems: "center" }}
+                      color: "var(--on-good)", font: "600 13px/1 var(--font-heading)", display: "grid", placeItems: "center" }}
                   >{checked.has(r.athleteId) ? "✓" : ""}</button>
                   <button
                     title="Open programme"
@@ -197,11 +192,7 @@ export function WeeksGridView({
                     {!phone && <Avatar src={r.avatar} name={r.name} size={26} />}
                     <span className="cc-yg-nametxt">{r.name}</span>
                   </button>
-                  {phone ? <button className="cc-ico" aria-label={`Notes for ${r.name}`} onClick={() => setNotesFor({ athleteId: r.athleteId, name: r.name })}><Icon name="note" className="sm" /></button> : <button
-                    title="Notes"
-                    onClick={() => setNotesFor({ athleteId: r.athleteId, name: r.name })}
-                    style={{ flex: "0 0 auto", width: 24, height: 24, borderRadius: 7, cursor: "pointer", border: "1px solid var(--divider)", background: "transparent", display: "grid", placeItems: "center", fontSize: 14 }}
-                  >🗒️</button>}
+                  <button className="cc-ico" title="Notes" aria-label={`Notes for ${r.name}`} style={phone ? undefined : { width: 28, height: 28 }} onClick={() => setNotesFor({ athleteId: r.athleteId, name: r.name })}><Icon name="note" className="sm" /></button>
                 </div>
                 {mondays.map((mon) => {
                   const w = plan?.get(mon);
@@ -212,7 +203,9 @@ export function WeeksGridView({
                       {w && state && (
                         <span
                           style={cellFill(state, w.coverage, isNow)}
-                          title={hoverText(r.name, r.athleteId, mon, w.mesoName, w.weekName, state, w.coverage, isNow)}
+                          title={`${r.name} · ${w.mesoName} · ${w.weekName}`}
+                          // Every session of the week, only for the week that is pointed at: for all of them at once it took seconds.
+                          onMouseEnter={(e) => { e.currentTarget.title = hoverText(r.name, r.athleteId, mon, w.mesoName, w.weekName, state, w.coverage, isNow); }}
                           onClick={() => setDetail({ athleteId: r.athleteId, name: r.name, monday: mon })}
                         />
                       )}
@@ -265,7 +258,7 @@ function WeekDetailModal({
     >
       <div
         onClick={(e) => e.stopPropagation()} className="cc-wkd"
-        style={{ width: "min(420px, 94vw)", background: "var(--card, #fff)", borderRadius: 16, padding: 20, boxShadow: "0 24px 60px rgba(0,0,0,0.28)" }}
+        style={{ width: "min(420px, 94vw)", background: "var(--paper)", borderRadius: 16, padding: 20, boxShadow: "0 24px 60px rgba(0,0,0,0.28)" }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
           <div>

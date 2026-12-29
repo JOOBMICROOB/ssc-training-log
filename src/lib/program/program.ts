@@ -185,7 +185,7 @@ export type Session = {
   rpeLogged: number;
   sessionRpe: number | null;
   pain: number | null;
-  finished: boolean; // "done" for display — set explicitly OR auto once ≥70% logged
+  finished: boolean; // "done" for display: nothing left to log (what is marked "not done" is settled)
   confirmed: boolean; // hand-confirmed or auto-locked — this is what makes it READ-ONLY
   startedAt: number | null; // ms when the 2nd set was logged (the session's clock start)
   editedAt: number | null; // ms of the last edit (auto-lock is 2h after this)
@@ -401,6 +401,7 @@ export function getSession(template: WeekTemplate, logs: ProgramLogs, date: stri
         };
       });
 
+  const { sets: toLog, setsLeft } = openWork({ exercises });
   return {
     date,
     weekday,
@@ -413,11 +414,11 @@ export function getSession(template: WeekTemplate, logs: ProgramLogs, date: stri
     rpeLogged,
     sessionRpe: dayLog.sessionRpe ?? null,
     pain: dayLog.pain ?? null,
-    // Auto-done once the athlete has logged ≥70% of the session (coach prefills
-    // don't count); an explicit "finish" always wins. This is DISPLAY only.
-    finished: dayLog.finished ?? (setCount > 0 && loggedCount >= Math.ceil(setCount * 0.7)),
+    // Done = every set logged or marked "not done". A session that locked by itself with sets still open is
+    // closed, not done; one the athlete unlocked again is not done either. This is DISPLAY only.
+    finished: setsLeft === 0 && (dayLog.finished ?? toLog > 0),
     // What actually locks the session to read-only: a hand-confirm or the 2h
-    // auto-lock (both set dayLog.finished === true). Reaching 70% no longer locks.
+    // auto-lock (both set dayLog.finished === true).
     confirmed: dayLog.finished === true,
     startedAt: dayLog.startedAt ?? null,
     editedAt: dayLog.editedAt ?? null,
@@ -441,7 +442,7 @@ export type WeekDay = {
   exerciseCount: number;
   setCount: number;
   loggedCount: number;
-  status: "done" | "upcoming" | "partial" | "rest";
+  status: "done" | "started" | "upcoming" | "partial" | "rest"; // started = some of it logged, partial = nothing yet
 };
 
 export function weekDates(weekStartsOn: Weekday, ref: string): string[] {
@@ -473,6 +474,8 @@ export function getWeek(
       ? "rest"
       : s.finished
         ? "done"
+        : s.loggedCount > 0
+          ? "started"
         : date > today
           ? "upcoming"
           : "partial";
@@ -554,7 +557,7 @@ export function fullWeekCounts(
 export type MonthCell = {
   date: string | null; // null = padding cell
   day: number;
-  status: "training" | "logged" | "rest";
+  status: "training" | "logged" | "part" | "rest";
   isToday: boolean;
 };
 
@@ -579,7 +582,7 @@ export function getMonth(
   for (let d = 1; d <= daysInMonth; d++) {
     const date = iso(new Date(year, month, d));
     const s = getSession(resolve ? resolve(date) : template, logs, date, choice?.(date) ?? "A", undefined, undefined, frozen, today);
-    const status: MonthCell["status"] = s.rest ? "rest" : s.finished ? "logged" : "training";
+    const status: MonthCell["status"] = s.rest ? "rest" : s.finished ? "logged" : s.loggedCount > 0 ? "part" : "training";
     cells.push({ date, day: d, status, isToday: date === today });
   }
   return cells;
@@ -591,11 +594,16 @@ export function getMonth(
  * otherwise a session with a skipped exercise could never be finished. `sets` is how
  * many sets there are to log at all (0 = everything was skipped).
  */
-export function openWork(s: Session): { sets: number; setsLeft: number; rpeLeft: number } {
+export function openWork(s: Pick<Session, "exercises">): { sets: number; setsLeft: number; rpeLeft: number } {
   const sets = s.exercises.filter((e) => !e.skipped).flatMap((e) => e.sets).filter((st) => !setNotDone(st));
   const logged = sets.filter(setLogged).length;
   const rpeLeft = sets.filter((st) => st.requiresRpe && st.rpe == null && !st.failed).length;
   return { sets: sets.length, setsLeft: sets.length - logged, rpeLeft };
+}
+/** "12 of 16 sets" once something is logged and something is still open, else "". */
+export function partLogged(s: Pick<Session, "exercises">): string {
+  const { sets, setsLeft } = openWork(s);
+  return setsLeft > 0 && setsLeft < sets ? `${sets - setsLeft} of ${sets} sets` : "";
 }
 
 /** The coach's RPE as one number: "8" → 8, "8,5" → 8.5, a range "7-8" → its middle, 7.5.

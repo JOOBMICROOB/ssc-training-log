@@ -28,6 +28,7 @@ import {
   summarizeLastSets,
   openRpes,
   openWork,
+  partLogged,
   type SessionOption,
   type ExerciseTemplate,
   prescribedKg,
@@ -185,7 +186,7 @@ export type DashboardModel = DashboardData & {
   weeklySubmitted: boolean;
   bw: BwModel;
   bwLoggedToday: boolean;
-  todayCard: { label: string; title: string; sub: string; done: boolean; rest: boolean };
+  todayCard: { label: string; title: string; sub: string; done: boolean; rest: boolean; part: string }; // part: "12 of 16 sets"
   blockLabel: string;
   compCountdown: string; // "<meet> in 3 weeks" if opted in, else "" (blank)
   bodyweightAvg4w: string;
@@ -340,6 +341,33 @@ export function getDashboard(athleteId: string): DashboardData {
   return BLANK;
 }
 
+/** While developing and in the tests whatever is shared can't be changed: a mistake shows at once. */
+export function sealed<T>(x: T): T {
+  if (!import.meta.env.DEV) return x;
+  const seal = (v: unknown) => { if (v && typeof v === "object" && !Object.isFrozen(v)) { Object.freeze(v); Object.values(v).forEach(seal); } };
+  const copy = structuredClone(x);
+  seal(copy);
+  return copy;
+}
+type Held = { raw: string; meets: string | null; shop: string | null; data: DashboardData; at?: string; model?: DashboardModel };
+const held = new Map<string, Held>();
+function hold(athleteId: string): Held | null {
+  const raw = inMemory(athleteId) ? readDash(athleteId) : null;
+  if (!raw) return null;
+  const text = (k: string) => { try { return localStorage.getItem(sharedKey(k)); } catch { return null; } };
+  const meets = text("competitions"), shop = text("shopProducts"), h = held.get(athleteId);
+  if (h && h.raw === raw && h.meets === meets && h.shop === shop) return h;
+  const fresh: Held = { raw, meets, shop, data: sealed(getDashboard(athleteId)) };
+  held.set(athleteId, fresh);
+  return fresh;
+}
+/**
+ * The dashboard to LOOK at, never to change or save. The console holds every athlete (some 300 kB each) and asks
+ * for them at every tap: here they are only unpacked again when something changed, and the object stays the same
+ * one until then. For a change: getDashboard, that always gives a copy of its own.
+ */
+export const viewDashboard = (athleteId: string): DashboardData => hold(athleteId)?.data ?? getDashboard(athleteId);
+
 function save(athleteId: string, data: DashboardData) {
   try {
     writeDash(athleteId, data);
@@ -407,7 +435,7 @@ function streakOf(data: DashboardData, today: Date): Streak {
     if (s.rest || s.exercises.length === 0) return "rest";
     const todo = s.exercises.filter((ex) => !ex.skipped);
     const total = todo.reduce((n, ex) => n + ex.sets.filter((st) => !setNotDone(st)).length, 0), logged = todo.reduce((n, ex) => n + ex.loggedCount, 0);
-    if (s.finished || (total > 0 && logged / total >= DONE_FROM)) return "done";
+    if (s.confirmed || (total > 0 && logged / total >= DONE_FROM)) return "done";
     // Anything logged that day counts as having been there, also under another option (A/B/pain).
     const any = Object.values(logs[d]?.sets ?? {}).some((x) => (x.weightKg != null && !x.prefill) || x.failed || x.done || x.repsDone != null);
     if (any || total === 0) return "started";
@@ -502,7 +530,7 @@ export function buildDashboardModel(data: DashboardData, today = new Date()): Da
     blockStart: data.blockStart,
     today,
   });
-  const todaySession = getSession(tpl, data.programLogs ?? {}, iso(today), "A", undefined, undefined, data.loggedDays, iso(today));
+  const todaySession = getSession(tpl, data.programLogs ?? {}, iso(today), data.sessionChoice?.[iso(today)] ?? "A", undefined, undefined, data.loggedDays, iso(today));
   const dueLabel = dayLabel(new Date(`${addDays(thisWeek, 6)}T00:00:00`));
   // Bodyweight tile = average of the last 4 weeks of weigh-ins.
   const bwCutoff = addDays(iso(today), -28);
@@ -547,17 +575,24 @@ export function buildDashboardModel(data: DashboardData, today = new Date()): Da
     bwLoggedToday: bw.loggedToday,
     todayCard: (() => {
       const noProgToday = !hasProgramForDate(data, iso(today));
+      // Only "done" when it is: every set and every RPE. Until then it says what is still open.
+      const { setsLeft, rpeLeft } = openWork(todaySession), part = partLogged(todaySession), done = todaySession.finished && rpeLeft === 0;
       return {
         label: `TODAY · ${dayLabel(today)}`,
-        title: noProgToday ? "No program" : todaySession.rest ? "Rest day" : todaySession.finished ? "Session done for the day" : todaySession.name,
+        title: noProgToday ? "No program" : todaySession.rest ? "Rest day" : done ? "Session done for the day" : todaySession.name,
         sub: noProgToday
           ? "No training assigned this week"
           : todaySession.rest
             ? "Nothing planned today"
-            : todaySession.finished
-              ? "All sets logged, nice work"
-              : "Tap to open today's session",
-        done: todaySession.finished,
+            : done
+              ? "Everything logged, nice work"
+              : part
+                ? `${part} logged, ${setsLeft} to go`
+                : todaySession.setCount > 0 && setsLeft === 0 && rpeLeft > 0
+                  ? `All sets logged, ${rpeLeft} RPE${rpeLeft === 1 ? "" : "s"} to rate`
+                  : "Tap to open today's session",
+        done,
+        part,
         rest: todaySession.rest || noProgToday,
       };
     })(),
@@ -575,8 +610,12 @@ export function buildDashboardModel(data: DashboardData, today = new Date()): Da
   };
 }
 
-export function getDashboardModel(athleteId: string, today = new Date()): DashboardModel {
-  return buildDashboardModel(getDashboard(athleteId), today);
+export function getDashboardModel(athleteId: string, today?: Date): DashboardModel {
+  const h = today ? null : hold(athleteId), now = today ?? new Date();
+  if (!h) return buildDashboardModel(getDashboard(athleteId), now);
+  const at = `${iso(now)} ${now.getHours()}`;
+  if (!h.model || h.at !== at) { h.model = sealed(buildDashboardModel(h.data, now)); h.at = at; }
+  return h.model;
 }
 
 // --- athlete-side writes -----------------------------------------------------
@@ -597,7 +636,7 @@ export function cantWait(athleteId: string, today = new Date()): "checkin" | "st
 
 /** This training week and the next, as the keys of `externals`. */
 export function externalWeeks(athleteId: string, today = new Date()): { now: string; next: string } {
-  const now = isoWeekStart(getDashboard(athleteId), today);
+  const now = isoWeekStart(viewDashboard(athleteId), today);
   return { now, next: addDays(now, 7) };
 }
 /** The athlete tells what plays outside training. No topics = all normal. */
@@ -809,7 +848,7 @@ export function freezeExistingLogs(data: DashboardData): DashboardData {
 }
 
 export function getSessionFor(athleteId: string, date: string): Session {
-  const d = getDashboard(athleteId);
+  const d = viewDashboard(athleteId);
   // The athlete's 1RM per lift (their recorded PRs) — feeds %1RM auto-loads.
   const pr = (k: string) => { const p = (d.prs ?? []).find((x) => x.key === k); const n = p ? parseFloat(p.value.replace(",", ".")) : 0; return isFinite(n) ? n : 0; };
   const oneRm = { squat: pr("squat"), bench: pr("bench"), deadlift: pr("deadlift") };
@@ -1109,7 +1148,7 @@ export function clearWeekLogs(athleteId: string, weekStart: string): void {
 
 /** Dates within a week's window that already hold a REAL athlete log. */
 export function loggedDatesForWeek(athleteId: string, weekStart: string): string[] {
-  const logs = getDashboard(athleteId).programLogs ?? {};
+  const logs = viewDashboard(athleteId).programLogs ?? {};
   const out: string[] = [];
   for (let i = 0; i < 7; i++) { const dt = addDays(weekStart, i); if (hasRealLog(logs[dt])) out.push(dt); }
   return out;
@@ -1206,7 +1245,7 @@ export function savePushSub(athleteId: string, sub: unknown) {
 
 /** Attempt plans (all meets) stored on the athlete — read by coach + athlete. */
 export function getAttemptPlans(athleteId: string): Record<string, unknown> {
-  return getDashboard(athleteId).attemptPlans ?? {};
+  return viewDashboard(athleteId).attemptPlans ?? {};
 }
 /** Coach writes an attempt plan onto the athlete (syncs to their app). */
 export function saveAttemptPlan(athleteId: string, compId: string, plan: unknown) {
@@ -1236,7 +1275,7 @@ export function grantWeekAccess(athleteId: string, weekStartISO: string) {
 
 // --- athlete events / time off (coach-set, visible to the athlete too) --------
 export function getAthleteEvents(athleteId: string): AthleteEvent[] {
-  return (getDashboard(athleteId).events ?? []).slice().sort((a, b) => a.date.localeCompare(b.date));
+  return (viewDashboard(athleteId).events ?? []).slice().sort((a, b) => a.date.localeCompare(b.date));
 }
 export function addAthleteEvent(athleteId: string, e: Omit<AthleteEvent, "id">) {
   const d = getDashboard(athleteId);

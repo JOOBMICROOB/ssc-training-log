@@ -1,5 +1,6 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useState } from "react";
 import "./athlete/look.css";
+import "./athlete/accents.css";
 import "./coach/coach.css";
 import "./coach/coach-phone.css";
 import "./coach/coach-motion.css";
@@ -15,6 +16,7 @@ import { WeeksGridView } from "./coach/WeeksGridView";
 import { NotesPopup } from "./coach/NotesPopup";
 import { Avatar } from "./coach/Avatar";
 import { Icon } from "./coach/Icon";
+import { keepLook, openAppearance } from "./athlete/appearance";
 import { downloadBackup } from "./coach/downloadBackup";
 import { soft } from "./athlete/softText";
 import {
@@ -89,7 +91,13 @@ const SUBNAV: Record<Heading, [string, string][]> = {
 
 function useForceRender() {
   const [, set] = useState(0);
-  useEffect(() => subscribeCoach(() => set((n) => n + 1)), []);
+  useEffect(() => {
+    // Reading all athletes again brings them in one by one: the console follows a few times a second, not at each of them.
+    let last = 0, timer = 0;
+    const draw = () => { timer = 0; last = performance.now(); set((n) => n + 1); };
+    const off = subscribeCoach(() => { if (timer) return; const early = 250 - (performance.now() - last); if (early > 0) timer = window.setTimeout(draw, early); else draw(); });
+    return () => { off(); clearTimeout(timer); };
+  }, []);
 }
 
 // Its own chunk: a coach without Nutrition never downloads it.
@@ -101,6 +109,7 @@ export function CoachConsole() {
   useKeyboardRoom();
   useLeaveFields();
   useCoachMotion();
+  useLayoutEffect(() => keepLook(true), []);
   // Null = this database has no Nutrition: everything works exactly as before.
   const [rights, setRights] = useState<StaffRights | null>(null);
 
@@ -118,11 +127,11 @@ export function CoachConsole() {
       // Pull the coach's cloud programs into memory BEFORE the console renders, so
       // the builder/calendar show the same on every device.
       enableCoachProgramSync(s.userId);
-      await withTimeout(Promise.all([pullCoachPrograms(), startPrivate(s.userId)]), LOAD_TIMEOUT_MS);
+      const programs = withTimeout(Promise.all([pullCoachPrograms(), startPrivate(s.userId)]), LOAD_TIMEOUT_MS);
       // Athlete dashboards live in memory only (not localStorage), so load them
       // before the console renders — otherwise it would flash blank profiles. A slow
       // database must never lock the coach out, so both steps are time-capped.
-      const list = (await withTimeout(syncRoster(s), LOAD_TIMEOUT_MS)) ?? [];
+      const [roster] = await Promise.all([withTimeout(syncRoster(s), LOAD_TIMEOUT_MS), programs]), list = roster ?? [];
       // Make sure every builder program still holds the athlete's latest published
       // week (restores it from the backups if a stale version won somewhere) — in the
       // background, so it never delays opening the console.
@@ -447,6 +456,7 @@ function ConsoleShell({ session, rights, onSignOut }: { session: CoachSession; r
                 >
                   <Icon name="bag" className="sm" />Download a backup
                 </button>
+                <button className="cc-athlete-menu-item" onClick={() => { setAccountOpen(false); openAppearance(); }}><Icon name="moon" className="sm" />Appearance</button>
                 <button className="cc-athlete-menu-item" onClick={onSignOut}><Icon name="out" className="sm" />Sign out</button>
               </div>
             </>
@@ -543,6 +553,7 @@ function ConsoleShell({ session, rights, onSignOut }: { session: CoachSession; r
             <hr />
             {canInstall() && <MoreItem icon="home" onClick={() => { close(); setInstalling(true); }}>Put this on my home screen</MoreItem>}
             <MoreItem icon="down" onClick={() => { close(); backup(); }} hint="Every athlete's logs and your programs, as one file">Download a backup</MoreItem>
+            <MoreItem icon="moon" onClick={() => { close(); openAppearance(); }} hint="Light, dark or along with your phone">Appearance</MoreItem>
             <MoreItem icon="out" onClick={() => { close(); onSignOut(); }}>Sign out</MoreItem>
           </>;
         }}

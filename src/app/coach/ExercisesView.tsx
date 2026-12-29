@@ -80,7 +80,7 @@ export function ExercisesView() {
               {(["squat", "bench", "deadlift", "pull", "accessory"] as ExGroup[]).map((g) => <option key={g} value={g}>{g}</option>)}
             </select>
             <input className="cc-db-search" style={{ marginBottom: 10 }} placeholder="Video url (optional)" value={video} onChange={(e) => setVideo(e.target.value)} />
-            <button className="cc-fullbtn" style={{ background: "var(--navy)", color: "#fff", borderColor: "var(--navy)" }} onClick={add}>Save exercise</button>
+            <button className="cc-fullbtn" style={{ background: "var(--strong)", color: "var(--on-strong)", borderColor: "var(--strong)" }} onClick={add}>Save exercise</button>
           </div>
         </aside>
         </PhoneFold>

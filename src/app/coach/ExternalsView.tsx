@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getDashboard, markExternalsSeen, subscribeDashboard } from "../../lib/data/athleteData";
+import { viewDashboard, markExternalsSeen, subscribeDashboard } from "../../lib/data/athleteData";
 import { externalsText, isNew, newWeeks, recoveryOf, weekWith, type Averages, type Externals, type Recovery } from "../../lib/program/externals";
 import { coachSupabase } from "../../lib/supabase";
 import { getTrackedUserId } from "./coachData";
@@ -8,7 +8,7 @@ import { fmtRange, localIso } from "./programView";
 /** What the athlete says plays outside training: above the week, and week by week on their page. */
 
 const plus = (iso: string, n: number) => { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() + n); return localIso(d); };
-const useDash = (athleteId: string) => { const [, draw] = useState(0); useEffect(() => subscribeDashboard(() => draw((n) => n + 1)), []); return getDashboard(athleteId); };
+const useDash = (athleteId: string) => { const [, draw] = useState(0); useEffect(() => subscribeDashboard(() => draw((n) => n + 1)), []); return viewDashboard(athleteId); };
 
 const asked = new Map<string, { at: number; got: Promise<Recovery | null> }>();
 /** Sleep, stress and recovery from the daily check-in (0027). Null: nothing filled in, no Nutrition, or not reachable. */

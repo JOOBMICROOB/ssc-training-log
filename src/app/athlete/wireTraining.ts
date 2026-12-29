@@ -84,8 +84,8 @@ function prescription(ex: SessionExercise): string {
 function dayStrip(week: ReturnType<typeof getWeekFor>, selected: string, arrows = true): string {
   const wk = (dir: number) => arrows ? `<button data-week="${dir}" class="wk" aria-label="${dir < 0 ? "Previous" : "Next"} week">${icon(dir < 0 ? "back" : "go", "sm")}</button>` : "";
   const days = week.map((d) => {
-    const cls = [d.date === selected ? "on" : "", d.rest ? "" : "tr", d.status === "done" ? "dn" : ""].filter(Boolean).join(" ");
-    const what = d.rest ? "rest" : `${soft(d.name)}${d.status === "done" ? ", done" : ""}`;
+    const cls = [d.date === selected ? "on" : "", d.rest ? "" : "tr", d.status === "done" ? "dn" : d.status === "started" ? "pt" : ""].filter(Boolean).join(" ");
+    const what = d.rest ? "rest" : `${soft(d.name)}${d.status === "done" ? ", done" : d.status === "started" ? ", partly logged" : ""}`;
     return `<button data-day="${d.date}" class="${cls}" aria-label="${DAY_FULL[d.weekday]} ${Number(d.date.slice(8))}, ${escapeHtml(what)}">${DAY1[d.weekday]}<b class="n-num">${Number(d.date.slice(8))}</b><i></i></button>`;
   }).join("");
   return `<div class="n-days">${wk(-1)}${days}${wk(1)}</div>`;
@@ -394,7 +394,7 @@ function buildCalendar(
         if (!c.date) return `<div></div>`;
         const sel = c.date === selected;
         const ev = eventMap[c.date];
-        const cls = [sel ? "now" : ev ? (ev.type === "vacation" ? "off" : "meet") : c.status === "logged" ? "on" : c.status === "training" ? "plan" : "", c.isToday ? "today" : ""].join(" ");
+        const cls = [sel ? "now" : ev ? (ev.type === "vacation" ? "off" : "meet") : c.status === "logged" ? "on" : c.status === "part" ? "part" : c.status === "training" ? "plan" : "", c.isToday ? "today" : ""].join(" ");
         return `<button data-cal="${c.date}" class="${cls}" title="${ev ? escapeHtml(ev.title) : ""}">${c.day}${ev ? `<sup>${ev.type === "vacation" ? "🌴" : "★"}</sup>` : ""}</button>`;
       })
       .join("");
@@ -409,7 +409,7 @@ function buildCalendar(
     fillSheet(root, `<div class="n-sheet">
       <div class="n-head"><h2 style="flex:1">${MONTHS[month]} ${year}</h2><button data-cal-prev class="n-round" aria-label="Previous month">${icon("back")}</button><button data-cal-next class="n-round" aria-label="Next month">${icon("go")}</button><button data-cal-close class="n-round" aria-label="Close">${icon("x")}</button></div>
       <div class="n-cal n-num" style="margin-top:12px">${["M", "T", "W", "T", "F", "S", "S"].map((d) => `<span class="h">${d}</span>`).join("")}${grid}</div>
-      <div class="n-key n-s"><span><i style="background:var(--n-tint)"></i>Logged</span><span><i style="border:1.5px solid var(--n-faint)"></i>Planned</span></div>
+      <div class="n-key n-s"><span><i style="background:var(--n-tint)"></i>Logged</span><span><i class="part"></i>Partly</span><span><i style="border:1.5px solid var(--n-faint)"></i>Planned</span></div>
       <button data-cal="${today}" class="n-btn q" style="margin-top:16px">Go to today</button>
       ${sessions ? `<h3 class="n-sub" style="margin:22px 0 2px">Sessions this week</h3>${sessions}` : ""}
     </div>`);
@@ -750,6 +750,7 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
     const canConfirm = !session.rest && setsLeft === 0 && rpeLeft === 0 && session.setCount > 0;
     const locked = session.confirmed; // hand-confirmed or auto-locked (2h untouched)
     if (session.rest) setFinish("Rest day");
+    else if (locked && setsLeft > 0) setFinish("Closed", `${setsLeft} ${setsLeft === 1 ? "set" : "sets"} not logged. Tap to open it again.`);
     else if (locked) setFinish("Finished", "Your coach can see this session. Tap to unlock it.", "ok");
     else if (!session.setCount) setFinish(session.cardio.length ? "Cardio only" : "Nothing to log");
     else if (setsLeft > 0) setFinish(`${setsLeft} ${setsLeft === 1 ? "set" : "sets"} to go`);

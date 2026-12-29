@@ -116,6 +116,12 @@ athletes are Dutch.
   no topics = all normal), athlete `externalsSheet.ts` ("Weekly check-in", on Home under today's session, above it with "Due …" in the last three days of the athlete's training week: `checkinDue`), coach `ExternalsView.tsx`. Sending also sets `checkin.weekStart/submitted`
   (adherence, reminder push). It never changes a program. Coaches without Nutrition get averages of sleep, stress and recovery only
   through `nutri_recovery` (0027); what the daily check-in asks is not asked twice (`setCovered`).
+- The console holds ~50 dashboards of ~300 kB: to LOOK at one use `viewDashboard` / `viewProgram` / `plannedWeeks` (unpacked once, the same object until
+  something changes, frozen in dev and tests), to CHANGE one `getDashboard` / `loadProgram` (a copy of its own). Never `getDashboard` in a render of the coach.
+- A session is `finished` only when nothing is left to log (`openWork`); one that locked by itself with open sets is `confirmed`, not finished, and
+  shows "12 of 16 sets" (`partLogged`). The streak keeps its own rule (half counts).
+- The coach console is light / dark / automatic too: same `appearance.ts` (`keepLook(true)`, own key `ssc.look.coach`, first paint in `coach.html`). In `coach.css`
+  never `#fff` or `--navy` as a background: `--card`, `--strong` + `--on-strong`, `--head`, `--on-good`.
 - supabase-js does not throw: a failed read or save comes back as `error`. Always check it.
 
 ## Nutrition module (docs/nutrition/)

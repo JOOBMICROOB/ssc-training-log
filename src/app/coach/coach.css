@@ -8,6 +8,8 @@
   --accent: var(--n-accent); --accent-700: var(--n-on-tint);
   --good: var(--n-good); --warn: var(--n-warn); --bad: var(--n-bad);
   --font-heading: var(--n-f); --font-body: var(--n-f); --font-head: var(--n-f);
+  /* card = white work on a grey panel; strong = a full dark field (chosen, published); head = the bar over the weeks */
+  --card: #fff; --strong: var(--n-ink); --on-strong: #fff; --head: var(--n-ink); --on-head: #fff; --on-good: #fff; --violet: #7c6bd6;
   --radius: 12px;
   position: relative;
   min-height: 100%;
@@ -18,6 +20,14 @@
   font: 400 15px/1.45 var(--n-f);
   font-variant-numeric: tabular-nums;
 }
+/* Dark, the same night as the athlete app: the page is the darkest, everything on it lies a step higher. What is
+   navy with white letters by day is the accent with dark letters by night. */
+[data-mode="dark"] .cc {
+  --paper: var(--n-sheet); --card: #202A35; --strong: var(--n-btn); --on-strong: var(--n-on-btn); --head: var(--n-raise); --on-head: var(--n-ink); --on-good: #08180F; --violet: #A99CF0;
+  --mg-squat: #E0925F; --mg-bench: #5FB0E0; --mg-deadlift: #B48AE6; --mg-pull: #62C3B4;
+  --a-navy-rgb: 118, 182, 247; --a-accent-rgb: 118, 182, 247; --a-ink-rgb: 171, 182, 193; /* the bodyweight graph */
+}
+[data-mode="dark"] .cc-emblem { filter: none; opacity: 1; }
 .cc :is(button, input, select, textarea) { font-family: inherit; }
 .cc ::placeholder { color: var(--n-ink3); opacity: 1; }
 .cc :focus-visible { outline: 2px solid var(--n-accent); outline-offset: 2px; }
@@ -96,7 +106,7 @@
 .cc-swap { flex: none; display: flex; align-items: center; gap: 7px; min-height: 44px; margin-left: -10px; padding: 0 10px; border: 0; border-radius: 15px; background: none; color: var(--n-ink); font: 600 15px/1 var(--n-f); cursor: pointer; }
 .cc-swap:hover { background: var(--n-soft); } .cc-swap .n-i { width: 15px; height: 15px; opacity: .55; }
 .cc-swap i { width: 25px; height: 30px; background: currentColor; -webkit-mask: url(/assets/logo-emblem-white.png) center / contain no-repeat; mask: url(/assets/logo-emblem-white.png) center / contain no-repeat; }
-.cc-swap.nutrition { color: #14734B; } .cc-swap.nutrition i { background: #1FA971; }
+.cc-swap.nutrition { color: #14734B; } .cc-swap.nutrition i { background: #1FA971; } [data-mode="dark"] .cc-swap.nutrition { color: #8ADFB8; }
 @media (max-width: 480px) { .cc-swap span { display: none; } }
 
 /* athlete switcher + account menu */
@@ -441,7 +451,7 @@
   border-radius: 50%;
   overflow: hidden;
   background: var(--accent);
-  color: #fff;
+  color: var(--n-on-btn);
   font-family: var(--font-heading);
   font-weight: 600;
   border: 1px solid rgba(255, 255, 255, 0.6);
@@ -499,7 +509,7 @@
   padding: 3px 6px;
   font: 600 13.5px/1 var(--font-heading);
   color: var(--navy);
-  background: #fff;
+  background: var(--card);
   border: 1px solid var(--accent);
   border-radius: 7px;
 }
@@ -527,7 +537,7 @@
   padding: 10px;
   border: 1px solid var(--divider);
   border-radius: var(--radius);
-  background: #fff;
+  background: var(--card);
 }
 .cc-minical-head {
   display: flex;
@@ -542,7 +552,7 @@
 .cc-minical-head .cc-minical-title { margin-bottom: 0; }
 .cc-minical-nav {
   border: 1px solid var(--divider);
-  background: #fff;
+  background: var(--card);
   color: var(--navy);
   border-radius: 6px;
   width: 20px;
@@ -551,7 +561,7 @@
   cursor: pointer;
   font: 600 13.5px/1 var(--font-heading);
 }
-.cc-minical-nav:hover { background: color-mix(in srgb, var(--accent) 14%, #fff); }
+.cc-minical-nav:hover { background: color-mix(in srgb, var(--accent) 14%, var(--card)); }
 .cc-minical-day-btn {
   cursor: pointer;
   padding: 0;
@@ -587,12 +597,12 @@
 }
 /* made = a session is programmed → solid navy */
 .cc-minical-day.cc-mc-train {
-  background: var(--navy);
-  color: #fff;
+  background: var(--strong);
+  color: var(--on-strong);
 }
 /* rest = in the week but no session → light grey fill */
 .cc-minical-day.cc-mc-rest {
-  background: color-mix(in srgb, var(--navy) 16%, #fff);
+  background: color-mix(in srgb, var(--navy) 16%, var(--card));
   color: var(--navy);
 }
 .cc-minical-day.cc-mc-today {
@@ -618,10 +628,10 @@
   display: inline-block;
 }
 .cc-mc-swatch.cc-mc-train {
-  background: var(--navy);
+  background: var(--strong);
 }
 .cc-mc-swatch.cc-mc-rest {
-  background: color-mix(in srgb, var(--navy) 16%, #fff);
+  background: color-mix(in srgb, var(--navy) 16%, var(--card));
 }
 .cc-mc-swatch.cc-mc-on {
   background: transparent;
@@ -642,9 +652,9 @@
   font: 600 13px/1 var(--font-heading);
 }
 .cc-copy-seg button[aria-current="true"] {
-  background: var(--navy);
-  border-color: var(--navy);
-  color: #fff;
+  background: var(--strong);
+  border-color: var(--strong);
+  color: var(--on-strong);
 }
 
 /* center */
@@ -661,7 +671,7 @@
 .cc-in:focus {
   outline: none;
   border-color: var(--accent);
-  background: #fff;
+  background: var(--card);
 }
 .cc-wk-del { width: 28px; height: 28px; }
 /* ---- per-day note + Option B (alternate session) ---- */
@@ -672,7 +682,7 @@
   padding: 8px 10px;
   border: 1px solid var(--divider);
   border-radius: 8px;
-  background: var(--paper, #fff);
+  background: var(--paper);
   color: var(--navy);
   font: 400 13.5px/1.4 var(--font-body);
 }
@@ -701,15 +711,15 @@
   font: 600 12.5px/1 var(--font-heading);
 }
 .cc-db-filters button[aria-current="true"] {
-  background: var(--navy);
-  border-color: var(--navy);
-  color: #fff;
+  background: var(--strong);
+  border-color: var(--strong);
+  color: var(--on-strong);
 }
 .cc-db-item {
   padding: 11px 12px;
   border: 1px solid var(--divider);
   border-radius: var(--radius);
-  background: #fff;
+  background: var(--card);
   margin-bottom: 7px;
   cursor: grab;
 }
@@ -753,7 +763,7 @@
 .cc-view-day {
   border: 1px solid var(--divider);
   border-radius: var(--radius);
-  background: #fff;
+  background: var(--card);
   overflow: hidden;
 }
 .cc-view-rest {
@@ -884,7 +894,7 @@
 .cc-wk-block {
   border: 1px solid var(--divider);
   border-radius: 12px;
-  background: #fff;
+  background: var(--card);
   box-shadow: rgba(20, 36, 52, 0.06) 0px 4px 14px;
   overflow: hidden;
 }
@@ -928,7 +938,7 @@
   padding: 9px 12px;
   border: 1px solid var(--divider);
   border-radius: 10px;
-  background: #fff;
+  background: var(--card);
 }
 .cc-wk-metric-total {
   background: color-mix(in srgb, var(--accent) 12%, transparent);
@@ -1106,7 +1116,7 @@
   padding: 3px 6px;
   border: 1px solid var(--divider);
   border-radius: 6px;
-  background: #fff;
+  background: var(--card);
   font: 600 13.5px/1 var(--font-body);
   color: var(--navy);
 }
@@ -1127,7 +1137,7 @@
 .cc-meet {
   border: 1px solid var(--divider);
   border-radius: var(--radius);
-  background: #fff;
+  background: var(--card);
   padding: 16px;
   margin-bottom: 14px;
   border-left: 3px solid transparent;
@@ -1184,9 +1194,9 @@
   background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
 .cc-level-int {
-  color: #fff;
-  background: var(--navy);
-  border: 1px solid var(--navy);
+  color: var(--on-strong);
+  background: var(--strong);
+  border: 1px solid var(--strong);
 }
 .cc-meet-roster {
   margin-top: 12px;
@@ -1268,7 +1278,7 @@
 .cc-month {
   border: 1px solid var(--divider);
   border-radius: 12px;
-  background: #fff;
+  background: var(--card);
   box-shadow: rgba(20, 36, 52, 0.06) 0px 4px 14px;
   padding: 12px;
 }
@@ -1344,7 +1354,7 @@
   overflow-x: auto;
   border: 1px solid var(--divider);
   border-radius: 10px;
-  background: color-mix(in srgb, var(--surface) 55%, #fff);
+  background: color-mix(in srgb, var(--surface) 55%, var(--card));
 }
 .cc-yggrid {
   display: grid;
@@ -1355,8 +1365,8 @@
   position: sticky;
   left: 0;
   z-index: 3;
-  background: var(--navy);
-  color: #fff;
+  background: var(--head);
+  color: var(--on-head);
   font: 600 13px/1 var(--font-heading);
   display: flex;
   align-items: flex-end;
@@ -1370,11 +1380,11 @@
   justify-content: flex-end;
   gap: 3px;
   padding: 6px 0 7px;
-  background: var(--navy);
-  color: color-mix(in srgb, #fff 78%, transparent);
-  border-left: 1px solid color-mix(in srgb, #fff 8%, transparent);
+  background: var(--head);
+  color: color-mix(in srgb, var(--on-head) 78%, transparent);
+  border-left: 1px solid color-mix(in srgb, var(--on-head) 8%, transparent);
 }
-.cc-yg-head-now { background: var(--accent-700); color: #fff; }
+.cc-yg-head-now { background: var(--accent-700); color: var(--n-on-btn); }
 .cc-yg-mo { font: 600 12.5px/1 var(--font-heading); height: 8px; }
 .cc-yg-day { font: 600 13px/1 var(--font-heading); opacity: .85; }
 
@@ -1382,7 +1392,7 @@
   position: sticky;
   left: 0;
   z-index: 2;
-  background: #fff;
+  background: var(--card);
   border: none;
   border-top: 1px solid var(--divider);
   border-right: 1px solid var(--divider);
@@ -1395,7 +1405,7 @@
   text-align: left;
   width: 100%;
 }
-.cc-yg-name:hover { background: color-mix(in srgb, var(--accent) 8%, #fff); }
+.cc-yg-name:hover { background: color-mix(in srgb, var(--accent) 8%, var(--card)); }
 .cc-yg-nametxt {
   font: 600 13.5px/1.15 var(--font-heading);
   color: var(--navy);
@@ -1415,7 +1425,7 @@
 .cc-yg-filled, .cc-yg-avail, .cc-yg-draft, .cc-yg-now { width: 13px; height: 13px; border-radius: 4px; display: inline-block; }
 /* filled in = logged loads · available = published but empty · draft = unpublished */
 .cc-yg-filled { background: var(--good); border: 1px solid var(--good); }
-.cc-yg-avail { background: var(--navy); border: 1px solid var(--navy); }
+.cc-yg-avail { background: var(--strong); border: 1px solid var(--strong); }
 .cc-yg-draft { background: color-mix(in srgb, var(--accent) 18%, transparent); border: 1.5px dashed var(--accent-700); }
 .cc-yg-now { background: var(--accent-700); border-radius: 3px; }
 .cc-yg-legend {
@@ -1499,7 +1509,7 @@
 .cc-modal-scrim::before, .cc-wkd-shade::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; -webkit-backdrop-filter: blur(2.5px); backdrop-filter: blur(2.5px); }
 .cc-modal {
   width: min(94vw, 460px);
-  background: var(--paper, #fff);
+  background: var(--paper);
   border: 1px solid var(--divider);
   border-radius: 18px;
   padding: 20px 22px;
@@ -1510,7 +1520,7 @@
 .cc-prog-field { display: flex; flex-direction: column; gap: 5px; flex: 1 1 0; font: 600 13px/1 var(--font-heading); color: var(--accent-700); }
 .cc-prog-field input {
   padding: 9px 10px; border: 1px solid var(--divider); border-radius: 9px;
-  background: var(--paper, #fff); color: var(--navy); font: 600 18px/1 var(--font-heading); text-align: center;
+  background: var(--paper); color: var(--navy); font: 600 18px/1 var(--font-heading); text-align: center;
 }
 .cc-prog-preview { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .cc-prog-chip {
@@ -1524,7 +1534,7 @@
 /* ---- today + done markers (builder + viewer) ---- */
 .cc-today-tag {
   display: inline-block; margin-left: 8px; vertical-align: middle;
-  font: 600 12.5px/1 var(--font-heading);  color: #fff; background: var(--accent);
+  font: 600 12.5px/1 var(--font-heading);  color: var(--n-on-btn); background: var(--accent);
   padding: 4px 8px; border-radius: 6px;
   box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 45%, transparent);
   animation: cc-today-pulse 2.4s ease-in-out infinite;
@@ -1586,8 +1596,9 @@ input.cc-in[type="number"]::-webkit-inner-spin-button { display: none; }
 }
 .cc-st-draft { color: var(--n-warn); background: var(--n-warnbg); }
 .cc-st-filled, .cc-now-badge, .cc-done-tag, .cc-diff-newchip { color: var(--n-good); background: var(--n-goodbg); }
+.cc-part-tag { color: var(--n-warn); background: var(--n-warnbg); }
 .cc-st-available, .cc-level-nat, .cc-alt-badge, .cc-diff-count { color: var(--n-on-tint); background: var(--n-tint); }
-.cc-today-tag { color: #fff; background: var(--n-accent); }
+.cc-today-tag { color: var(--n-on-btn); background: var(--n-accent); }
 .cc-diff-count-zero, .cc-removed-chip { color: var(--n-ink3); background: var(--n-soft); }
 .cc-skip-badge { color: var(--n-bad); background: var(--n-badbg); }
 .cc-copy-seg button, .cc-db-filters button {

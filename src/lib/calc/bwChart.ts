@@ -209,7 +209,7 @@ export const DASH_STYLE: BwStyle = {
   line: "rgb(var(--a-navy-rgb))",
   lineWidth: 2.5,
   glow: false,
-  pointFill: "#ffffff",
+  pointFill: "var(--n-bg, #fff)",
   pointStroke: "rgb(var(--a-navy-rgb))",
   pointR: 3,
   lastFill: "rgb(var(--a-navy-rgb))",

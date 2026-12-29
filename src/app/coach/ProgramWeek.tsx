@@ -519,7 +519,7 @@ function DayCard({ dv, week, prevWeek, editing, drop, onPlan }: { dv: ViewDay; w
   return (
     <div className={`cc-view-day${today ? " cc-view-today" : ""}${edMain || edAlt ? " cc-day-wide" : ""}${here ? " cc-drop-on" : ""}`} data-day={dv.weekday} {...(dv.swap ? {} : dropZone(api, { weekId: week.id, loc, before: null }))}>
       <div className="cc-view-day-head">
-        <span className="cc-day-name">{WEEKDAY_NAME[dv.weekday]}{dv.date ? ` · ${fmtDay(dv.date)}` : ""}{today && <span className="cc-today-tag">Today</span>}{dv.done && !dv.swap && <span className="cc-done-tag">Logged</span>}</span>
+        <span className="cc-day-name">{WEEKDAY_NAME[dv.weekday]}{dv.date ? ` · ${fmtDay(dv.date)}` : ""}{today && <span className="cc-today-tag">Today</span>}{dv.done && !dv.swap && <span className="cc-done-tag">Logged</span>}{dv.part && !dv.swap && <span className="cc-done-tag cc-part-tag">{dv.part}</span>}</span>
         {canOrder && <OrderButton on={ordering} set={setOrdering} what={WEEKDAY_NAME[dv.weekday]} />}
         {api && !ordering && (
           <Menu title={`${WEEKDAY_NAME[dv.weekday]} options`} button={<Icon name="more" className="sm" />}>
@@ -556,7 +556,7 @@ function DayCard({ dv, week, prevWeek, editing, drop, onPlan }: { dv: ViewDay; w
         <ExItem
           key={ex.rowId} ex={ex} at={ex.row ? { weekId: week.id, loc, exId: ex.rowId } : null} rows={day.exercises}
           editing={!!ex.row && edMain === ex.rowId} before={here?.before === ex.rowId}
-          showDiff={diffs && !!prevWeek && !dv.swap} diff={dv.diff.diffs[i]} prevName={prevWeek?.name} done={dv.done}
+          showDiff={diffs && !!prevWeek && !dv.swap} diff={dv.diff.diffs[i]} prevName={prevWeek?.name} done={dv.done || !!dv.part}
           lastWeek={() => lastWeekLine(prevWeek, dv.weekday, day.exercises, i, athleteId, live)} week={week}
         />
       ))}
@@ -694,8 +694,8 @@ export const WeekBlock = memo(function WeekBlock({ week, prevWeek, current, layo
             <div className="cc-daystrip" role="group" aria-label="Go to a day">
               {days.map((dv) => (
                 <button
-                  key={dv.dayId} type="button" className={`${dv.rest ? "rest" : ""}${dv.done ? " done" : ""}${dv.date === localIso(new Date()) ? " now" : ""}`}
-                  aria-label={`${WEEKDAY_NAME[dv.weekday]}${dv.rest ? ", rest" : dv.done ? ", logged" : ""}`}
+                  key={dv.dayId} type="button" className={`${dv.rest ? "rest" : ""}${dv.done ? " done" : dv.part ? " part" : ""}${dv.date === localIso(new Date()) ? " now" : ""}`}
+                  aria-label={`${WEEKDAY_NAME[dv.weekday]}${dv.rest ? ", rest" : dv.done ? ", logged" : dv.part ? `, ${dv.part} logged` : ""}`}
                   onClick={() => box.current?.querySelector(`[data-day="${dv.weekday}"]`)?.scrollIntoView({ block: "start", behavior: "smooth" })}
                 >{WEEKDAY_NAME[dv.weekday].slice(0, 2)}<i /></button>
               ))}

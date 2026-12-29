@@ -23,7 +23,7 @@ import {
   setProgramSaveHook, saveProgramLocalOnly, peekStoredProgram, clearProgramMemory, loadProgram, publishedWeeksAsProgram,
   LEGACY_PROG_PREFIX, type Program,
 } from "./coachProgram";
-import { getDashboard } from "../../lib/data/athleteData";
+import { viewDashboard } from "../../lib/data/athleteData";
 
 /** How many weeks in a program actually hold training (a day with exercises or cardio). */
 const trainingWeeks = (p: Program): number =>
@@ -417,7 +417,7 @@ export async function repairProgramsFromPublished(athleteIds: string[]): Promise
   const fixes: Record<string, Program> = {};
   for (const aid of athleteIds) {
     if (touched.has(aid)) continue;
-    const pub = getDashboard(aid).publishedWeeks ?? {};
+    const pub = viewDashboard(aid).publishedWeeks ?? {};
     const latest = Object.keys(pub)
       .filter((k) => (pub[k]?.week ?? []).some((d) => d && !d.rest && (d.exercises?.length ?? 0) > 0))
       .sort()

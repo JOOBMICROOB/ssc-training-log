@@ -5,8 +5,8 @@
  * data the Block Plan draws on — so a week the coach writes shows up in both.
  */
 import { addDays, setLogged } from "../../lib/program/program";
-import { peekProgram, publishedWeeksAsProgram, mondayOf, weekOrder, dayDate, WEEKDAY_NAME, type Week } from "./coachProgram";
-import { getDashboard, getSessionFor } from "../../lib/data/athleteData";
+import { viewProgram, type Program, publishedWeeksAsProgram, mondayOf, weekOrder, dayDate, WEEKDAY_NAME, type Week } from "./coachProgram";
+import { viewDashboard, getSessionFor, type DashboardData } from "../../lib/data/athleteData";
 import { weekHasLogsIn } from "./coachStats";
 
 /** A week counts as "planned" once it is dated and holds at least one training day. */
@@ -33,11 +33,18 @@ export type PlannedWeek = {
  * so the grid can draw a half square.
  */
 export function plannedWeeks(athleteId: string): Map<string, PlannedWeek> {
+  const p = viewProgram(athleteId), d = viewDashboard(athleteId), h = planned.get(athleteId);
+  if (h && h.p === p && h.d === d) return h.map;
   // Another coach's athlete has no builder copy here; what is in their app still counts as written.
-  const p = peekProgram(athleteId) ?? publishedWeeksAsProgram(athleteId);
+  const map = weeksOf(p ?? publishedWeeksAsProgram(athleteId), d);
+  planned.set(athleteId, { p, d, map });
+  return map;
+}
+const planned = new Map<string, { p: Program | null; d: DashboardData; map: Map<string, PlannedWeek> }>();
+function weeksOf(p: Program | null, d: DashboardData): Map<string, PlannedWeek> {
   const map = new Map<string, PlannedWeek>();
   if (!p) return map;
-  const logs = getDashboard(athleteId).programLogs ?? {};
+  const logs = d.programLogs ?? {};
   const put = (mon: string, e: PlannedWeek) => {
     const ex = map.get(mon);
     if (!ex) { map.set(mon, e); return; }
@@ -89,7 +96,7 @@ const DAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
  * Thursday-start block never gets missed in a hover.
  */
 export function weekDetailFor(athleteId: string, monday: string): WeekDetail | null {
-  const p = peekProgram(athleteId);
+  const p = viewProgram(athleteId);
   if (!p) return null;
   let found: { m: string; w: Week } | null = null;
   for (const m of p.mesocycles) {

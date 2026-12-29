@@ -1,6 +1,6 @@
 import { exName } from "../../lib/program/exerciseNames";
 import { useEffect, useState } from "react";
-import { getDashboardModel, getDashboard, getSessionFor, setAthleteInfo, setCompPr, setCompTotal, setPrBaseline, markNoteChecked, removeNote, clearNotes, setWeekLockOff, IPF_CLASSES, streakInfo, setStreakFreeze } from "../../lib/data/athleteData";
+import { getDashboardModel, viewDashboard, getSessionFor, setAthleteInfo, setCompPr, setCompTotal, setPrBaseline, markNoteChecked, removeNote, clearNotes, setWeekLockOff, IPF_CLASSES, streakInfo, setStreakFreeze } from "../../lib/data/athleteData";
 import { createAthlete, athleteLoginEmail, resetAthletePassword, listCoaches, shareAthlete, unshareAthlete, sharesForAthlete, setAthleteNutrition, notifyAthlete } from "../../lib/auth/coachAuth";
 import { fmtKg } from "../../lib/calc/records";
 import { renderBwSvgInner, DASH_STYLE, bwLogRows } from "../../lib/calc/bwChart";
@@ -76,7 +76,7 @@ export function AthleteProfileView({ client, canEdit = true, coachUserId, newSig
               <button key={c.athleteId} className={`cc-athlete-menu-item${c.athleteId === client.athleteId && mode === "edit" ? " cc-current" : ""}`} onClick={() => { setMode("edit"); onSelect(c.athleteId); }}>
                 <Avatar src={c.avatar} name={c.name} size={28} />
                 <span>{c.name}</span>
-                {c.shared && <span className="cc-pr-badge" style={{ marginLeft: "auto", borderColor: "var(--accent, #7c6bd6)", color: "#7c6bd6" }}>SHARED</span>}
+                {c.shared && <span className="cc-pr-badge" style={{ marginLeft: "auto", borderColor: "var(--accent)", color: "var(--violet)" }}>SHARED</span>}
               </button>
             ))}
           </div>
@@ -125,7 +125,7 @@ const BW_LIST_SHORT = 8;
 /** Every weigh-in with its exact weight, newest first (coach + nutritionist). */
 function BwLogList({ athleteId }: { athleteId: string }) {
   const [all, setAll] = useState(false);
-  const rows = bwLogRows(getDashboard(athleteId).bwEntries ?? []);
+  const rows = bwLogRows(viewDashboard(athleteId).bwEntries ?? []);
   if (!rows.length) return null;
   const shown = all ? rows : rows.slice(0, BW_LIST_SHORT);
   return (
@@ -164,7 +164,7 @@ function FullProfile({ client, coachUserId, onRosterChange }: { client: ClientRo
   const cp = m.compPr ?? { squat: "", bench: "", deadlift: "" };
   const prVal = (lift: "squat" | "bench" | "deadlift") => m.prs.find((p) => p.key === lift)?.value ?? "";
   const [sex, setSex] = useState<Sex>(a.sex === "male" ? "male" : "female");
-  const [lockOff, setLockOff] = useState<boolean>(getDashboard(athleteId).weekLockOff ?? false);
+  const [lockOff, setLockOff] = useState<boolean>(viewDashboard(athleteId).weekLockOff ?? false);
   const [nutri, setNutri] = useState<boolean>(!!client.nutrition);
   useEffect(() => setNutri(!!client.nutrition), [client.nutrition]);
   const toggleNutri = async () => {
@@ -372,7 +372,7 @@ function SharePanel({ client, coachUserId, onRosterChange }: { client: ClientRow
             <label key={c.userId} style={{ display: "flex", alignItems: "center", gap: 9, cursor: "pointer" }}>
               <input type="checkbox" checked={shares.includes(c.userId)} disabled={busy} onChange={(e) => void toggle(c.userId, e.target.checked)} />
               <span style={{ font: "500 14px/1 var(--font-body)", color: "var(--navy)" }}>{c.name}</span>
-              {shares.includes(c.userId) && <span className="cc-pr-badge" style={{ marginLeft: "auto", borderColor: "#7c6bd6", color: "#7c6bd6" }}>SHARED</span>}
+              {shares.includes(c.userId) && <span className="cc-pr-badge" style={{ marginLeft: "auto", borderColor: "var(--violet)", color: "var(--violet)" }}>SHARED</span>}
             </label>
           ))}
         </div>
@@ -435,7 +435,7 @@ export function AthletePanels({ client, interactiveBw = true, readOnly = false }
               </div>
             ))}
             <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }} title="this week so far">
-              <div style={{ width: "100%", background: "var(--navy)", borderRadius: "3px 3px 0 0", height: `${Math.max(4, client.adherence)}%` }} />
+              <div style={{ width: "100%", background: "var(--strong)", borderRadius: "3px 3px 0 0", height: `${Math.max(4, client.adherence)}%` }} />
               <span style={{ font: "600 12.5px/1 var(--font-body)", color: "var(--navy)" }}>{client.adherence}</span>
             </div>
           </div>
@@ -454,13 +454,13 @@ export function AthletePanels({ client, interactiveBw = true, readOnly = false }
               />
               {interactiveBw && bwTip && (
                 <div
-                  style={{ position: "absolute", left: bwTip.x, top: bwTip.y, transform: "translate(-50%,-130%)", pointerEvents: "none", whiteSpace: "nowrap", background: "var(--navy)", color: "#f2f7fc", font: "600 13px/1 var(--font-body)", padding: "6px 9px", borderRadius: 7, boxShadow: "0 6px 18px rgba(9,17,28,.35)", zIndex: 5 }}
+                  style={{ position: "absolute", left: bwTip.x, top: bwTip.y, transform: "translate(-50%,-130%)", pointerEvents: "none", whiteSpace: "nowrap", background: "var(--n-toast)", color: "#f2f7fc", font: "600 13px/1 var(--font-body)", padding: "6px 9px", borderRadius: 7, boxShadow: "0 6px 18px rgba(9,17,28,.35)", zIndex: 5 }}
                 >{bwTipLabel}</div>
               )}
               {interactiveBw && <div className="cc-cell-s" style={{ marginTop: 6 }}>Tap a point for weight · date · time.</div>}
             </div>
           ) : (
-            <div className="cc-cell-s" style={{ marginTop: 12 }}>{(getDashboard(athleteId).bwEntries ?? []).length ? "No weigh-ins in the chart range they picked." : "No weigh-ins yet."}</div>
+            <div className="cc-cell-s" style={{ marginTop: 12 }}>{(viewDashboard(athleteId).bwEntries ?? []).length ? "No weigh-ins in the chart range they picked." : "No weigh-ins yet."}</div>
           )}
           <BwLogList athleteId={athleteId} />
         </Panel>
@@ -572,7 +572,7 @@ function LoginAccess({ athleteId, firstName, live }: { athleteId: string; firstN
 }
 
 function latestSession(athleteId: string) {
-  const d = getDashboard(athleteId);
+  const d = viewDashboard(athleteId);
   const dates = Object.keys(d.programLogs ?? {}).filter((k) => Object.keys(d.programLogs?.[k]?.sets ?? {}).length > 0).sort();
   const last = dates[dates.length - 1];
   if (!last) return null;
@@ -686,7 +686,7 @@ function NewAthlete({ coachUserId, onCreated }: { coachUserId: string; onCreated
             <button className="cc-mini" onClick={() => setPassword(rnd(8))}>New</button>
           </div>
         </Field>
-        <button className="cc-fullbtn" style={{ marginTop: 18, background: "var(--navy)", color: "#fff", borderColor: "var(--navy)" }} disabled={busy} onClick={create}>{busy ? "Creating…" : "Create account"}</button>
+        <button className="cc-fullbtn" style={{ marginTop: 18, background: "var(--strong)", color: "var(--on-strong)", borderColor: "var(--strong)" }} disabled={busy} onClick={create}>{busy ? "Creating…" : "Create account"}</button>
         {msg && <div style={{ marginTop: 12, font: "500 13.5px/1.5 var(--font-body)", color: msg.ok ? "var(--good)" : "var(--bad)" }}>{msg.text}</div>}
       </aside>
     </div>

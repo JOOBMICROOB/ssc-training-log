@@ -8,7 +8,7 @@ import "./theme.css";
 /** /coach (coach.html): the console on its own, so a coach's phone never downloads the athlete app. */
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <div style={{ minHeight: "100%", background: "var(--bg)" }}>
+    <div style={{ minHeight: "100%", background: "var(--n-bg)" }}>
       <ErrorBoundary><CoachConsole /></ErrorBoundary>
     </div>
   </StrictMode>,

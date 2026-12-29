@@ -287,7 +287,7 @@ function Gap({ target, have }: { target: number; have: number }) {
   return <C><span style={{ font: "600 13.5px/1 var(--font-heading)", color: ok ? "var(--good)" : "var(--bad)" }}>{ok ? "✓" : `+${fmtKg(-diff)}`}</span></C>;
 }
 function StatusChip({ status, onClick }: { status: AttemptStatus; onClick: () => void }) {
-  const s = status === "hit" ? { bg: "var(--good)", fg: "#fff", t: "✓" } : status === "miss" ? { bg: "var(--bad)", fg: "#fff", t: "✗" } : { bg: "var(--n-line)", fg: "var(--muted)", t: "–" };
+  const s = status === "hit" ? { bg: "var(--good)", fg: "var(--on-good)", t: "✓" } : status === "miss" ? { bg: "var(--bad)", fg: "var(--on-good)", t: "✗" } : { bg: "var(--n-line)", fg: "var(--muted)", t: "–" };
   return <button className="cc-att-chip" onClick={onClick} title="hit / miss / clear" aria-label={status === "hit" ? "Good lift, tap for missed" : status === "miss" ? "Missed, tap to clear" : "Not lifted yet, tap for good lift"} style={{ width: 62, height: 28, borderRadius: 10, border: "none", background: s.bg, color: s.fg, font: "600 13px/1 var(--font-heading)", cursor: "pointer" }}>{s.t}</button>;
 }
 function Metric({ k, v, big }: { k: string; v: string; big?: boolean }) {

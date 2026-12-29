@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { getDashboard, saveBlockNote } from "../../lib/data/athleteData";
+import { viewDashboard, saveBlockNote } from "../../lib/data/athleteData";
 import { notifyAthlete } from "../../lib/auth/coachAuth";
 import { addDays } from "../../lib/program/program";
 import { NOTE_SECTIONS, SECTION_LABEL, emptySections, splitBlockNotes, findLoomUrl, noteHasContent, type BlockNote, type NoteSection } from "../../lib/program/blockNotes";
@@ -20,7 +20,7 @@ function blockSpan(meso: Mesocycle): { start?: string; end?: string } {
  */
 export function BlockNotesEditor({ athleteId, athleteName, meso, onClose }: { athleteId: string; athleteName: string; meso: Mesocycle; onClose: () => void }) {
   const existing = useMemo(() => {
-    const n = getDashboard(athleteId).blockNotes?.[meso.id];
+    const n = viewDashboard(athleteId).blockNotes?.[meso.id];
     return n && !n.deleted ? n : undefined;
   }, [athleteId, meso.id]);
   const [loomUrl, setLoomUrl] = useState(existing?.loomUrl ?? "");

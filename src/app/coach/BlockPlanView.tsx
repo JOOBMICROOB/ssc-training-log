@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { loadProgram, weekOrder, dayDate, type Mesocycle, type Week } from "./coachProgram";
 import { getCompetitions, getClients } from "./coachData";
-import { getDashboard, getSessionFor, getAthleteEvents, addAthleteEvent, removeAthleteEvent, eventsByDate, type AthleteEvent } from "../../lib/data/athleteData";
+import { viewDashboard, getSessionFor, getAthleteEvents, addAthleteEvent, removeAthleteEvent, eventsByDate, type AthleteEvent } from "../../lib/data/athleteData";
 import { meetDays, meetIsOver, meetWhen } from "../../lib/data/meets";
 import { Avatar } from "./Avatar";
 import { PhoneTabs, Sheet } from "./PhoneNav";
@@ -40,7 +40,7 @@ export function BlockPlanView({ athleteId, athleteName, avatar, onOpenBuilder }:
   const program = useMemo(() => loadProgram(athleteId), [athleteId]);
   const comps = getCompetitions().filter((c) => !meetIsOver(c)); // the rest is in Competing → Archive
   const clients = getClients();
-  const optedIds = useMemo(() => new Set(getDashboard(athleteId).optedInComps ?? []), [athleteId]);
+  const optedIds = useMemo(() => new Set(viewDashboard(athleteId).optedInComps ?? []), [athleteId]);
   const events = useMemo(() => getAthleteEvents(athleteId), [athleteId, eventTick]);
   const eventMap = useMemo(() => eventsByDate(events), [events]);
 
@@ -77,8 +77,8 @@ export function BlockPlanView({ athleteId, athleteName, avatar, onOpenBuilder }:
 
     // Logged = the athlete actually did the session (≥70% real logs); coach
     // fixed-load prefills don't count, so the calendar stays blank until then.
-    const logs = getDashboard(athleteId).programLogs ?? {};
-    const loggedSet = new Set(Object.keys(logs).filter((d) => getSessionFor(athleteId, d).finished));
+    const logs = viewDashboard(athleteId).programLogs ?? {};
+    const loggedSet = new Set(Object.keys(logs).filter((d) => { const s = getSessionFor(athleteId, d); return s.finished || s.confirmed || s.loggedCount > 0; })); // started counts: that day wasn't missed
 
     // meets — optionally only the ones THIS athlete is opted into.
     const compMap: Record<string, { level: "national" | "international"; name: string; opted: boolean }> = {};
@@ -176,7 +176,7 @@ export function BlockPlanView({ athleteId, athleteName, avatar, onOpenBuilder }:
         <span><i style={{ background: "color-mix(in srgb, var(--bad) 14%, transparent)", border: "1px solid color-mix(in srgb, var(--bad) 45%, transparent)" }} />missed</span>
         <span><i style={{ background: "color-mix(in srgb, var(--navy) 5%, transparent)" }} />rest</span>
         <span><i style={{ background: "transparent", border: "1px solid var(--accent)" }} />national</span>
-        <span><i style={{ background: "var(--navy)" }} />international</span>
+        <span><i style={{ background: "var(--strong)" }} />international</span>
       </div>
 
       <p className="cc-cell-s" style={{ marginTop: 10 }}>{phone ? "Tap a day to see its session; tap an empty day to start a block there." : "Click a day to see its session; click an empty day to start a block there."}</p></>}
@@ -204,7 +204,7 @@ export function BlockPlanView({ athleteId, athleteName, avatar, onOpenBuilder }:
           <RailRow k="Layout" v={summary.layout} />
           <RailRow k="Weeks written" v={String(summary.weeksWritten)} />
           <RailRow k="Coach" v="Noa Depaepe" />
-          <button className="cc-fullbtn" style={{ marginTop: 14, background: "var(--navy)", color: "#fff", borderColor: "var(--navy)" }} onClick={onOpenBuilder}>Open the program</button>
+          <button className="cc-fullbtn" style={{ marginTop: 14, background: "var(--strong)", color: "var(--on-strong)", borderColor: "var(--strong)" }} onClick={onOpenBuilder}>Open the program</button>
 
           <EventEditor
             athleteId={athleteId}
@@ -290,7 +290,7 @@ function MonthCard({ year, month, dayMap, loggedSet, compMap, eventMap, today, m
             else { bg = "color-mix(in srgb, #7c6bd6 22%, transparent)"; border = "1px solid color-mix(in srgb, #7c6bd6 55%, transparent)"; }
           }
           if (comp) {
-            if (comp.level === "international") { bg = "var(--navy)"; color = "#fff"; border = "1px solid var(--navy)"; }
+            if (comp.level === "international") { bg = "var(--strong)"; color = "var(--on-strong)"; border = "1px solid var(--strong)"; }
             else { border = "1px solid var(--accent)"; bg = "color-mix(in srgb, var(--accent) 14%, transparent)"; }
           }
           const shadows: string[] = [];

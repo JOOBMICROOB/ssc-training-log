@@ -4,7 +4,7 @@
  * week viewer agrees: a week is FILLED once the athlete has logged loads in it,
  * AVAILABLE once published but still empty, DRAFT until it's published.
  */
-import { getDashboard, getSessionFor } from "../../lib/data/athleteData";
+import { viewDashboard, getSessionFor } from "../../lib/data/athleteData";
 import { epleyE1rm } from "../../lib/calc/epley";
 import { countsForLift } from "../../lib/program/deriveRecords";
 import { weekOrder, dayDate, type Week } from "./coachProgram";
@@ -30,7 +30,7 @@ export function weekHasLogsIn(logs: ProgramLogs, week: Week): boolean {
   });
 }
 export function weekHasLogs(athleteId: string, week: Week): boolean {
-  return weekHasLogsIn(getDashboard(athleteId).programLogs ?? {}, week);
+  return weekHasLogsIn(viewDashboard(athleteId).programLogs ?? {}, week);
 }
 
 export type WeekState = "draft" | "available" | "filled";
@@ -46,7 +46,7 @@ export function weekStateFrom(logs: ProgramLogs, week: Week, live: boolean): Wee
   return live && weekHasLogsIn(logs, week) ? "filled" : "available";
 }
 export function weekState(athleteId: string, week: Week, live: boolean): WeekState {
-  return weekStateFrom(getDashboard(athleteId).programLogs ?? {}, week, live);
+  return weekStateFrom(viewDashboard(athleteId).programLogs ?? {}, week, live);
 }
 
 export type LiftStat = { planned: number; loggedSets: number; vol: number; e1rm: number };

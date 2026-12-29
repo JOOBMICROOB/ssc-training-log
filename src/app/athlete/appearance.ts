@@ -6,6 +6,7 @@ import { closeSheet, openSheet, reducedMotion } from "./motion";
  * each of the two. Kept per device. It is two attributes on <html>, so sheets and messages
  * outside the app frame take part; the colours themselves are in look.css, color.css and
  * accents.css. The small script in index.html reads the same choice before the first paint.
+ * The coach console (coach.html) does the same with a choice of its own: `keepLook(true)`.
  */
 export type Mode = "light" | "dark";
 export const ACCENTS = ["blue", "teal", "green", "gold", "orange", "red", "pink", "violet"] as const;
@@ -14,7 +15,8 @@ export type Accent = (typeof ACCENTS)[number];
 export const DEFAULT_ACCENT: Accent = "blue";
 export type Look = { mode: Mode | "auto"; light: Accent; dark: Accent };
 
-const KEY = "ssc.look", OLD_KEY = "ssc.theme";
+let KEY = "ssc.look", byDay = "#1d2d3d"; // byDay: the strip around the page in light
+const OLD_KEY = "ssc.theme";
 /** The five themes there were before: who had chosen one keeps its mode and its colour. */
 const OLD: Record<string, Look> = {
   strength: { mode: "light", light: "blue", dark: "blue" },
@@ -39,7 +41,7 @@ export function readLook(stored: string | null, oldTheme: string | null): Look {
 let now: Look | null = null; // also holds the choice when the phone refuses to store it
 export function getLook(): Look {
   if (now) return now;
-  try { now = readLook(localStorage.getItem(KEY), localStorage.getItem(OLD_KEY)); } catch { now = { ...FRESH }; }
+  try { now = readLook(localStorage.getItem(KEY), KEY === "ssc.look" ? localStorage.getItem(OLD_KEY) : null); } catch { now = { ...FRESH }; }
   return now;
 }
 const phoneIsDark = () => matchMedia("(prefers-color-scheme: dark)").matches;
@@ -49,7 +51,7 @@ function paint() {
   const l = getLook(), mode = shownMode(l), root = document.documentElement;
   root.dataset.mode = mode; root.dataset.accent = l[mode];
   root.style.backgroundColor = ""; // the first-paint colour from index.html: from here on the stylesheet has it
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", mode === "dark" ? "#0E141B" : "#1d2d3d");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", mode === "dark" ? "#0E141B" : byDay);
 }
 
 export function setLook(change: Partial<Look>): void {
@@ -63,7 +65,10 @@ export function setLook(change: Partial<Look>): void {
 }
 
 /** Keep the page in the chosen look, also when the phone itself turns dark or light. */
-export function keepLook(): () => void {
+export function keepLook(coach = false): () => void {
+  const key = coach ? "ssc.look.coach" : "ssc.look";
+  if (key !== KEY) { KEY = key; now = null; }
+  byDay = coach ? "#ffffff" : "#1d2d3d";
   paint();
   const m = matchMedia("(prefers-color-scheme: dark)"), again = () => paint();
   m.addEventListener("change", again); document.addEventListener("visibilitychange", again);
@@ -90,7 +95,7 @@ export function openAppearance(onChange: () => void = () => {}): void {
       <div class="n-head"><h2>Appearance</h2><button type="button" data-close class="n-round" aria-label="Close">${icon("x")}</button></div>
       <div class="n-modes">${(["light", "dark", "auto"] as const).map((m) =>
         `<button type="button" data-look="${m}"><span class="n-pv2">${m === "auto" ? tiny("light") + tiny("dark") : tiny(m)}</span><b>${NAME[m]}</b></button>`).join("")}</div>
-      <p class="n-s" data-auto>Follows the light or dark setting of your phone.</p>
+      <p class="n-s" data-auto>Follows the light or dark setting of your ${KEY === "ssc.look" ? "phone" : "device"}.</p>
       ${swatches("light")}${swatches("dark")}
     </div>`;
   const mark = () => {

@@ -11,7 +11,7 @@
   content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: var(--on, var(--n-tint)); transform-origin: 0 0;
 }
 .cc-subtab { --on: var(--n-btn); } .cc-subtab[aria-current="true"]::before { box-shadow: 0 8px 16px -8px rgba(22, 32, 43, .5); }
-.cc-panes button { --on: var(--n-bg); } .cc-panes button[aria-selected="true"]::before { box-shadow: 0 1px 4px rgba(22, 32, 43, .12); }
+.cc-panes button { --on: var(--n-raise); } .cc-panes button[aria-selected="true"]::before { box-shadow: 0 1px 4px rgba(22, 32, 43, .12); }
 /* these have a ground of their own: that lies one layer deeper */
 .cc-copy-seg button, .cc-db-filters button { --on: var(--n-btn); --rest: var(--n-soft); }
 .cc-panel .cc-copy-seg button { --rest: var(--n-bg); } .cc-exp .cc-db-filters button { --on: var(--n-tint); --rest: transparent; }

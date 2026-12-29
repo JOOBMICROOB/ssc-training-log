@@ -107,15 +107,12 @@ export async function startCoachSync(coachUserId: string): Promise<CoachAthlete[
   // Every athlete (coaches can read all profiles — 0016). Each is tagged with its
   // owner so the Team/Clients board can show everyone while program tabs stay
   // scoped to own + shared.
-  const profs = await fetchAthleteProfiles();
-  // Which of them are shared TO me (defensive — table exists only after 0016).
-  let sharedIds = new Set<string>();
-  try {
-    const { data: shares } = await cs.from("app_shared_athletes").select("athlete_user_id").eq("coach_user_id", coachUserId);
-    sharedIds = new Set((shares ?? []).map((s) => s.athlete_user_id).filter(Boolean));
-  } catch {
-    /* sharing not deployed yet */
-  }
+  // Which of them are shared TO me: an answer without data (table exists only after 0016) = none.
+  const [profs, shares] = await Promise.all([
+    fetchAthleteProfiles(),
+    Promise.resolve(cs.from("app_shared_athletes").select("athlete_user_id").eq("coach_user_id", coachUserId)).catch(() => ({ data: null })),
+  ]);
+  const sharedIds = new Set((shares.data ?? []).map((s) => s.athlete_user_id).filter(Boolean));
   const list: CoachAthlete[] = profs.map((r) => ({
     athleteId: r.code,
     userId: r.user_id,
@@ -130,9 +127,11 @@ export async function startCoachSync(coachUserId: string): Promise<CoachAthlete[
   // board/summary only.
   const editable = list.filter((a) => a.owned || a.shared);
   const others = list.filter((a) => !a.owned && !a.shared);
-  await hydrateAthletes(editable);
-  await hydrateAthletesReadonly(others);
-  await hydrateShared(true); // coach seeds the shared competition list if empty
+  await Promise.all([
+    hydrateAthletes(editable),
+    hydrateAthletesReadonly(others),
+    hydrateShared(true), // coach seeds the shared competition list if empty
+  ]);
   return list;
 }
 

@@ -18,12 +18,12 @@ import {
   setSharedCompetitions,
   sentNotes,
   sessionOnDate,
-  getDashboard,
+  viewDashboard,
   type DashboardModel,
   type DashboardData,
 } from "../../lib/data/athleteData";
 import { externalsText, newWeeks } from "../../lib/program/externals";
-import { programStatus } from "./coachPlanning";
+import { plannedWeeks, programStatus } from "./coachPlanning";
 import { readPrivate, whenPrivateChanges, writePrivate, type CoachTodo, type Private } from "./coachPrivate";
 import { soft } from "../athlete/softText";
 import type { DayLog } from "../../lib/program/program";
@@ -180,7 +180,7 @@ function abbrevBlock(blockLabel: string): string {
 
 /** The newest day the athlete really logged a set: which session, and when. */
 export function lastLoggedOf(athleteId: string, today = isoToday()): { what: string; when: string } {
-  const d = getDashboard(athleteId);
+  const d = viewDashboard(athleteId);
   const date = Object.keys(d.programLogs ?? {}).sort().reverse().find((k) => k <= today && hasRealLog(d.programLogs[k]));
   if (!date) return { what: "Nothing yet", when: "" };
   const s = sessionOnDate(d, date);
@@ -210,7 +210,7 @@ function liveRow(model: DashboardModel, overlay: Private, opt: { athleteId: stri
     coachId: opt.coachId,
     live: true,
     block: abbrevBlock(model.blockLabel),
-    session: { title: model.todayCard.title, detail: soft(model.blockLabel).replace(" · ", ", ") },
+    session: { title: model.todayCard.title, detail: model.todayCard.part ? `${model.todayCard.part} logged` : soft(model.blockLabel).replace(" · ", ", ") },
     lastLogged: lastLoggedOf(opt.athleteId),
     adherence: parseInt(model.adherence.percent, 10) || 0,
     due: { label: "No program", sub: "write the first week", days: 0 }, // until withPlan() finds written weeks
@@ -274,6 +274,7 @@ function withPlan(r: ClientRow, today: string): ClientRow {
   };
 }
 
+const made = new Map<string, { model: DashboardModel; plan: unknown; rest: string; row: ClientRow }>();
 export function getClients(coachId?: string, opts?: { includeDisabled?: boolean }): ClientRow[] {
   const overlay = readOverlay();
   const today = isoToday();
@@ -287,23 +288,18 @@ export function getClients(coachId?: string, opts?: { includeDisabled?: boolean 
     if (seen.has(a.athleteId)) continue;
     seen.add(a.athleteId);
     const o = overlay[a.athleteId] ?? {};
-    rows.push({
-      ...liveRow(getDashboardModel(a.athleteId), o, {
-        athleteId: a.athleteId,
-        name: a.name,
-        // The athlete's column = their OWNER coach (mapped from user_id), so the
-        // Team board groups everyone under the right coach.
-        coachId: o.coachId ?? (a.ownerId ? coachByUserId[a.ownerId] : undefined) ?? a.coachId ?? "noa",
-      }),
-      shared: a.shared,
-      owned: a.owned,
-      nutrition: a.nutrition,
-      tracking: a.tracking,
-    });
+    // The athlete's column = their OWNER coach (mapped from user_id), so the
+    // Team board groups everyone under the right coach.
+    const owner = o.coachId ?? (a.ownerId ? coachByUserId[a.ownerId] : undefined) ?? a.coachId ?? "noa";
+    // This runs at every tap, for everyone: a row is only made again when something in it changed.
+    const model = getDashboardModel(a.athleteId), plan = plannedWeeks(a.athleteId), rest = JSON.stringify([a, o, owner, today]), h = made.get(a.athleteId);
+    if (h && h.model === model && h.plan === plan && h.rest === rest) { rows.push(h.row); continue; }
+    const row = withPlan({ ...liveRow(model, o, { athleteId: a.athleteId, name: a.name, coachId: owner }), shared: a.shared, owned: a.owned, nutrition: a.nutrition, tracking: a.tracking }, today);
+    made.set(a.athleteId, { model, plan, rest, row });
+    rows.push(row);
   }
 
-  const withPlans = rows.map((r) => withPlan(r, today));
-  const scoped = coachId ? withPlans.filter((r) => r.coachId === coachId) : withPlans;
+  const scoped = coachId ? rows.filter((r) => r.coachId === coachId) : rows;
   // Disabled (archived) athletes are hidden everywhere unless explicitly asked
   // for — that's how the roster and the top-right switcher stay decluttered.
   return opts?.includeDisabled ? scoped : scoped.filter((r) => !r.disabled);

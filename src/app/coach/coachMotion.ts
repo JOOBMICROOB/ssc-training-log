@@ -60,8 +60,6 @@ export function useCoachMotion() {
     if (typeof MutationObserver !== "function") return;
     let place = placeNow();
     const look = new MutationObserver((all) => {
-      const now = placeNow(), way = Math.sign(now - place);
-      place = now;
       if (reducedMotion()) return;
       const added: Element[] = [], gone: [HTMLElement, Element][] = [], rows = new Map<Element, { from?: HTMLElement; to?: HTMLElement; n: number }>();
       for (const m of all) {
@@ -90,7 +88,10 @@ export function useCoachMotion() {
       });
       if (!windows.length) gone.forEach(([el, parent]) => leave(el, parent));
       const page = added.map((el) => (el.matches(".cc-page") ? el : el.matches(".cc") ? el.querySelector(":scope > .cc-page") : null)).find((el) => el?.isConnected);
-      if (page) pageIn(page, way);
+      if (!page) return;
+      const now = placeNow(); // measures the page, so only when there is another one
+      pageIn(page, Math.sign(now - place));
+      place = now;
     });
     look.observe(document.body, { childList: true, subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ["aria-current", "aria-selected"] });
     return () => look.disconnect();
