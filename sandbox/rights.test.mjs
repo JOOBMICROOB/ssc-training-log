@@ -100,7 +100,7 @@ describe("plans", () => {
 
 describe("notes", () => {
   it("an athlete never sees private notes; every nutrition coach of theirs does", async () => {
-    const seen = await rows("LENA", "select kind from nutri_notes"); expect(seen.length).toBe(2); expect(seen.every((n) => n.kind === "message")).toBe(true);
+    const seen = await rows("LENA", "select kind from nutri_notes where week is null"); expect(seen.length).toBe(2); expect(seen.every((n) => n.kind === "message")).toBe(true);
     expect((await rows("FOOD", "select 1 from nutri_notes where kind = 'private'")).length).toBe(1);
   });
   it("nobody writes in someone else's name", async () => {

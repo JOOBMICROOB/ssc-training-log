@@ -3,7 +3,7 @@ import { addDays, daysBetween, kcalText, kgText, litres, range, signed, weekStar
 import { logState, maintenance, report, targetOn } from "../../../lib/nutrition/insights";
 import { changeOver } from "../../../lib/nutrition/weight";
 import type { CheckinField } from "../../../lib/nutrition/types";
-import { CHECKIN } from "./checkin";
+import { averageText, CHECKIN } from "./checkin";
 import { longDate, shortDate, useNutri } from "./state";
 import { DayBars, Empty, I, Seg, type Bar } from "./ui";
 
@@ -42,7 +42,7 @@ export function Trends({ onDay }: { onDay: (d: string) => void }) {
     {r.training && r.rest && <div className="n-sec"><div className="n-head"><h2>Training and rest days</h2></div><table className="nu-table n-num"><thead><tr><th /><th>Calories</th><th>Carbs</th></tr></thead><tbody><tr><td>Training days<br /><span className="n-s">{r.training.n}</span></td><td>{kcalText(r.training.kcal)}</td><td>{Math.round(r.training.carbs)} g</td></tr><tr><td>Rest days<br /><span className="n-s">{r.rest.n}</span></td><td>{kcalText(r.rest.kcal)}</td><td>{Math.round(r.rest.carbs)} g</td></tr></tbody></table></div>}
     {(r.weight != null || checks.length > 0) && <div className="n-sec"><div className="n-head"><h2>Next to it</h2></div>
       {r.weight != null && <div className="n-row n-num"><span className="t"><b>Weight</b><span className="n-s">{r.weighIns} weigh-in{r.weighIns === 1 ? "" : "s"}{dW != null ? `, ${signed(dW)} kg ${span === "week" ? "on the week before" : "over this period"}` : ""}</span></span><span className="v">{kgText(r.weight)} kg</span></div>}
-      {checks.map(([k, v]) => <div key={k} className="n-row n-num"><span className="t"><b>{CHECKIN[k]?.name ?? k}</b></span><span className="v">{CHECKIN[k]?.low ? `${kgText(v)} / 5` : `${v > 999 ? kcalText(v) : kgText(v)} ${CHECKIN[k]?.unit ?? ""}`}</span></div>)}</div>}
+      {checks.map(([k, v]) => <div key={k} className="n-row n-num"><span className="t"><b>{CHECKIN[k]?.short ?? CHECKIN[k]?.name ?? k}</b></span><span className="v">{averageText(k, v)}</span></div>)}</div>}
     <div className="n-sec"><div className="n-head"><h2>What you burn, roughly</h2></div>{"kcal" in m ? <><div className="n-big n-num">± {kcalText(m.kcal)} <small style={{ fontSize: 15, fontWeight: 500 }}>kcal a day</small></div><p className="n-s">An estimate from what you ate and what your weight did over {m.days} logged days. Water and salt make it move, so read it as a range of a few hundred.</p></> : <p className="n-lead">This needs four steady weeks. Now: {m.missing}.</p>}</div>
   </>;
 }

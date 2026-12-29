@@ -1,6 +1,6 @@
 import type { Kv } from "./kv";
 import { addDays, localIso } from "./calc";
-import type { CheckinField, DayRow, Entry, Food, Note, Plan, Recipe, Settings, SettingsData } from "./types";
+import type { CheckinField, DayRow, Entry, Food, MealPlan, Note, Plan, Recipe, Session, Settings, SettingsData } from "./types";
 
 /**
  * The athlete's own nutrition data: on the phone first, in the cloud right after.
@@ -16,11 +16,11 @@ import type { CheckinField, DayRow, Entry, Food, Note, Plan, Recipe, Settings, S
  *  - Removing = a row marked `deleted`, so it can't come back from another device.
  *  - After the first load only rows that changed since the last time are read.
  */
-type Tables = { nutri_entries: Entry; nutri_days: DayRow; nutri_recipes: Recipe; nutri_foods: Food; nutri_settings: Settings; nutri_plans: Plan; nutri_notes: Note };
+type Tables = { nutri_entries: Entry; nutri_days: DayRow; nutri_recipes: Recipe; nutri_foods: Food; nutri_settings: Settings; nutri_plans: Plan; nutri_notes: Note; nutri_sessions: Session; nutri_meal_plans: MealPlan };
 export type Table = keyof Tables;
 type AnyRow = { client_at: number; updated_at?: string } & Record<string, unknown>;
 
-const OWN: Table[] = ["nutri_entries", "nutri_days", "nutri_recipes", "nutri_foods", "nutri_settings", "nutri_plans", "nutri_notes"];
+const OWN: Table[] = ["nutri_entries", "nutri_days", "nutri_recipes", "nutri_foods", "nutri_settings", "nutri_plans", "nutri_notes", "nutri_sessions", "nutri_meal_plans"];
 const CONFLICT: Partial<Record<Table, string>> = { nutri_days: "user_id,date", nutri_settings: "user_id" };
 const isObj = (v: unknown): v is Patch => !!v && typeof v === "object" && !Array.isArray(v);
 /** Lay a patch on a row: one level of objects is merged, null inside an object removes that part. */
@@ -113,8 +113,8 @@ export class NutriStore {
   get knownFrom() { return this.from; }
 
   // --- writing ---------------------------------------------------------------
-  put<T extends Table>(t: T, row: Omit<Tables[T], "client_at" | "updated_at">) { this.putAll(t, [row]); }
-  putAll<T extends Table>(t: T, rows: Omit<Tables[T], "client_at" | "updated_at">[]) {
+  put<T extends Table>(t: T, row: Parameters<typeof this.putAll<T>>[1][number]) { this.putAll(t, [row]); }
+  putAll<T extends Table>(t: T, rows: (Tables[T] extends infer R ? (R extends unknown ? Omit<R, "client_at" | "updated_at"> : never) : never)[]) {
     for (const r of rows) {
       const key = keyOf(t, r as Record<string, unknown>);
       // Always newer than what we have, also when this phone's clock runs behind.
@@ -134,7 +134,7 @@ export class NutriStore {
   }
   setSettings(patch: Partial<SettingsData>) { this.patch("nutri_settings", { user_id: this.userId, data: {} }, { data: patch }); }
   /** Water, day type or check-in answers of one day; `null` clears an answer. */
-  setDay(date: string, patch: { water_ml?: number; day_type?: DayRow["day_type"]; checkin?: Partial<Record<CheckinField, number | null>> }) {
+  setDay(date: string, patch: { water_ml?: number; day_type?: DayRow["day_type"]; checkin?: Partial<Record<CheckinField, number | null>> & { supp_note?: string | null } }) {
     this.patch("nutri_days", { user_id: this.userId, date, water_ml: 0, day_type: null, checkin: {} }, patch);
   }
   private saveBox() { void this.kv.set(`${this.userId}:outbox`, [...this.outbox.values()]).catch(() => {}); }

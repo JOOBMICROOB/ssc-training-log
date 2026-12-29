@@ -29,7 +29,7 @@ export function Overview({ clients, onOpen }: { clients: ClientRow[]; onOpen: (a
       <div className="cc-head-row cn-hero">
         <div><h1>Nutrition</h1><p className="cc-sub">Who needs a look comes first. Averages only use days that were really logged.</p></div>
         <div className="cc-stats">
-          {([[rows.length, "Athletes", ""], [logged, "Logged 5+ of 7 days", "good"], [look.length, "Need a look", "look"], [unread, "New messages", "news"]] as const).map(([n, k, t]) => <div key={k} className={`cc-stat${n ? ` ${t}` : ""}`}><span className="cc-stat-k">{k}</span><span className="cc-stat-v">{n}</span></div>)}
+          {([[rows.length, "Athletes", ""], [logged, "Logged 5+ of 7 days", "good"], [look.length, "Need a look", "look"], [unread, "New from athletes", "news"]] as const).map(([n, k, t]) => <div key={k} className={`cc-stat${n ? ` ${t}` : ""}`}><span className="cc-stat-k">{k}</span><span className="cc-stat-v">{n}</span></div>)}
         </div>
       </div>
       <div className="cc-filters">

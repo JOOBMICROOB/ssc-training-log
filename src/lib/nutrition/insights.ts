@@ -52,7 +52,7 @@ export function report(d: AthleteData, from: string, to: string, today: string):
   const weight = mean(weighs.map((w) => w.kg)), prev = mean(before.map((w) => w.kg));
   const checks = all.map((x) => d.days.get(x)?.checkin).filter((c): c is Checkin => !!c && Object.keys(c).length > 0);
   const checkin: Report["checkin"] = {};
-  for (const k of new Set(checks.flatMap((c) => Object.keys(c) as CheckinField[]))) checkin[k] = mean(checks.map((c) => c[k]).filter((v): v is number => v != null))!;
+  for (const k of new Set(checks.flatMap((c) => (Object.keys(c) as (keyof Checkin)[]).filter((x): x is CheckinField => x !== "supp_note")))) checkin[k] = mean(checks.map((c) => c[k]).filter((v): v is number => v != null))!;
   return {
     from, to, days: past.length, counted: full.length, part: past.filter((x) => logState(d.totals.get(x), targetOn(d, x)) === "part").length,
     kcal: avg("kcal"), protein: avg("protein"), carbs: avg("carbs"), fat: avg("fat"), fiber: avg("fiber"),
@@ -88,7 +88,8 @@ export type Flag = { id: string; text: string; weight: number };
  */
 export function flags(d: AthleteData, today: string): Flag[] {
   const out: Flag[] = [], add = (id: string, weight: number, text: string) => out.push({ id, weight, text });
-  const unread = (d.notes ?? []).filter((n) => n.from_athlete && !n.seen_at && !n.deleted).length;
+  const fresh = (d.notes ?? []).filter((n) => n.from_athlete && !n.seen_at && !n.deleted), unread = fresh.filter((n) => !n.week).length;
+  if (fresh.length > unread) add("week", 88, "Note for the week");
   if (unread) add("message", 90, unread === 1 ? "New message" : `${unread} new messages`);
 
   const plan = planOn(d.plans, today);

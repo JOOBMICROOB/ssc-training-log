@@ -85,6 +85,10 @@ athletes are Dutch.
 - Weigh-ins stay in `bwEntries`: never store weight in a `nutri_*` table.
 - One product, many barcodes (can, bottle, Christmas edition): `barcode` + `other_barcodes` (0022);
   use `codesOf` / `withCodes`, never compare `barcode` alone. Different flavours or recipes stay apart.
+- Two kinds of plan: `nutri_plans` = daily targets, `nutri_meal_plans` = the versions with meals (0023).
+  Logging a plan meal makes ordinary diary lines with `plan_meal`; never copy plans into recipes.
+- Check-ins, endurance and sweat tests: only a coach switches them on (`checkin_on`, enforced by the
+  database). Evening weight is a check-in answer, the one exception to the `bwEntries` rule.
 - Diary lines keep a copy of the food's values; calories come from the label, never from 4/4/9.
 - Local test version with its own database and fictional accounts: `npm run sandbox` (5174),
   `sandbox:reset` (fresh data), `sandbox:pwa` (built app, 5175). Never real names in `sandbox/`.

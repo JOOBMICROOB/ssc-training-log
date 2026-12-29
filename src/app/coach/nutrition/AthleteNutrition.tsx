@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { addDays, amountText, daysBetween, fineText, itemNutrients, kcalText, kgText, litres, nextPlan, NUTRIENT_KEYS, NUTRIENT_LABEL, planOn, range, signed, sum, uid, weekStart } from "../../../lib/nutrition/calc";
 import { flags, logState, maintenance, report, targetOn, typeOn, weekText } from "../../../lib/nutrition/insights";
-import { DAY_TYPE_LABEL, DEFAULT_MEALS, phaseLabel, type CheckinField, type DayType, type Entry, type Note, type Plan, type Targets } from "../../../lib/nutrition/types";
+import { DAY_TYPE_LABEL, DEFAULT_MEALS, phaseLabel, type DayType, type Entry, type Note, type Plan, type Targets } from "../../../lib/nutrition/types";
+import { slotName } from "../../../lib/nutrition/mealPlans";
 import { avg7, changeOver, classOutlook, trendSeries, weeklyAverages, weeklyRate } from "../../../lib/nutrition/weight";
 import { meetCountdown } from "../../../lib/data/meets";
 import { notifyAthlete } from "../../../lib/auth/coachAuth";
-import { CHECKIN } from "../../athlete/nutrition/checkin";
 import { DayBars, TrendChart, mealLook, type Bar, type Mark, type Tone } from "../../athlete/nutrition/ui";
 import { showToast } from "../../athlete/toast";
 import { Avatar } from "../Avatar";
 import type { ClientRow } from "../coachData";
 import { Icon } from "../Icon";
+import { CheckinPanel, WeekNotes } from "./CheckinPanel";
+import { MealPlansPanel } from "./MealPlans";
 import { PlanEditor } from "./PlanEditor";
 import { From, Tabs, day, longDay, today as now, useCoach, viewOf, type View } from "./shared";
 
@@ -23,7 +25,7 @@ export function AthleteNutrition({ client }: { client: ClientRow }) {
   const c = useCoach(), v = c.snapshot(), today = now(), it = useMemo(() => viewOf(c, client), [c, v, client]);
   useEffect(() => { if (it) void c.open(it.userId); }, [it?.userId]);
   if (!it) return <div className="cc-page"><p className="cc-sub">This athlete has no account in the cloud yet.</p></div>;
-  const plan = planOn(it.data.plans, today), list = flags(it.data, today).filter((f) => f.id !== "message");
+  const plan = planOn(it.data.plans, today), list = flags(it.data, today).filter((f) => f.id !== "message" && f.id !== "week");
   return (
     <div className="cc-page">
       <div className="cc-head-row cn-hero">
@@ -31,8 +33,8 @@ export function AthleteNutrition({ client }: { client: ClientRow }) {
         {list.length > 0 && <div className="cn-flags">{list.slice(0, 4).map((f) => <span key={f.id} className={`cn-flag${f.weight >= 95 ? " hot" : f.weight >= 50 ? " mid" : ""}`}>{f.text}</span>)}</div>}
       </div>
       <div className="cn-page">
-        <div className="cn-main"><Intake v={it} /><WeightPanel v={it} /></div>
-        <div className="cn-side"><PlanPanel v={it} /><NotesPanel v={it} /></div>
+        <div className="cn-main"><Intake v={it} /><CheckinPanel v={it} /><WeightPanel v={it} /></div>
+        <div className="cn-side"><WeekNotes v={it} /><PlanPanel v={it} /><MealPlansPanel v={it} /><NotesPanel v={it} /></div>
       </div>
     </div>
   );
@@ -55,7 +57,7 @@ function Intake({ v }: { v: View }) {
   useEffect(() => { if (open < from || open > to) setOpen([...days].reverse().find((d) => d <= today && v.person.totals.get(d)?.items) ?? (to < today ? to : today)); }, [from, to]);
   useEffect(() => { const s = weekStart(open, so); void c.lines(v.userId, s, addDays(s, 6)); }, [open, v.userId, so]);
   const copy = () => { void navigator.clipboard?.writeText(`${v.client.name}, ${name.toLowerCase()}\n${text.join("\n")}`).then(() => showToast("Report copied")).catch(() => showToast("Copying isn't allowed here")); };
-  const checks = [...new Set(days.flatMap((d) => Object.keys(v.person.days.get(d)?.checkin ?? {})))] as CheckinField[], early = from < v.person.from;
+  const early = from < v.person.from;
   return <>
     <section className="cn-card">
       <div className="cn-between"><div className="cn-h"><h2>Intake</h2><From who="athlete" /></div><Tabs label="Period" value={span} options={[["week", "Week"], ["4weeks", "4 weeks"], ...(blocks.length ? [["block", "Block"] as [Span, string]] : [])]} onPick={(s) => { setSpan(s); setBack(0); }} /></div>
@@ -64,26 +66,18 @@ function Intake({ v }: { v: View }) {
       {early && <p className="cc-cell-s">Older than six months isn't loaded here.</p>}
       <div className="cn-split">
         <table className="cn-table n-num"><thead><tr><th>Average a day</th><th>Eaten</th><th>Target</th></tr></thead><tbody>
-          {([["Calories", r.kcal, r.target?.kcal, "", "kcal"], ["Protein", r.protein, r.target?.protein, " g", "protein"], ["Carbs", r.carbs, r.target?.carbs, " g", "carbs"], ["Fat", r.fat, r.target?.fat, " g", "fat"], ["Fibre", r.fiber, null, " g", null]] as const).map(([k, a, t, u, w]) => <tr key={k}><td>{w ? <Key t={w} /> : <i className="cn-key" aria-hidden="true" />}{k}</td><td><b>{a == null ? "—" : `${kcalText(a)}${u}`}</b></td><td>{t ? `${kcalText(t)}${u}` : "—"}</td></tr>)}
+          {([["Calories", r.kcal, r.target?.kcal, "", "kcal"], ["Protein", r.protein, r.target?.protein, " g", "protein"], ["Carbs", r.carbs, r.target?.carbs, " g", "carbs"], ["Fat", r.fat, r.target?.fat, " g", "fat"], ["Fiber", r.fiber, null, " g", null]] as const).map(([k, a, t, u, w]) => <tr key={k}><td>{w ? <Key t={w} /> : <i className="cn-key" aria-hidden="true" />}{k}</td><td><b>{a == null ? "—" : `${kcalText(a)}${u}`}</b></td><td>{t ? `${kcalText(t)}${u}` : "—"}</td></tr>)}
           <tr><td><Key t="water" />Water</td><td><b>{r.water ? litres(Math.round(r.water / 50) * 50) : "—"}</b></td><td>{r.target?.water ? litres(Math.round(r.target.water / 50) * 50) : "—"}</td></tr>
         </tbody></table>
         <div><div className="cn-between"><b className="cn-k">In words</b><button className="cc-xbtn" onClick={copy}><Icon name="copy" className="sm" />Copy</button></div>{text.map((x) => <p key={x} className="cn-say">{x}</p>)}</div>
       </div>
-      {checks.length > 0 && <Checkins v={v} days={span === "week" ? days : days.filter((d) => d <= today).slice(-7)} fields={(Object.keys(CHECKIN) as CheckinField[]).filter((f) => checks.includes(f))} avg={r.checkin} />}
     </section>
     <Diary v={v} date={open} onDate={setOpen} />
   </>;
 }
-function Checkins({ v, days, fields, avg }: { v: View; days: string[]; fields: CheckinField[]; avg: Partial<Record<CheckinField, number>> }) {
-  const show = (f: CheckinField, x: number) => (CHECKIN[f].low ? String(x) : x > 999 ? kcalText(x) : fineText(x));
-  return <div className="cn-checks"><b className="cn-k">Check-ins</b><span className="cc-cell-s"> From 1 to 5 as the athlete felt it. Not a medical check.</span><div className="cn-scroll"><table className="cn-table n-num"><thead><tr><th />{days.map((d) => <th key={d}>{day(d, { weekday: "short" })}</th>)}<th>Average</th></tr></thead><tbody>
-    {fields.map((f) => <tr key={f}><td>{CHECKIN[f].name}</td>{days.map((d) => { const x = v.person.days.get(d)?.checkin?.[f]; return <td key={d} className={x == null ? "none" : ""}>{x == null ? "·" : show(f, +x)}</td>; })}<td><b>{avg[f] == null ? "—" : CHECKIN[f].low ? kgText(avg[f]!) : show(f, avg[f]!)}</b></td></tr>)}
-  </tbody></table></div></div>;
-}
-
 function Diary({ v, date, onDate }: { v: View; date: string; onDate: (d: string) => void }) {
   const today = now(), list = v.person.entries.get(date), slots = v.person.settings.meals?.length ? v.person.settings.meals : DEFAULT_MEALS, target = targetOn(v.data, date), type = typeOn(v.data, date), d = v.person.days.get(date), [more, setMore] = useState(false);
-  const meals = [...slots, ...[...new Set((list ?? []).map((e) => e.meal))].filter((m) => !slots.some((s) => s.id === m)).map((id) => ({ id, name: DEFAULT_MEALS.find((m) => m.id === id)?.name ?? "Other" }))].map((m) => ({ ...m, items: (list ?? []).filter((e) => e.meal === m.id).sort((a, b) => a.sort - b.sort) })).filter((m) => m.items.length);
+  const meals = [...slots, ...[...new Set((list ?? []).map((e) => e.meal))].filter((m) => !slots.some((s) => s.id === m)).map((id) => ({ id, name: slotName(id, DEFAULT_MEALS, v.person.mealPlans) ?? "Other" }))].map((m) => ({ ...m, items: (list ?? []).filter((e) => e.meal === m.id).sort((a, b) => a.sort - b.sort) })).filter((m) => m.items.length);
   const all = sum(list ?? []), line = (n: ReturnType<typeof sum>) => <><td>{kcalText(n.kcal)}</td><td>{fineText(n.protein)}</td><td>{fineText(n.carbs)}</td><td>{fineText(n.fat)}</td></>;
   return (
     <section className="cn-card">
@@ -91,7 +85,7 @@ function Diary({ v, date, onDate }: { v: View; date: string; onDate: (d: string)
       <p className="cc-cell-s">{[type ? DAY_TYPE_LABEL[type] + (d?.day_type ? ", chosen by the athlete" : "") : "", d?.water_ml ? `${litres(+d.water_ml)} water` : "No water logged", v.data.weights.find((w) => w.date === date) ? `${kgText(v.data.weights.find((w) => w.date === date)!.kg)} kg on the scale` : ""].filter(Boolean).join(" · ")}</p>
       {!list ? <p className="cn-say">Loading…</p> : !list.length ? <p className="cn-say">Nothing logged on this day.</p> : <>
         <div className="cn-scroll"><table className="cn-table cn-diary n-num"><thead><tr><th>Food</th><th><Key t="kcal" />kcal</th><th><Key t="protein" />Protein</th><th><Key t="carbs" />Carbs</th><th><Key t="fat" />Fat</th></tr></thead>
-          {meals.map((m) => <tbody key={m.id}><tr className="meal"><td><span className="cn-meal"><span className={`c-ic c-${mealLook(m.id)[1]}`}><Icon name={mealLook(m.id)[0]} /></span>{m.name}</span></td>{line(sum(m.items))}</tr>{m.items.map((e: Entry) => <tr key={e.id}><td>{e.name}<span className="cc-cell-s">{e.brand ? `${e.brand}, ` : ""}{amountText(e)}</span></td>{line(itemNutrients(e))}</tr>)}</tbody>)}
+          {meals.map((m) => <tbody key={m.id}><tr className="meal"><td><span className="cn-meal"><span className={`c-ic c-${mealLook(m.id)[1]}`}><Icon name={mealLook(m.id)[0]} /></span>{m.name}</span></td>{line(sum(m.items))}</tr>{m.items.map((e: Entry) => <tr key={e.id}><td>{e.name}{e.plan_meal && <span className="cn-frompl">Plan</span>}<span className="cc-cell-s">{e.brand ? `${e.brand}, ` : ""}{amountText(e)}</span></td>{line(itemNutrients(e))}</tr>)}</tbody>)}
           <tfoot><tr><td>Total</td>{line(all)}</tr>{target && <tr className="tgt"><td>Target</td><td>{kcalText(target.kcal)}</td><td>{Math.round(target.protein)}</td><td>{Math.round(target.carbs)}</td><td>{Math.round(target.fat)}</td></tr>}</tfoot></table></div>
         <button className="cn-link" onClick={() => setMore(!more)}>{more ? "Hide other nutrients" : "Other nutrients"}</button>
         {more && <p className="cn-say n-num">{NUTRIENT_KEYS.slice(4).map((k) => `${NUTRIENT_LABEL[k]} ${fineText(all[k] ?? 0)} g`).join(" · ")}. A product without these on its label counts as zero.</p>}
@@ -140,7 +134,7 @@ function PlanPanel({ v }: { v: View }) {
   const Card = ({ p, title }: { p: Plan; title: string }) => <div className="cn-plan"><div className="cn-between"><b>{title}</b><span className="cn-tag">{phaseLabel(p.phase)}</span></div><p className="cc-cell-s">{p.label ? `${p.label}, from` : "From"} {longDay(p.valid_from)}{p.goal?.kg ? `, goal ${kgText(+p.goal.kg)} kg${p.goal.by ? ` by ${day(p.goal.by)}` : ""}` : ""}</p><PlanTable p={p} />{p.targets.base.water > 0 && <p className="cc-cell-s n-num">Water {litres(+p.targets.base.water)}</p>}{p.message && <p className="cn-say">{p.message}</p>}{fresh(p) && <div className="cn-acts"><button className="cc-xbtn" onClick={() => setEdit(p)}>Change</button><button className="cc-xbtn" onClick={() => void remove(p)}>Remove</button></div>}</div>;
   return (
     <section className="cc-panel">
-      <div className="cn-h"><h2>Plan</h2><From who="coach" /></div>
+      <div className="cn-h"><h2>Daily targets</h2><From who="coach" /></div>
       {plan ? <Card p={plan} title="Now" /> : <p className="cn-say">No plan yet. Without one the athlete can log, but has no targets.</p>}
       {next && <Card p={next} title="Next" />}
       <button className="cc-mini cc-mini-solid cn-full" onClick={() => setEdit("new")}>{v.data.plans.length ? "New plan" : "Make the first plan"}</button>
@@ -153,7 +147,7 @@ function PlanPanel({ v }: { v: View }) {
 /* ---------------------------------------------------------------------- notes --- */
 function NotesPanel({ v }: { v: View }) {
   const c = useCoach(), [tab, setTab] = useState<"message" | "private">("message"), [text, setText] = useState(""), [busy, setBusy] = useState(false), box = useRef<HTMLDivElement>(null);
-  const list = v.person.notes.filter((n) => n.kind === tab).sort((a, b) => a.created_at.localeCompare(b.created_at)), un = v.person.notes.filter((n) => n.from_athlete && !n.seen_at).length;
+  const list = v.person.notes.filter((n) => n.kind === tab && !n.week).sort((a, b) => a.created_at.localeCompare(b.created_at)), un = v.person.notes.filter((n) => n.from_athlete && !n.seen_at).length;
   useEffect(() => { if (tab === "message" && un) void c.seen(v.userId); }, [un, tab, v.userId]);
   useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight; }, [list.length, tab]);
   const send = async () => {

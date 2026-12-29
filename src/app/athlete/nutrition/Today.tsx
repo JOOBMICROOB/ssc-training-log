@@ -1,25 +1,27 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { addDays, amountText, fineText, itemNutrients, kcalText, kgText, litres, NUTRIENT_KEYS, NUTRIENT_LABEL, range, sum, uid, weekStart } from "../../../lib/nutrition/calc";
+import { addDays, amountText, fineText, itemNutrients, kcalText, kgText, litres, range, sum, uid, weekStart } from "../../../lib/nutrition/calc";
 import { logState } from "../../../lib/nutrition/insights";
+import { offered, planItems } from "../../../lib/nutrition/mealPlans";
 import { itemOf, lastMeal } from "../../../lib/nutrition/suggest";
-import { DAY_TYPE_LABEL, type DayType, type Entry, type MealSlot } from "../../../lib/nutrition/types";
+import { DAY_TYPE_LABEL, type DayType, type Entry, type MealSlot, type Nutrients, type Targets } from "../../../lib/nutrition/types";
 import { avg7 } from "../../../lib/nutrition/weight";
 import { AddFood } from "./AddFood";
-import { CheckinSheet, WeighSheet } from "./DaySheets";
+import { answered } from "./checkin";
+import { WeighSheet } from "./DaySheets";
 import { AmountSheet } from "./FoodSheets";
-import { checkinFields, dayFacts, dayName, longDate, mealsOf, shortDate, useNutri } from "./state";
+import { dayFacts, dayName, longDate, mealsOf, shortDate, useNutri } from "./state";
 import { Count, I, MacroLine, Num, Sheet, SheetHead, mealLook, sparks, Tile } from "./ui";
 
 
 /** The day: what is left, what was eaten, and one tap to add something. */
-export function Today({ date, setDate, onCoach, onWeight }: { date: string; setDate: (d: string) => void; onCoach: () => void; onWeight: () => void }) {
+export function Today({ date, setDate, onMessages, onWeight, onCheckin }: { date: string; setDate: (d: string) => void; onMessages: () => void; onWeight: () => void; onCheckin: () => void }) {
   const n = useNutri(), { store, today } = n;
   const list = n.byDay.get(date) ?? [], day = n.data.days.get(date), { type, target, plan } = dayFacts(n, date), eaten = useMemo(() => sum(list), [list]);
-  const [adding, setAdding] = useState<MealSlot | null>(null), [edit, setEdit] = useState<Entry | null>(null), [menu, setMenu] = useState<MealSlot | "day" | null>(null), [cal, setCal] = useState(false), [types, setTypes] = useState(false), [weigh, setWeigh] = useState(false), [check, setCheck] = useState(false), [water, setWater] = useState(false), [more, setMore] = useState(false);
+  const [adding, setAdding] = useState<MealSlot | null>(null), [edit, setEdit] = useState<Entry | null>(null), [menu, setMenu] = useState<MealSlot | "day" | null>(null), [cal, setCal] = useState(false), [types, setTypes] = useState(false), [weigh, setWeigh] = useState(false), [water, setWater] = useState(false), [more, setMore] = useState(false);
   useEffect(() => { void store.ensureFrom(addDays(date, -14)); }, [date]);
   const unread = store.all("nutri_notes").filter((m) => !m.deleted && !m.from_athlete && !m.seen_at);
   const left = target ? target.kcal - eaten.kcal : null, pct = target ? Math.min(1, eaten.kcal / target.kcal) : 0, C = 2 * Math.PI * 45;
-  const w = n.data.weights, avg = avg7(w, date), wToday = w.find((x) => x.date === date), ml = day?.water_ml ?? 0, checkin = day?.checkin ?? {}, answered = Object.keys(checkin).length;
+  const w = n.data.weights, avg = avg7(w, date), wToday = w.find((x) => x.date === date), ml = day?.water_ml ?? 0, filled = answered(day?.checkin ?? {});
   const waterBox = useRef<HTMLDivElement>(null), hero = useRef<HTMLElement>(null), goal = target?.water ?? 0;
   const setMl = (x: number) => { const to = Math.max(0, Math.min(20000, x)); if (goal && ml < goal && to >= goal) sparks(waterBox.current); store.setDay(date, { water_ml: to }); };
   // Protein reached by something added just now (not by opening the day or a sync): a small reward.
@@ -37,18 +39,18 @@ export function Today({ date, setDate, onCoach, onWeight }: { date: string; setD
     </div>
     <WeekStrip date={date} setDate={setDate} />
 
-    {unread.length > 0 && <button className="n-row box" style={{ marginBottom: 18 }} onClick={onCoach}><Tile n="note" tone="blue" /><span className="t"><b>{unread.length === 1 ? "Message" : `${unread.length} messages`} from {unread[unread.length - 1].author_name.split(" ")[0] || "your coach"}</b><span className="n-s" style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{unread[unread.length - 1].text}</span></span><I n="go" cls="go" /></button>}
+    {unread.length > 0 && <button className="n-row box" style={{ marginBottom: 18 }} onClick={onMessages}><Tile n="note" tone="blue" /><span className="t"><b>{unread.length === 1 ? "Message" : `${unread.length} messages`} from {unread[unread.length - 1].author_name.split(" ")[0] || "your coach"}</b><span className="n-s" style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{unread[unread.length - 1].text}</span></span><I n="go" cls="go" /></button>}
 
     <section className="nu-hero" ref={hero} aria-label="Today's numbers">
-      <div className="nu-main">
+      <button className="nu-main" aria-label={`${target ? `${kcalText(Math.abs(left!))} kcal ${left! >= 0 ? "left" : "over"}` : `${kcalText(eaten.kcal)} kcal eaten`}, more nutrients`} onClick={() => setMore(true)}>
         <div className="n-ring" role="img" aria-label={target ? `${kcalText(eaten.kcal)} of ${kcalText(target.kcal)} kcal` : `${kcalText(eaten.kcal)} kcal`}>
           <svg viewBox="0 0 100 100" fill="none" strokeWidth="10" strokeLinecap="round"><circle cx="50" cy="50" r="45" stroke="rgba(255,255,255,.13)" />{pct > 0.004 && <circle cx="50" cy="50" r="45" stroke="var(--h-green)" strokeDasharray={`${C * pct} ${C}`} style={{ transition: "stroke-dasharray .6s var(--n-ease)" }} />}</svg>
           <b className="n-num"><Count key={date} value={left == null ? eaten.kcal : Math.abs(left)} fmt={kcalText} /><small>{left == null ? "kcal eaten" : left >= 0 ? "kcal left" : "kcal over"}</small></b>
         </div>
         <div className="nu-macros"><MacroLine tick tone="blue" name="Protein" value={eaten.protein} target={target?.protein ?? null} /><MacroLine tone="gold" name="Carbs" value={eaten.carbs} target={target?.carbs ?? null} /><MacroLine tone="violet" name="Fat" value={eaten.fat} target={target?.fat ?? null} /></div>
-      </div>
+      </button>
       <div className="n-between" style={{ marginTop: 14, minHeight: 36 }}>
-        <span className="n-s n-num">{target ? `${kcalText(eaten.kcal)} eaten of ${kcalText(target.kcal)}` : "Your coach hasn't set targets yet"}</span>
+        <button className="nu-more n-s n-num" onClick={() => setMore(true)}>{target ? `${kcalText(eaten.kcal)} eaten of ${kcalText(target.kcal)}` : "More nutrients"}<I n="go" /></button>
         {plan && (type || Object.keys(plan.targets).length > 1) ? <button className="nu-type" onClick={() => setTypes(true)}>{type ? DAY_TYPE_LABEL[type] : "Kind of day"}<I n="down" /></button> : null}
       </div>
     </section>
@@ -60,10 +62,7 @@ export function Today({ date, setDate, onCoach, onWeight }: { date: string; setD
       <div className="n-tot c-cyan nu-glass" ref={waterBox}><i className="lvl" aria-hidden="true" style={{ transform: `translateY(${100 - (goal ? Math.min(1, ml / goal) : Math.min(1, ml / 2500)) * 100}%)` }} /><button style={{ textAlign: "left", width: "100%" }} aria-label="Set the amount of water" onClick={() => setWater(true)}><span className="n-s">Water{goal > 0 && ml >= goal && <I n="check" sm />}</span><b style={{ fontSize: 20, display: "block" }}>{litres(ml)}{target?.water ? <small className="n-s" style={{ fontWeight: 400 }}> / {litres(target.water)}</small> : null}</b></button><div className="nu-water"><button aria-label="250 ml less" disabled={!ml} onClick={() => setMl(ml - 250)}>−</button><button aria-label="250 ml more" onClick={() => setMl(ml + 250)}>+ 250 ml</button></div></div>
     </div>
     {!wToday && date <= today && <button className="n-btn q" style={{ marginTop: 12 }} onClick={() => setWeigh(true)}>Log weight</button>}
-    {checkinFields(n.settings).length > 0 && date <= today && <button className="n-row box" style={{ marginTop: 14 }} onClick={() => setCheck(true)}><Tile n={answered ? "check" : "care"} tone={answered ? "green" : "coral"} /><span className="t"><b>Daily check-in</b><span className="n-s">{answered ? "Filled in, tap to change" : "Sleep, energy, recovery. Ten seconds, optional"}</span></span><I n="go" cls="go" /></button>}
-
-    {list.length > 0 && <div className="n-sec"><button className="n-row" onClick={() => setMore(!more)} aria-expanded={more}><span className="t"><b>More nutrients</b></span><I n="down" cls="go" /></button>
-      {more && <div className="n-num">{NUTRIENT_KEYS.slice(4).map((k) => { const known = list.filter((e) => e.nutrients[k] != null).length; return <div key={k} className="n-between" style={{ minHeight: 40 }}><span>{NUTRIENT_LABEL[k]}{known < list.length && known > 0 && <span className="n-s"> known for {known} of {list.length}</span>}</span><b style={{ fontWeight: 600 }}>{known ? `${fineText(eaten[k] ?? 0)} g` : "—"}</b></div>; })}</div>}</div>}
+    {n.checkinOn && date <= today && <button className="n-row box" style={{ marginTop: 14 }} onClick={onCheckin}><Tile n={filled ? "check" : "care"} tone={filled ? "green" : "coral"} /><span className="t"><b>Daily check-in</b><span className="n-s">{filled ? "Filled in, tap to change" : "How was your day?"}</span></span><I n="go" cls="go" /></button>}
 
     {adding && <AddFood date={date} meal={adding} onClose={() => setAdding(null)} />}
     {edit && <EditEntry e={edit} onClose={() => setEdit(null)} />}
@@ -72,9 +71,25 @@ export function Today({ date, setDate, onCoach, onWeight }: { date: string; setD
     {cal && <MonthSheet date={date} onPick={setDate} onClose={() => setCal(false)} />}
     {types && <TypeSheet date={date} now={type} own={day?.day_type ?? null} onClose={() => setTypes(false)} />}
     {weigh && <WeighSheet date={date} onClose={() => setWeigh(false)} />}
-    {check && <CheckinSheet date={date} onClose={() => setCheck(false)} />}
+    {more && <NutrientsSheet eaten={eaten} list={list} target={target} onClose={() => setMore(false)} />}
     {water && <WaterSheet ml={ml} target={target?.water ?? null} onSave={setMl} onClose={() => setWater(false)} />}
   </>;
+}
+
+/** Tap on the calories: every number of the day, next to its target where the coach set one. */
+function NutrientsSheet({ eaten, list, target, onClose }: { eaten: Nutrients; list: Entry[]; target: Targets | null; onClose: () => void }) {
+  // Labels give salt; sodium is 40% of it (EU 1169/2011: salt = sodium x 2.5).
+  const rows: [string, keyof Nutrients & string, number, string, number | null, string][] = [["Calories", "kcal", 1, "kcal", target?.kcal ?? null, "green"], ["Protein", "protein", 1, "g", target?.protein ?? null, "blue"], ["Carbohydrates", "carbs", 1, "g", target?.carbs ?? null, "gold"], ["Fat", "fat", 1, "g", target?.fat ?? null, "violet"], ["Fiber", "fiber", 1, "g", null, ""], ["Sugar", "sugars", 1, "g", null, ""], ["Saturated Fat", "sat_fat", 1, "g", null, ""], ["Sodium", "salt", 400, "mg", null, ""]];
+  const known = (k: string) => list.filter((e) => e.nutrients[k] != null).length, gaps = list.length > 0 && rows.some(([, k]) => known(k) < list.length);
+  return (
+    <Sheet label="More nutrients" onClose={onClose}>{(close) => <>
+      <SheetHead title="More nutrients" sub={list.length ? undefined : "Nothing logged on this day yet"} onClose={() => close()} />
+      <div className="n-num" style={{ marginTop: 10 }}>{rows.map(([name, k, times, unit, goal, tone]) => { const v = (eaten[k] ?? 0) * times, show = (x: number) => (unit === "g" && goal == null ? fineText(x) : kcalText(x)), left = goal == null ? 0 : goal - v; return (
+        <div key={k} className={`nu-nut${tone ? ` c-${tone}` : ""}`}><div className="n-between"><span>{name}{list.length > 0 && known(k) < list.length && <span className="n-s"> from {known(k)} of {list.length} foods</span>}</span><b>{list.length && !known(k) ? "—" : <>{show(v)}{goal != null && <small> / {kcalText(goal)}</small>} <small>{unit}</small></>}</b></div>
+          {goal != null && <><span className="n-track"><i style={{ width: `${Math.min(100, (v / Math.max(1, goal)) * 100)}%` }} /></span><span className="n-s">{kcalText(Math.abs(left))} {unit} {left >= 0 ? "left" : "over"}</span></>}</div>); })}</div>
+      {gaps && <p className="n-s" style={{ marginTop: 12 }}>Not every label lists everything, so the real amount can be higher.</p>}
+    </>}</Sheet>
+  );
 }
 
 function WeekStrip({ date, setDate }: { date: string; setDate: (d: string) => void }) {
@@ -92,13 +107,14 @@ function WeekStrip({ date, setDate }: { date: string; setDate: (d: string) => vo
 
 function Meal({ m, list, date, onAdd, onEdit, onMenu }: { m: MealSlot; list: Entry[]; date: string; onAdd: () => void; onEdit: (e: Entry) => void; onMenu: () => void }) {
   const [ic, tone] = mealLook(m.id);
-  const n = useNutri(), t = sum(list), before = useMemo(() => (list.length ? null : lastMeal(n.entries, m.id, date)), [list.length, n.entries, m.id, date]);
+  const n = useNutri(), t = sum(list), plan = offered(n.mealPlan, m.id, n.own, n.byDay.get(date) ?? []), before = useMemo(() => (list.length ? null : lastMeal(n.entries, m.id, date)), [list.length, n.entries, m.id, date]);
   return (
     <section className={`nu-meal c-${tone}`} aria-label={m.name}>
       <div className="n-head"><Tile n={ic} tone={tone} /><button className="ti" onClick={list.length ? onMenu : onAdd}><h2>{m.name}</h2>{list.length > 0 && <span className="n-s n-num">{kcalText(t.kcal)} kcal · {Math.round(t.protein)} g protein</span>}</button>
         {list.length > 0 && <button className="n-round sm" style={{ background: "none" }} aria-label={`More for ${m.name}`} onClick={onMenu}><I n="more" /></button>}<button className="n-round sm nu-plus" aria-label={`Add to ${m.name}`} onClick={onAdd}><I n="plus" /></button></div>
       {list.map((e) => <button key={e.id} className={`n-row sm${Date.now() - e.sort < 1500 ? " new" : ""}`} onClick={() => onEdit(e)}><span className="t"><b>{e.name}</b><span className="n-s n-num">{amountText(e)}</span></span><span className="v n-num">{kcalText(itemNutrients(e).kcal)}</span></button>)}
-      {before && <button className="nu-copy" onClick={() => n.add(before.items.map(itemOf), date, m.id)}><I n="copy" /><span>Same as {before.date === addDays(date, -1) ? "yesterday" : shortDate(before.date)} <span className="n-s n-num">{kcalText(sum(before.items).kcal)} kcal</span></span></button>}
+      {plan.map((p) => <button key={p.id} className="nu-copy" onClick={() => n.add(planItems(p), date, m.id)}><I n="note" /><span>{p.name === m.name ? "From your plan" : p.name} <span className="n-s n-num">{p.name === m.name ? "" : "from your plan, "}{kcalText(sum(p.items).kcal)} kcal</span></span></button>)}
+      {before && !plan.length && <button className="nu-copy" onClick={() => n.add(before.items.map(itemOf), date, m.id)}><I n="copy" /><span>Same as {before.date === addDays(date, -1) ? "yesterday" : shortDate(before.date)} <span className="n-s n-num">{kcalText(sum(before.items).kcal)} kcal</span></span></button>}
     </section>
   );
 }

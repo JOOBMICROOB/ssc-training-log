@@ -1,8 +1,9 @@
 import type { Kv } from "./kv";
 import { addDays, localIso } from "./calc";
+import { sortPlans } from "./mealPlans";
 import { SharedFoods } from "./sharedFoods";
 import { fetchAll, type Sb } from "./store";
-import type { DayRow, DayTotals, Entry, Food, Note, Plan, SettingsData } from "./types";
+import type { DayRow, DayTotals, Entry, Food, MealPlan, Note, Plan, Session, SettingsData } from "./types";
 
 /**
  * The coach's side of Nutrition. Reads little and keeps it in memory (never on the
@@ -15,15 +16,16 @@ import type { DayRow, DayTotals, Entry, Food, Note, Plan, SettingsData } from ".
 export type Person = {
   plans: Plan[]; totals: Map<string, DayTotals>; days: Map<string, DayRow>; notes: Note[];
   settings: SettingsData; entries: Map<string, Entry[]>;
+  checkinOn: boolean | null; sessions: Session[]; mealPlans: MealPlan[]; // read when the athlete is opened; null = not yet
   from: string; // how far back totals and days are complete
 };
-const blank = (from: string): Person => ({ plans: [], totals: new Map(), days: new Map(), notes: [], settings: {}, entries: new Map(), from });
+const blank = (from: string): Person => ({ plans: [], totals: new Map(), days: new Map(), notes: [], settings: {}, entries: new Map(), checkinOn: null, sessions: [], mealPlans: [], from });
 export const OVERVIEW_DAYS = 35;
 export const PERSON_DAYS = 182;
 const FRESH_MS = 3 * 60_000, CHUNK = 7; // a week at a time, so the 1000-row limit is never near
 
 const num = (r: DayTotals): DayTotals => ({ ...r, items: +r.items, kcal: +r.kcal, protein: +r.protein, carbs: +r.carbs, fat: +r.fat, fiber: +r.fiber });
-const friendly = (m: string) => (/nutri_foods.*barcode|duplicate key/i.test(m) ? "Another active product already has this barcode." : /already ran/.test(m) ? "This plan already ran. Start a new one instead." : /starts today or later/.test(m) ? "A plan starts today or later." : /row-level security/i.test(m) ? "Your account may not change this." : /fetch|network/i.test(m) ? "No connection. Nothing was saved." : m);
+const friendly = (m: string) => (/nutri_foods.*barcode|duplicate key/i.test(m) ? "Another active product already has this barcode." : /already ran/.test(m) ? "This plan already ran. Start a new one instead." : /starts today or later/.test(m) ? "A plan starts today or later." : /row-level security|not allowed to change/i.test(m) ? "Your account may not change this." : /fetch|network/i.test(m) ? "No connection. Nothing was saved." : m);
 
 export class CoachNutri {
   private people = new Map<string, Person>();
@@ -90,16 +92,20 @@ export class CoachNutri {
     this.opened.set(userId, Date.now());
     const today = localIso(), from = addDays(today, -PERSON_DAYS);
     try {
-      const [totals, days, notes, settings] = await Promise.all([
+      const [totals, days, notes, settings, sessions, mealPlans] = await Promise.all([
         this.totals(from, addDays(today, 1), userId),
         fetchAll<DayRow>(() => this.sb.from("nutri_days").select("*").eq("user_id", userId).gte("date", from), "date", "user_id"),
         fetchAll<Note>(() => this.sb.from("nutri_notes").select("*").eq("user_id", userId)),
         this.sb.from("nutri_settings").select("*").eq("user_id", userId),
+        fetchAll<Session>(() => this.sb.from("nutri_sessions").select("*").eq("user_id", userId).gte("date", from)),
+        fetchAll<MealPlan>(() => this.sb.from("nutri_meal_plans").select("*").eq("user_id", userId)),
       ]);
+      if (settings.error) throw new Error(settings.error.message);
       const p = this.touch(userId, from);
       p.totals = new Map(totals.map((t) => [t.date, t])); p.days = new Map(days.map((d) => [d.date, d]));
       p.notes = notes.filter((x) => !x.deleted); p.from = from;
-      p.settings = (settings.data?.[0]?.data as SettingsData | undefined) ?? {};
+      p.settings = (settings.data?.[0]?.data as SettingsData | undefined) ?? {}; p.checkinOn = !!settings.data?.[0]?.checkin_on;
+      p.sessions = sessions.filter((x) => !x.deleted); p.mealPlans = sortPlans(mealPlans.filter((x) => !x.deleted));
       this.emit();
       return true;
     } catch { this.opened.delete(userId); this.emit(); return false; }
@@ -127,6 +133,18 @@ export class CoachNutri {
     const bad = await this.save("nutri_plans", row);
     if (!bad) { const who = this.touch(p.user_id, localIso()); who.plans = [...who.plans.filter((x) => x.id !== p.id), ...(p.deleted ? [] : [row])]; this.emit(); }
     return bad;
+  }
+  async saveMealPlan(m: MealPlan): Promise<string | null> {
+    const row = { ...m, client_at: Date.now() }; delete row.updated_at;
+    const bad = await this.save("nutri_meal_plans", row);
+    if (!bad) { const who = this.touch(m.user_id, localIso()); who.mealPlans = sortPlans([...who.mealPlans.filter((x) => x.id !== m.id), ...(m.deleted ? [] : [row])]); this.emit(); }
+    return bad;
+  }
+  /** Only a coach can turn the daily check-in on or off; the database makes sure of it. */
+  async setCheckin(userId: string, on: boolean): Promise<string | null> {
+    try { const { error } = await this.sb.rpc("nutri_set_checkin", { target: userId, val: on }); if (error) return friendly(error.message); } catch (e) { return friendly((e as Error).message ?? ""); }
+    this.touch(userId, localIso()).checkinOn = on; this.emit();
+    return null;
   }
   async saveNote(n: Note): Promise<string | null> {
     const row = { ...n, client_at: Date.now() }; delete row.updated_at;

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { amountText, itemNutrients, kcalText, NUTRIENT_KEYS, NUTRIENT_LABEL, fineText, foodItem } from "../../../lib/nutrition/calc";
+import { amountText, itemNutrients, kcalText, fineText, foodItem, quickAmounts } from "../../../lib/nutrition/calc";
 import { eanProblem } from "../../../lib/nutrition/ean";
 import { emptyFood, findDouble, foodErrors, foodWarnings, type FoodDraft } from "../../../lib/nutrition/foods";
 import type { Food, Item, MealSlot } from "../../../lib/nutrition/types";
@@ -18,32 +18,23 @@ export const Facts = ({ n }: { n: { kcal: number; protein: number; carbs: number
 export function AmountSheet({ item, title, cta, meals, meal, onMeal, onSave, onDelete, onClose }: { item: Item; title?: string; cta: string; meals?: MealSlot[]; meal?: string; onMeal?: (id: string) => void; onSave: (it: Item) => void; onDelete?: () => void; onClose: () => void }) {
   const { foods, store, settings } = useNutri();
   const food = item.food_id ? foods.get(item.food_id) ?? store.get("nutri_foods", item.food_id) : undefined;
-  const [amount, setAmount] = useState<number | null>(+item.amount), [more, setMore] = useState(false), [img, setImg] = useState<string | null>(food?.image ?? null);
+  const [amount, setAmount] = useState<number | null>(+item.amount), [img, setImg] = useState<string | null>(food?.image ?? null);
   useEffect(() => { if (food && !food.owner && !food.image) void foods.image(food.id).then((x) => x && setImg(x)); }, [food?.id]);
   const n = itemNutrients(item, amount ?? 0), ok = amount != null && amount > 0 && amount <= 20000;
-  const s = item.serving_size ? +item.serving_size : null, label = item.serving_label || "serving";
-  const quick: [string, number][] = item.unit === "serving" ? [["½", 0.5], ["1", 1], ["1½", 1.5], ["2", 2]]
-    : [...(s ? ([[`½ ${label}`, s / 2], [`1 ${label}`, s], [`2 × ${label}`, s * 2]] as [string, number][]) : []), ...(food?.package_size && +food.package_size !== s ? ([[`Whole ${food.package_label || "pack"} (${+food.package_size} ${item.unit})`, +food.package_size]] as [string, number][]) : []), ...(s === 100 || +(food?.package_size ?? 0) === 100 ? [] : ([[`100 ${item.unit}`, 100]] as [string, number][]))];
+  const quick = quickAmounts(item, food); // two at most: any other amount is typed
   const fav = !!item.food_id && (settings.favorites ?? []).includes(item.food_id);
   const star = () => store.setSettings({ favorites: fav ? settings.favorites!.filter((x) => x !== item.food_id) : [...(settings.favorites ?? []), item.food_id!] });
   return (
     <Sheet label={item.name} onClose={onClose}>{(close) => <>
-      <SheetHead title={title ?? item.name} sub={<>{title ? item.name : item.brand || (item.recipe_id ? "Recipe" : "")}<TestTag f={food} /></>} onClose={() => close()} />
+      <SheetHead title={title ?? item.name} sub={<>{title ? item.name : item.brand || (item.recipe_id ? "Recipe" : "")}<TestTag f={food} /></>} onClose={() => close()} extra={item.food_id ? <button className="n-round" aria-label="Favourite" aria-pressed={fav} style={fav ? { color: "var(--c-coral)" } : undefined} onClick={star}><I n="care" cls={fav ? "nu-full-ic" : ""} /></button> : undefined} />
       {img && <img src={img} alt="" style={{ width: "100%", height: 140, objectFit: "contain", borderRadius: 18, marginTop: 8 }} />}
       <form onSubmit={(e) => { e.preventDefault(); if (ok) close(() => onSave({ ...item, amount: amount! })); }}>
         <div style={{ marginTop: 14 }}><Num big value={amount} onValue={setAmount} label="Amount" unit={item.unit === "serving" ? "×" : item.unit} /></div>
         <div className="nu-chips">{quick.map(([t, v]) => <button key={t} type="button" className={amount === v ? "on" : ""} onClick={() => setAmount(v)}>{t}</button>)}</div>
         <Facts n={n} />
-        {more && <div className="n-num" style={{ marginBottom: 12 }}>{NUTRIENT_KEYS.slice(4).map((k) => <div key={k} className="n-between" style={{ minHeight: 34 }}><span className="n-2">{NUTRIENT_LABEL[k]}</span><b style={{ fontWeight: 600 }}>{n[k] == null ? "Not on the label" : `${fineText(n[k]!)} g`}</b></div>)}
-          {Object.entries(n).filter(([k]) => !(NUTRIENT_KEYS as readonly string[]).includes(k)).map(([k, v]) => <div key={k} className="n-between" style={{ minHeight: 34 }}><span className="n-2">{k.replace(/_/g, " ")}</span><b style={{ fontWeight: 600 }}>{fineText(v ?? 0)}</b></div>)}
-          {food?.source && <p className="n-s">Source: {food.source}</p>}</div>}
-        {meals && onMeal && <div className="nu-chips" role="group" aria-label="Meal">{meals.map((m) => <button key={m.id} type="button" className={m.id === meal ? "on" : ""} aria-pressed={m.id === meal} onClick={() => onMeal(m.id)}>{m.name}</button>)}</div>}
+        {meals && onMeal && <label className="nu-num" style={{ marginBottom: 14 }}><span className="n-label">Meal</span><select className="n-field nu-sel" value={meal} onChange={(e) => onMeal(e.target.value)}>{meals.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>}
         <button className="n-btn" disabled={!ok}>{cta}</button>
       </form>
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 12, marginTop: 6 }}>
-        {item.food_id ? <button className="n-link" aria-pressed={fav} onClick={star}>{fav ? "Remove from favourites" : "Add to favourites"}</button> : <span />}
-        <button className="n-link" onClick={() => setMore(!more)}>{more ? "Less" : "All nutrients"}</button>
-      </div>
       {onDelete && <button className="n-quiet n-bad" onClick={() => close(onDelete)}>Remove</button>}
     </>}</Sheet>
   );
@@ -67,9 +58,9 @@ export function FoodForm({ start, onSaved, onClose }: { start: Partial<FoodDraft
         <div className="n-between" style={{ marginTop: 20 }}><b className="n-sub">Per 100 {f.unit}</b><div className="n-seg" style={{ width: 130 }}>{(["g", "ml"] as const).map((u) => <button key={u} type="button" className={f.unit === u ? "on" : ""} aria-pressed={f.unit === u} onClick={() => set({ unit: u })}>{u}</button>)}</div></div>
         <div className="nu-grid">{num("kcal")}{num("protein")}{num("carbs")}{num("fat")}</div>
         <div className="nu-grid"><Num optional label="Usual serving" unit={f.unit} value={f.serving_size} onValue={(v) => set({ serving_size: v })} /><label className="nu-num"><span className="n-label">Called <span className="n-s">slice, cup</span></span><input className="n-field" value={f.serving_label} maxLength={40} autoComplete="off" onChange={(e) => set({ serving_label: e.target.value })} /></label></div>
-        {more ? <><div className="nu-grid">{opt("sat_fat", "Saturated fat")}{opt("sugars", "Sugars")}{opt("fiber", "Fibre")}{opt("salt", "Salt")}</div>
+        {more ? <><div className="nu-grid">{opt("sat_fat", "Saturated fat")}{opt("sugars", "Sugar")}{opt("fiber", "Fiber")}{opt("salt", "Salt")}</div>
           <label className="n-label" htmlFor="nf-code">Barcode <span className="n-s">optional</span></label><input id="nf-code" className="n-field n-num" inputMode="numeric" value={f.barcode ?? ""} onChange={(e) => set({ barcode: e.target.value.replace(/\D/g, "") || null })} />{f.barcode && eanProblem(f.barcode) && <p className="nu-warn">{eanProblem(f.barcode)}</p>}</>
-          : <button type="button" className="n-link" onClick={() => setMore(true)}>More: fibre, sugars, salt, barcode</button>}
+          : <button type="button" className="n-link" onClick={() => setMore(true)}>More: fiber, sugar, salt, barcode</button>}
         {f.barcode && !more && <p className="n-s n-num">Barcode {f.barcode}</p>}
         {double && <p className="nu-warn">{double.by === "barcode" ? `This barcode already belongs to ${double.food.name}.` : `${double.food.name}${double.food.brand ? ` (${double.food.brand})` : ""} is already in the list.`}</p>}
         {tried && errors.length > 0 && <p className="nu-warn" role="alert">{errors[0]}</p>}

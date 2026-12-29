@@ -12,8 +12,10 @@ Zolang dit bestand niet is uitgevoerd, toont de app niets van Nutrition.
 | `nutri_days` | Per dag: water, dagtype, check-in |
 | `nutri_plans` | Plannen met fase, doelen per dagtype en startdatum |
 | `nutri_recipes` | Recepten en bewaarde maaltijden |
-| `nutri_settings` | Maaltijdindeling, favorieten, voorkeuren |
-| `nutri_notes` | Berichten en notities die alleen coaches zien |
+| `nutri_settings` | Favorieten, gekozen meal plan, en `checkin_on`: de schakelaar van de coach |
+| `nutri_notes` | Berichten, notities die alleen coaches zien, en "Notes to coach" per week (`week`) |
+| `nutri_sessions` (0023) | Endurance-sessies en sweat tests, een rij per stuk |
+| `nutri_meal_plans` (0023) | Versies van het meal plan per atleet, met de maaltijden in `meals` |
 
 Nieuwe kolommen op `app_profiles`: `training`, `nutrition_coach`, `admin`. De bestaande kolom
 `nutrition` betekent nu: de atleet heeft de module.
@@ -38,6 +40,15 @@ eigen rij met een tijdstip; verwijderen is een markering. Zo kan een oud toestel
 
 ## Keuzes
 
+- **Check-in aan of uit** (0023) beslist alleen de coach, via `nutri_set_checkin`. De database
+  weigert antwoorden, endurance en sweat tests zolang het uit staat; water en eten gaan door.
+- **Avondgewicht** hoort bij de check-in en telt niet mee in `bwEntries`: de trend blijft op
+  ochtendwegingen steunen.
+- **Meal plan en doelen** zijn twee dingen: `nutri_plans` zijn de doelen per dagtype,
+  `nutri_meal_plans` de maaltijden. Een versie kiezen verandert het doel van de dag niet.
+- **Meal plan loggen** maakt gewone dagboekregels met `plan_meal` als verwijzing. Er komen dus geen
+  maaltijden bij in de lijst van de atleet, en wat gelogd is blijft staan als de coach iets wijzigt.
+- **Sweat test**: verlies = voor - na + gedronken. Altijd als schatting getoond, nooit als advies.
 - **Gewicht** blijft in het bestaande veld `bwEntries`. Training en Nutrition tonen dus altijd
   hetzelfde getal.
 - **Calorieen** komen van het etiket, nooit uit 4/4/9 berekend. 4/4/9 dient alleen om in een plan
@@ -78,7 +89,7 @@ eigen gegevens (atleet).
 
 ## Online zetten (nog niet gedaan)
 
-1. Voer eerst `0021_nutrition.sql` en daarna `0022_food_barcodes.sql` (meerdere barcodes per product) uit in de Supabase SQL editor en lees de lijst onderaan na: daar staat
+1. Voer eerst `0021_nutrition.sql` en daarna `0022_food_barcodes.sql` (meerdere barcodes per product) en `0023_checkin_mealplans.sql` uit in de Supabase SQL editor en lees de lijst onderaan na: daar staat
    wie wat mag. De coach met de naam die met "noa" begint wordt beheerder.
 2. Voeg de branch `worktree-nutrition` samen met `main`, verhoog `CACHE` in `public/sw.js`, push.
 3. Let op: atleten bij wie Nutrition nu al aangevinkt staat, krijgen de module meteen.

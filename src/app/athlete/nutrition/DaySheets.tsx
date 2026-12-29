@@ -1,9 +1,7 @@
-import { CHECKIN } from "./checkin";
 import { useState } from "react";
 import { removeWeighIn, saveWeighIn } from "../../../lib/data/athleteData";
 import { kgText } from "../../../lib/nutrition/calc";
-import type { CheckinField } from "../../../lib/nutrition/types";
-import { checkinFields, shortDate, useNutri } from "./state";
+import { shortDate, useNutri } from "./state";
 import { Num, Sheet, SheetHead } from "./ui";
 
 /** A weigh-in, for today or an earlier day. Training shows the same number. */
@@ -23,21 +21,6 @@ export function WeighSheet({ date: start, onClose }: { date: string; onClose: ()
         <button className="n-btn" style={{ marginTop: 18 }} disabled={!ok}>Save</button>
       </form>
       {had && <button className="n-quiet n-bad" onClick={() => close(() => { removeWeighIn(n.athleteId, date); n.say("Weigh-in removed", () => saveWeighIn(n.athleteId, had.date, had.kg, Date.now())); })}>Remove this weigh-in</button>}
-    </>}</Sheet>
-  );
-}
-
-export function CheckinSheet({ date, onClose }: { date: string; onClose: () => void }) {
-  const n = useNutri(), had = n.data.days.get(date)?.checkin ?? {}, [v, setV] = useState<Partial<Record<CheckinField, number | null>>>({ ...had }), fields = checkinFields(n.settings);
-  return (
-    <Sheet label="Daily check-in" onClose={onClose}>{(close) => <>
-      <SheetHead title="Daily check-in" sub="Skip what you like. It helps your coach read your numbers; it is not a medical check." onClose={() => close()} />
-      <form onSubmit={(e) => { e.preventDefault(); close(() => { n.store.setDay(date, { checkin: v }); n.say("Check-in saved"); }); }}>
-        {fields.map((f) => { const c = CHECKIN[f]; return c.low
-          ? <div key={f} role="group" aria-label={c.name}><span className="n-label">{c.name}</span><div className="nu-five n-num">{[1, 2, 3, 4, 5].map((x) => <button key={x} type="button" className={v[f] === x ? "on" : ""} aria-pressed={v[f] === x} aria-label={`${c.name} ${x} of 5`} onClick={() => setV((o) => ({ ...o, [f]: o[f] === x ? null : x }))}>{x}</button>)}</div><div className="nu-ends n-s"><span>{c.low}</span><span>{c.high}</span></div></div>
-          : <Num key={f} label={c.name} unit={c.unit} value={v[f] ?? null} bad={(v[f] ?? 0) > c.max!} onValue={(x) => setV((o) => ({ ...o, [f]: x }))} />; })}
-        <button className="n-btn" style={{ marginTop: 20 }} disabled={fields.some((f) => (v[f] ?? 0) > (CHECKIN[f].max ?? 5))}>Save</button>
-      </form>
     </>}</Sheet>
   );
 }

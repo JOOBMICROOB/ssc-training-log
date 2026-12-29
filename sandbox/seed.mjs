@@ -30,6 +30,8 @@ const wd = (date) => new Date(`${date}T12:00:00`).getDay();
 // The same "random" numbers every time.
 const rng = (seed) => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; };
 
+const trainsOn = (date) => [1, 3, 5].includes(wd(date));
+
 /* ------------------------------------------------------------------- training --- */
 const set = (reps, rpe, load) => ({ targetReps: String(reps), targetRpe: String(rpe), requiresRpe: true, ...(load ? { targetLoad: String(load) } : {}) });
 const ex = (name, mainLift, sets, competition = false) => ({ name, mainLift, kind: mainLift ? "compound" : "accessory", scheme: mainLift ? "Compound · log every set" : "Accessory", clip: false, sets, competition });
@@ -148,7 +150,7 @@ export async function seed(db) {
       let sort = 0;
       for (const [m, list] of picked) if (meals.includes(m)) for (const [f, g] of list) entries.push({ id: randomUUID(), user_id: id.get(who), date, meal: m, sort: sort++, ...item(f, Math.max(5, Math.round((g * scale) / 5) * 5)), deleted: false, client_at: 1, updated_at: new Date().toISOString() });
       const c = (lo, hi) => Math.round(lo + r() * (hi - lo));
-      days.push({ user_id: id.get(who), date, water_ml: n === 0 ? 750 : c(6, 13) * 250, day_type: null, checkin: n < 0 && r() > 0.3 ? { sleep_hours: c(12, 17) / 2, sleep: c(2, 5), energy: c(2, 5), hunger: c(2, 4), stress: c(1, 4), recovery: c(2, 5) } : {}, client_at: 1, updated_at: new Date().toISOString() });
+      days.push({ user_id: id.get(who), date, water_ml: n === 0 ? 750 : c(6, 13) * 250, day_type: null, checkin: n < 0 && r() > 0.3 ? { sleep_hours: c(12, 17) / 2, sleep: c(2, 5), mood: c(2, 5), hunger: c(2, 4), stress: c(1, 4), recovery: c(2, 5) } : {}, client_at: 1, updated_at: new Date().toISOString() });
     }
   };
   const trains = (date) => [1, 3, 5].includes(wd(date));
@@ -173,6 +175,43 @@ export async function seed(db) {
     note("OSCAR", "OSCAR", "Oscar Gain", true, "message", "I keep forgetting to log dinner. Any tips?", 20, false),
   ]);
   await put("nutri_settings", ["LENA", "MILAN", "OSCAR", "YUNA"].map((c) => ({ user_id: id.get(c), data: { startedAt: new Date().toISOString(), ...(c === "LENA" ? { favorites: [food("Rolled oats").id, food("Skyr plain").id] } : {}) }, client_at: 1, updated_at: new Date().toISOString() })));
+  await addSamples(db);
   return id;
+}
+
+/**
+ * Check-ins, sweat tests, a note for next week and meal plans (0023). Also for a test database
+ * made before those existed: it runs once, and only adds.
+ */
+export async function addSamples(db) {
+  if ((await db.query("select 1 from nutri_meal_plans limit 1")).rows.length) return false;
+  const id = new Map((await db.query("select code, user_id from app_profiles")).rows.map((r) => [r.code, r.user_id])), stamp = { deleted: false, client_at: 1, updated_at: new Date().toISOString() };
+  const put = async (table, rows) => { const cols = Object.keys(rows[0]).join(", "); await db.query(`insert into ${table} (${cols}) select ${cols} from jsonb_populate_recordset(null::${table}, $1::text::jsonb)`, [JSON.stringify(rows)]); };
+  // Noor's check-ins stay off: that is how every athlete starts.
+  await db.query("update nutri_settings set checkin_on = true where user_id = any($1::uuid[])", [["LENA", "MILAN", "OSCAR", "YUNA"].map((c) => id.get(c))]);
+
+  const r = rng(77), c = (lo, hi) => Math.round(lo + r() * (hi - lo));
+  for (const [who, kg] of [["LENA", 70.6], ["MILAN", 92.4]]) for (let n = -21; n < 0; n++) {
+    const more = { evening_kg: Math.round((kg + r() * 1.2) * 10) / 10, supp: r() < 0.2 ? 2 : 3, steps: c(60, 130) * 100, hrv: c(48, 82), cravings: c(1, 4), mood: c(2, 5), ...(trainsOn(day(n)) ? { strength: c(2, 5) } : { endurance: c(2, 5) }), ...(n % 5 === 0 ? { cardio_min: 25, cardio_kcal: 180 } : {}), ...(n === -2 ? { supp: 2, supp_note: "Forgot the creatine, was away all day" } : {}) };
+    await db.query("update nutri_days set checkin = $3::text::jsonb || checkin where user_id = $1 and date = $2 and checkin <> '{}'::jsonb", [id.get(who), day(n), JSON.stringify(more)]);
+  }
+  const run = (n, activity, minutes, speed_kmh, heart_rate, kcal) => ({ id: randomUUID(), user_id: id.get("LENA"), date: day(n), kind: "endurance", sort: 1, activity, minutes, speed_kmh, heart_rate, kcal, ...stamp });
+  await put("nutri_sessions", [run(-1, "cycling", 45, 24.5, 128, 380), run(-3, "walking", 60, 5.4, 98, 240), run(-3, "rowing", 20, null, 142, 190), run(-6, "running", 30, 9.8, 151, 310)]);
+  const test = (n, training, kg_before, kg_after, fluid_ml) => ({ id: randomUUID(), user_id: id.get("LENA"), date: day(n), kind: "sweat", sort: 1, training, kg_before, kg_after, fluid_ml, ...stamp });
+  await put("nutri_sessions", [test(-3, "endurance", 70.4, 69.6, 500), test(-10, "strength", 70.8, 70.5, 750), test(-20, "strength", 71.1, 70.9, 600)]);
+
+  const meal = (name, slot, items, note) => ({ id: randomUUID(), name, slot, items: items.map(([f, g]) => item(f, g)), ...(note ? { note } : {}) }), B = MENU.breakfast, L = MENU.lunch, D = MENU.dinner, S = MENU.snacks;
+  const plan = (who, sort, name, note, meals) => ({ id: randomUUID(), user_id: id.get(who), name, note, sort, meals, created_by: id.get("HEAD"), ...stamp });
+  await put("nutri_meal_plans", [
+    plan("LENA", 0, "Standard Meal Plan", "", [meal("Breakfast", "breakfast", B[0]), meal("Lunch", "lunch", L[0]), meal("Dinner", "dinner", D[0]), meal("Snack", "snacks", S[0])]),
+    plan("LENA", 1, "Training Day", "Most carbs around training.", [meal("Breakfast", "breakfast", B[0]), meal("Lunch", "lunch", L[2]), meal("Pre-workout", "", [["Banana", 120], ["Rice cakes", 24], ["Strawberry jam", 20]], "60 to 90 minutes before training."), meal("Dinner", "dinner", D[2]), meal("Evening snack", "snacks", S[0])]),
+    plan("LENA", 2, "Rest Day", "", [meal("Breakfast", "breakfast", B[1]), meal("Lunch", "lunch", L[1]), meal("Dinner", "dinner", D[1]), meal("Snack", "snacks", S[2])]),
+    plan("LENA", 3, "Competition Week", "Nothing new this week: only foods you know.", [meal("Breakfast", "breakfast", B[2]), meal("Lunch", "lunch", L[0]), meal("Dinner", "dinner", D[2]), meal("Snack", "snacks", S[1])]),
+    plan("MILAN", 0, "Standard Meal Plan", "", [meal("Breakfast", "breakfast", B[1]), meal("Lunch", "lunch", L[2]), meal("Dinner", "dinner", D[1]), meal("Snack", "snacks", S[0])]),
+    plan("MILAN", 1, "Alternative Meal Plan", "For days away from home.", [meal("Breakfast", "breakfast", B[2]), meal("Lunch", "lunch", L[1]), meal("Dinner", "dinner", D[2])]),
+  ]);
+  const monday = day(7 - ((wd(day(0)) + 6) % 7)), lena = id.get("LENA");
+  await put("nutri_notes", [{ id: `${lena.slice(0, 24)}${monday.replace(/-/g, "")}0000`, user_id: lena, author: lena, author_name: "Lena Prep", from_athlete: true, kind: "message", text: "Restaurant: birthday dinner on Friday, three courses.\nBusy workdays: Tuesday and Wednesday I eat lunch on the road.", created_at: new Date(Date.now() - 5 * 36e5).toISOString(), seen_at: null, week: monday, ...stamp }]);
+  return true;
 }
 const M_BRAND = "Sample Foods";

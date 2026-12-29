@@ -15,6 +15,7 @@ let api, server, url, id, online = true, requests = 0;
 const today = localIso();
 beforeAll(async () => {
   api = await createBackend(); id = await seed(api.db);
+  await api.db.query("insert into nutri_settings (user_id, checkin_on) values ($1, true)", [id.get("NOOR")]); // check-ins are off until a coach says so
   server = createServer((q, s) => { requests++; if (!online) return q.socket.destroy(); void api.handle(q, s, () => s.writeHead(404).end()); });
   await new Promise((ok) => server.listen(0, "127.0.0.1", ok)); url = `http://127.0.0.1:${server.address().port}`;
 }, 60_000);

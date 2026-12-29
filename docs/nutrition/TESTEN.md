@@ -42,7 +42,7 @@ testversie start, en als `PASSWORD` bovenaan `sandbox/seed.mjs`.
 | MILAN | alleen Nutrition | Valt af, geen programma |
 | TESS | alleen Training | Ziet de app zoals die vandaag is |
 | OSCAR | Training + Nutrition | Offseason, logt de helft, stuurde een bericht |
-| NOOR | Training + Nutrition | Helemaal nieuw, nog geen plan |
+| NOOR | Training + Nutrition | Helemaal nieuw, nog geen plan, check-ins staan uit |
 | YUNA | Training + Nutrition | Atleet van een andere coach |
 
 | Coach | Heeft |
@@ -70,8 +70,19 @@ atleten tegelijk gebruik je een prive-venster.
 3. Log een gewicht en ga naar Training: hetzelfde getal staat op het dashboard.
 4. head@: open Nutrition, kijk wie bovenaan staat, open NOOR en maak een eerste plan.
 5. NOOR: het plan staat er na verversen.
+   Zet bij NOOR ook de check-ins aan (kaart Check-in): na verversen kan NOOR ze invullen.
 6. head@: Food database, voeg een product toe, probeer een import.
 7. TESS en trainer@: nergens iets van Nutrition te zien.
+
+## Check-in en meal plans (29 december 2026)
+
+1. LENA, **Check-in** (hartje onderaan): vul de dag in, voeg een endurance-sessie en een sweat test
+   toe, en schrijf een notitie voor volgende week.
+2. LENA, **Plan** rechtsboven: kies Training Day of Rest Day. Het dagboek toont de maaltijden van
+   die versie als "From your plan". De plus bij een maaltijd logt ze met alle hoeveelheden.
+3. LENA: tik op **kcal left** voor alle voedingswaarden.
+4. head@, Athlete, LENA: de kaart Check-in (met de schakelaar), Notes for the week en Meal plan.
+   Pas een hoeveelheid aan: LENA ziet ze na verversen, wat al gelogd is blijft staan.
 
 ## Barcode scannen
 

@@ -20,7 +20,7 @@ export function foodErrors(f: FoodDraft): string[] {
     else if (f[k] < 0 || f[k] > max) out.push(`${label} per 100 ${f.unit} has to be between 0 and ${max}.`);
   }
   if (f.protein + f.carbs + f.fat > 105) out.push(`Protein, carbs and fat add up to more than 100 ${f.unit}.`);
-  for (const [k, label] of [["sat_fat", "Saturated fat"], ["sugars", "Sugars"], ["fiber", "Fibre"], ["salt", "Salt"]] as const) if (f[k] != null && (!(f[k]! >= 0) || f[k]! > 100)) out.push(`${label} has to be between 0 and 100.`);
+  for (const [k, label] of [["sat_fat", "Saturated fat"], ["sugars", "Sugar"], ["fiber", "Fiber"], ["salt", "Salt"]] as const) if (f[k] != null && (!(f[k]! >= 0) || f[k]! > 100)) out.push(`${label} has to be between 0 and 100.`);
   for (const [k, label] of [["package_size", "Pack size"], ["serving_size", "Serving size"]] as const) if (f[k] != null && !(f[k]! > 0)) out.push(`${label} has to be more than 0.`);
   if (f.barcode && !normalizeEan(f.barcode)) out.push(`Barcode: ${eanProblem(f.barcode) ?? "not right."}`);
   for (const c of f.other_barcodes ?? []) if (!normalizeEan(c)) out.push(`Other barcode ${c}: ${eanProblem(c) ?? "not right."}`);
@@ -33,7 +33,7 @@ export function foodWarnings(f: FoodDraft): string[] {
   if (f.kcal > calc * 3 && f.kcal > 60 && calc > 0) out.push("The calories look like kJ. Use the kcal number on the label.");
   else if (Math.abs(f.kcal - calc) > Math.max(25, f.kcal * 0.2)) out.push(`The macros add up to about ${Math.round(calc)} kcal, the label says ${Math.round(f.kcal)}. Check the numbers. Alcohol and sweeteners can explain it.`);
   if ((f.sat_fat ?? 0) > f.fat + 0.1) out.push("Saturated fat is higher than total fat.");
-  if ((f.sugars ?? 0) > f.carbs + 0.1) out.push("Sugars are higher than total carbs.");
+  if ((f.sugars ?? 0) > f.carbs + 0.1) out.push("Sugar is higher than total carbs.");
   return out;
 }
 

@@ -27,7 +27,7 @@ export const macroKcal = (n: { protein: number; carbs: number; fat: number; fibe
 
 export const NUTRIENT_KEYS = ["kcal", "protein", "carbs", "fat", "sat_fat", "sugars", "fiber", "salt"] as const;
 export const NUTRIENT_LABEL: Record<(typeof NUTRIENT_KEYS)[number], string> = {
-  kcal: "Energy", protein: "Protein", carbs: "Carbs", fat: "Fat", sat_fat: "Saturated fat", sugars: "Sugars", fiber: "Fibre", salt: "Salt",
+  kcal: "Energy", protein: "Protein", carbs: "Carbs", fat: "Fat", sat_fat: "Saturated fat", sugars: "Sugar", fiber: "Fiber", salt: "Salt",
 };
 const ZERO: Nutrients = { kcal: 0, protein: 0, carbs: 0, fat: 0 };
 
@@ -61,6 +61,13 @@ export const foodItem = (f: Food, amount = f.serving_size ? +f.serving_size : 10
   food_id: f.id, recipe_id: null, name: f.name, brand: f.brand, amount, unit: f.unit, basis: 100,
   nutrients: nutrientsOf(f), serving_size: f.serving_size ? +f.serving_size : null, serving_label: f.serving_label,
 });
+/** The two amounts worth one tap: what it usually comes in, then the most useful other one. */
+export function quickAmounts(it: Pick<Item, "unit" | "serving_size" | "serving_label">, pack?: Pick<Food, "package_size" | "package_label">): [string, number][] {
+  if (it.unit === "serving") return [["1 serving", 1], ["2 servings", 2]];
+  const s = it.serving_size ? +it.serving_size : 0, p = pack?.package_size ? +pack.package_size : 0, label = it.serving_label || "serving";
+  const all: [string, number][] = [...(s ? [[`1 ${label}`, s] as [string, number]] : []), ...(!s && p ? [[`Whole ${pack!.package_label || "pack"}`, p] as [string, number]] : []), [`100 ${it.unit}`, 100], s ? [`2 × ${label}`, s * 2] : [`50 ${it.unit}`, 50]];
+  return all.filter(([, v], i) => all.findIndex(([, x]) => x === v) === i).slice(0, 2);
+}
 /** A recipe goes into the diary per serving, so 1,5 servings is simply amount 1.5. */
 export function recipeItem(r: { id: string; name: string; servings: number; items: Item[] }, servings = 1): Item {
   const all = sum(r.items), per: Nutrients = { ...ZERO };

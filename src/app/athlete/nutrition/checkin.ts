@@ -1,8 +1,45 @@
-import type { CheckinField } from "../../../lib/nutrition/types";
+import { fineText, kcalText, kgText } from "../../../lib/nutrition/calc";
+import { ACTIVITIES, type Activity, type Checkin, type CheckinField } from "../../../lib/nutrition/types";
 
-/** The questions of the daily check-in; `low`/`high` = a 1 to 5 scale. */
-export const CHECKIN: Record<CheckinField, { name: string; low?: string; high?: string; unit?: string; max?: number }> = {
-  sleep_hours: { name: "Hours of sleep", unit: "h", max: 16 }, sleep: { name: "Sleep quality", low: "Poor", high: "Great" }, energy: { name: "Energy", low: "Empty", high: "Full" }, hunger: { name: "Hunger", low: "None", high: "Very hungry" },
-  stress: { name: "Stress", low: "Calm", high: "A lot" }, recovery: { name: "Recovery", low: "Sore, tired", high: "Fresh" }, wellbeing: { name: "How you feel", low: "Low", high: "Great" },
-  steps: { name: "Steps", unit: "", max: 100000 }, cardio_min: { name: "Cardio", unit: "min", max: 600 }, resting_hr: { name: "Resting heart rate", unit: "bpm", max: 200 }, bp_sys: { name: "Blood pressure, upper", unit: "mmHg", max: 260 }, bp_dia: { name: "Blood pressure, lower", unit: "mmHg", max: 180 },
+/** The questions of the daily check-in. `scale` = five answers, stored as 1 to 5. */
+type Field = { name: string; short?: string; scale?: readonly string[]; pick?: "list" | "row"; unit?: string; min?: number; max?: number; optional?: string; whole?: boolean };
+const LEVEL = ["Very low", "Low", "Moderate", "High", "Very high"] as const, QUALITY = ["Very poor", "Poor", "Average", "Good", "Very good"] as const, MOOD = ["Very poor", "Poor", "Neutral", "Good", "Very good"] as const;
+export const SUPP = ["No", "Partly", "Yes"] as const; // stored as 1 to 3
+
+export const CHECKIN: Record<CheckinField, Field> = {
+  evening_kg: { name: "Evening body weight", short: "Evening weight", unit: "kg", min: 30, max: 300 },
+  supp: { name: "Supplements" },
+  strength: { name: "Strength performance feeling", short: "Strength feeling", scale: QUALITY, pick: "row", optional: "optional" },
+  endurance: { name: "Endurance performance feeling", short: "Endurance feeling", scale: QUALITY, pick: "row", optional: "optional" },
+  steps: { name: "Daily steps", short: "Steps", max: 100000, whole: true },
+  cardio_min: { name: "Cardio duration", short: "Extra cardio", unit: "min", max: 1440 },
+  cardio_kcal: { name: "Estimated energy expenditure", short: "Extra cardio, kcal", unit: "kcal", max: 10000, whole: true },
+  sleep_hours: { name: "Sleep duration", unit: "hours", max: 24 },
+  sleep: { name: "Sleep quality", scale: QUALITY, pick: "list" },
+  hrv: { name: "HRV", unit: "ms", min: 1, max: 300 },
+  recovery: { name: "Recovery", scale: QUALITY, pick: "row" },
+  stress: { name: "Stress", scale: LEVEL, pick: "list" },
+  hunger: { name: "Hunger", scale: LEVEL, pick: "list" },
+  cravings: { name: "Cravings", scale: LEVEL, pick: "list" },
+  mood: { name: "Mood", scale: MOOD, pick: "list" },
+  // No longer asked; answers from before still show.
+  energy: { name: "Energy", scale: LEVEL }, wellbeing: { name: "How you feel", scale: QUALITY }, resting_hr: { name: "Resting heart rate", unit: "bpm" }, bp_sys: { name: "Blood pressure, upper", unit: "mmHg" }, bp_dia: { name: "Blood pressure, lower", unit: "mmHg" },
 };
+export const GROUPS: { title: string; sub?: string; fields: CheckinField[] }[] = [
+  { title: "Body", fields: ["evening_kg"] },
+  { title: "Supplements", fields: ["supp"] },
+  { title: "Training", fields: ["strength", "endurance"] },
+  { title: "Sleep and recovery", fields: ["sleep_hours", "hrv", "sleep", "recovery"] },
+  { title: "How you feel", fields: ["stress", "hunger", "cravings", "mood"] },
+  { title: "Steps", fields: ["steps"] },
+  { title: "Additional cardio", sub: "Only what you did on top of your plan.", fields: ["cardio_min", "cardio_kcal"] },
+];
+export const ASKED = GROUPS.flatMap((g) => g.fields);
+export const answered = (c: Checkin) => ASKED.filter((f) => c[f] != null).length;
+export const inRange = (f: CheckinField, v: number | null | undefined) => v == null || (v >= (CHECKIN[f].min ?? 0) && v <= (CHECKIN[f].max ?? Infinity));
+
+/** One answer, short enough for a table. */
+export const answerText = (f: CheckinField, v: number) => (f === "supp" ? SUPP[v - 1] ?? "" : f === "evening_kg" ? kgText(v) : v > 999 ? kcalText(v) : fineText(v));
+/** An average over some days. */
+export const averageText = (f: CheckinField, v: number) => (f === "supp" ? `${Math.round(((v - 1) / 2) * 100)}%` : CHECKIN[f].scale ? `${kgText(v)} / 5` : `${v > 999 ? kcalText(v) : kgText(v)}${CHECKIN[f].unit ? ` ${CHECKIN[f].unit}` : ""}`);
+export const activityName = (a: Activity) => ACTIVITIES.find(([k]) => k === a)?.[1] ?? "Other";

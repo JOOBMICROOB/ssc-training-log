@@ -70,8 +70,8 @@ export function Sheet({ onClose, children, label, full }: { onClose: () => void;
     document.body,
   );
 }
-export const SheetHead = ({ title, sub, onClose }: { title: string; sub?: ReactNode; onClose: () => void }) => (
-  <div className="n-head" style={{ alignItems: "flex-start" }}><div style={{ minWidth: 0 }}><h2>{title}</h2>{sub && <p className="n-s">{sub}</p>}</div><button className="n-round" aria-label="Close" onClick={onClose}><I n="x" /></button></div>
+export const SheetHead = ({ title, sub, onClose, extra }: { title: string; sub?: ReactNode; onClose: () => void; extra?: ReactNode }) => (
+  <div className="n-head" style={{ alignItems: "flex-start" }}><div style={{ minWidth: 0, flex: 1 }}><h2>{title}</h2>{sub && <p className="n-s">{sub}</p>}</div>{extra}<button className="n-round" aria-label="Close" onClick={onClose}><I n="x" /></button></div>
 );
 export function Seg<T extends string>({ value, options, onPick, label, style }: { value: T; options: [T, string][]; onPick: (v: T) => void; label: string; style?: CSSProperties }) {
   return <div className="n-seg" role="group" aria-label={label} style={style}>{options.map(([v, t]) => <button key={v} type="button" className={v === value ? "on" : ""} aria-pressed={v === value} onClick={() => onPick(v)}>{t}</button>)}</div>;
