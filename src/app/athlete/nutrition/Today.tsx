@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { addDays, amountText, fineText, itemNutrients, kcalText, kgText, litres, NUTRIENT_KEYS, NUTRIENT_LABEL, range, sum, uid, weekStart } from "../../../lib/nutrition/calc";
 import { logState } from "../../../lib/nutrition/insights";
 import { itemOf, lastMeal } from "../../../lib/nutrition/suggest";
@@ -12,7 +12,7 @@ import { Count, I, MacroLine, Num, Sheet, SheetHead, mealLook, sparks, Tile } fr
 
 
 /** The day: what is left, what was eaten, and one tap to add something. */
-export function Today({ date, setDate, top, onCoach, onWeight }: { date: string; setDate: (d: string) => void; top?: ReactNode; onCoach: () => void; onWeight: () => void }) {
+export function Today({ date, setDate, onCoach, onWeight }: { date: string; setDate: (d: string) => void; onCoach: () => void; onWeight: () => void }) {
   const n = useNutri(), { store, today } = n;
   const list = n.byDay.get(date) ?? [], day = n.data.days.get(date), { type, target, plan } = dayFacts(n, date), eaten = useMemo(() => sum(list), [list]);
   const [adding, setAdding] = useState<MealSlot | null>(null), [edit, setEdit] = useState<Entry | null>(null), [menu, setMenu] = useState<MealSlot | "day" | null>(null), [cal, setCal] = useState(false), [types, setTypes] = useState(false), [weigh, setWeigh] = useState(false), [check, setCheck] = useState(false), [water, setWater] = useState(false), [more, setMore] = useState(false);
@@ -31,7 +31,6 @@ export function Today({ date, setDate, top, onCoach, onWeight }: { date: string;
   }, [date, protein, list]);
   const week = range(weekStart(date, n.side.startsOn), addDays(weekStart(date, n.side.startsOn), 6)).filter((d) => logState(n.data.totals.get(d), dayFacts(n, d).target) === "full").length;
   return <>
-    {top}
     <div className="n-between nu-day">
       <button className="nu-day" style={{ minWidth: 0 }} aria-label={`${dayName(date, today)}, open the calendar`} onClick={() => setCal(true)}><h1>{dayName(date, today)}<I n="down" /></h1><span className="n-2">{longDate(date)}{week > 0 && <span className="nu-wk"> · {week === 7 ? "whole week logged" : `${week} day${week === 1 ? "" : "s"} logged`}</span>}</span></button>
       <button className="n-round" aria-label="More for this day" onClick={() => setMenu("day")}><I n="more" /></button>

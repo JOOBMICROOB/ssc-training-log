@@ -86,11 +86,10 @@ export function NutritionConsole({ session, rights, onSignOut }: { session: Coac
   return (
     <div className="cc">
       <header className="cc-bar">
-        <div className="cc-brand">
+        {switcher ?? <div className="cc-brand">
           <img className="cc-emblem" src="/assets/logo-emblem-white.png" alt="" />
           <span className="cc-brand-txt">Nutrition console</span>
-        </div>
-        {switcher}
+        </div>}
         <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 12 }}>
           <Avatar src={photo ?? undefined} name={session.name} size={34} />
           <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>

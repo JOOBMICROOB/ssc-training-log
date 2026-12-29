@@ -102,6 +102,9 @@ describe("the food database", () => {
     const { rows, problem } = readFoods('Naam;Merk;Barcode;Kcal;Eiwitten;Koolhydraten;Vetten;Zout\r\n"Yoghurt; vol";Boer;4006381333931;61,5;3,4;4,7;3,3;0,1\r\nFout;;123;abc;1;1;1;\r\nDubbel;;4006381333931;50;1;1;1;0\r\n', []);
     expect(problem).toBeNull(); expect(rows[0]).toMatchObject({ errors: [], food: { name: "Yoghurt; vol", kcal: 61.5, salt: 0.1, barcode: "4006381333931" } });
     expect(rows[1].errors.length).toBeGreaterThan(1); expect(rows[2].errors[0]).toContain("line 2");
+    // Rows copied out of Google Sheets: tabs, and a barcode the sheet turned into a short number.
+    const sheet = readFoods("Product\tMerk\tBarcode\tkcal\teiwit\tkoolhydraten\tvet\nMelk\tBoer\t4006381333931\t46\t3,4\t4,7\t1,5\nKaas\tBoer\t4,00638E+12\t360\t25\t0\t29", []).rows;
+    expect(sheet[0]).toMatchObject({ errors: [], food: { name: "Melk", barcode: "4006381333931", protein: 3.4 } }); expect(sheet[1].errors.join()).toContain("shortened");
     expect(readFoods("a;b\n1;2", []).problem).toContain("missing"); expect(readFoods("", []).problem).toContain("empty"); expect(parseCsv('a,b\n"x ""y""",2')[1]).toEqual(['x "y"', "2"]);
   });
   it("export and import give the same products back, and never a formula", () => {

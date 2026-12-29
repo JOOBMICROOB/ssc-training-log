@@ -35,6 +35,7 @@ const loadNutrition = () => import("./athlete/nutrition/NutritionApp");
 const NutritionApp = lazy(loadNutrition);
 type Module = "training" | "nutrition";
 const MODULE_KEY = "ssc.athlete.module";
+const SWITCHED_KEY = "ssc.module.switched";
 
 type Screen = "login" | "dashboard" | "training" | "lift" | "bodyweight" | "shop" | "competitions";
 const FRAME: Record<Exclude<Screen, "login">, string> = {
@@ -89,7 +90,9 @@ export function AthleteApp() {
   const [picked, setPicked] = useState<Module>(() => { try { return localStorage.getItem(MODULE_KEY) === "nutrition" ? "nutrition" : "training"; } catch { return "training"; } });
   const module: Module = !modules?.nutrition ? "training" : !modules.training ? "nutrition" : picked;
   const both = !!modules?.nutrition && modules.training;
-  const pickModule = (m: Module) => { setPicked(m); try { localStorage.setItem(MODULE_KEY, m); } catch { /* for this visit then */ } };
+  const [opening, setOpening] = useState<Module | null>(null); // the short full-screen emblem, like opening another app
+  useEffect(() => { if (!opening) return; const t = window.setTimeout(() => setOpening(null), 700); return () => window.clearTimeout(t); }, [opening]);
+  const pickModule = (m: Module) => { setPicked(m); setOpening(m); try { localStorage.setItem(SWITCHED_KEY, "1"); } catch { /* the word stays */ } try { localStorage.setItem(MODULE_KEY, m); } catch { /* for this visit then */ } };
   useEffect(() => {
     if (!session) { setModules((m) => { if (m?.nutrition) void import("../lib/nutrition/own").then((o) => o.forgetOwn()); return null; }); return; }
     let gone = false;
@@ -185,11 +188,13 @@ export function AthleteApp() {
     if (session && screen !== "training" && view) ptrCleanup = wirePullToRefresh(view, () => hydrateFromServer(session.athleteId));
 
     if (screen === "dashboard" && both && view) {
-      const seg = document.createElement("div");
-      seg.className = "n-seg"; seg.style.marginBottom = "18px"; seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "Module");
-      seg.innerHTML = '<button type="button" class="on" aria-pressed="true">Training</button><button type="button" aria-pressed="false">Nutrition</button>';
-      seg.lastElementChild!.addEventListener("click", () => pickModule("nutrition"));
-      view.prepend(seg);
+      // The emblem opens Nutrition. Until it has been used once, a word next to it says so.
+      const b = document.createElement("button");
+      let used = false; try { used = !!localStorage.getItem(SWITCHED_KEY); } catch { /* show the word */ }
+      b.type = "button"; b.className = "n-flip"; b.setAttribute("aria-label", "Open Nutrition");
+      b.innerHTML = `<i class="em"></i>${used ? "" : "<span>Nutrition</span>"}${icon("swap")}`;
+      b.addEventListener("click", () => pickModule("nutrition"));
+      host.querySelector(".n-logo")?.replaceWith(b);
     }
     if (screen === "dashboard") {
       // Data-driven adherence + interactive weekly check-in, bodyweight log
@@ -275,6 +280,7 @@ export function AthleteApp() {
       ref={shellRef}
       data-theme={getTheme()}
     >
+      {opening && <div key={opening} className={`n-open ${opening}`} aria-hidden="true"><i /></div>}
       {!showFrame ? (
         <AthleteLogin
           session={session}
@@ -285,11 +291,7 @@ export function AthleteApp() {
       ) : inNutrition ? (
         <div className="n-phone">
           <Suspense fallback={<div className="n-stage" />}>
-            <NutritionApp key={modules.userId} athleteId={session.athleteId} userId={modules.userId} top={both ? (
-              <div className="n-seg" role="group" aria-label="Module" style={{ marginBottom: 14 }}>
-                <button type="button" aria-pressed={false} onClick={() => { setScreen("dashboard"); pickModule("training"); }}>Training</button>
-                <button type="button" className="on" aria-pressed>Nutrition</button>
-              </div>) : undefined} />
+            <NutritionApp key={modules.userId} athleteId={session.athleteId} userId={modules.userId} onSwitch={both ? () => { setScreen("dashboard"); pickModule("training"); } : undefined} />
           </Suspense>
         </div>
       ) : (

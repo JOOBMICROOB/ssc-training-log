@@ -34,7 +34,7 @@ export default function NutritionModule({ session, rights, clients, selectedId, 
   return (
     <CoachCtx.Provider value={c}><div className="cc cn">
       <header className="cc-bar">
-        <img className="cc-emblem" src="/assets/logo-emblem-white.png" alt="Specific Strength Coaching" />{switcher}
+        {switcher ?? <img className="cc-emblem cn-emblem" src="/assets/logo-emblem-white.png" alt="Specific Strength Coaching" />}
         <nav className="cc-seg cc-center">{pages.map(([p, t]) => <button key={p} className="cc-tab" aria-current={page === p} onClick={() => setPage(p)}>{t}</button>)}</nav>
         {selected && <Menu className="cc-athlete-chip" title="Switch athlete" button={<><Avatar src={selected.avatar} name={selected.name} size={34} /><span className="cc-chip-name">{selected.name}</span><Icon name="down" className="sm" /></>}>{(close) => <>{mine.length > 8 && <input className="cc-db-search" placeholder="Search athletes…" value={q} onChange={(e) => setQ(e.target.value)} />}<div className="cc-athlete-menu-list">{mine.filter((x) => x.name.toLowerCase().includes(q.toLowerCase())).map((x) => <button key={x.athleteId} className={`cc-athlete-menu-item${x.athleteId === selected.athleteId ? " cc-current" : ""}`} onClick={() => { onSelect(x.athleteId); setQ(""); close(); if (page === "overview" || page === "access") setPage("athlete"); }}><Avatar src={x.avatar} name={x.name} size={26} /><span>{x.name}</span></button>)}</div></>}</Menu>}
         <button className={`cc-round cc-refresh${busy ? " cc-refreshing" : ""}`} aria-label={busy ? "Refreshing" : "Refresh"} title="Read the latest from the cloud" disabled={busy} onClick={() => void refresh()}><Icon name="redo" /></button>

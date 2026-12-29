@@ -2,7 +2,6 @@
 .nu-ic { display: contents; }
 .nu-shade { display: flex; }
 .nu-shade:focus, .nu-full:focus { outline: none; }
-.nu-sw { margin: 0 0 18px; }
 .nu-main { align-items: center; display: flex; gap: 22px; margin: 6px 0 4px; }
 .nu-main .n-ring { width: 138px; height: 138px; }
 .nu-main .n-ring b { font-size: 26px; line-height: 1.1; align-content: center; text-align: center; }

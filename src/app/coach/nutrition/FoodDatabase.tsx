@@ -107,9 +107,13 @@ function Importer({ onClose }: { onClose: () => void }) {
   const c = useCoach(), [rows, setRows] = useState<ImportRow[] | null>(null), [problem, setProblem] = useState(""), [update, setUpdate] = useState(false), [busy, setBusy] = useState(0), [test, setTest] = useState(false);
   const read = async (f?: File) => {
     if (!f) return; setProblem("");
-    if (/\.xlsx?$/i.test(f.name)) { setProblem("Save the sheet as CSV first: in Excel, File, Save as, CSV."); return; }
+    if (/\.xlsx?$/i.test(f.name)) { setProblem("Save the sheet as CSV first. Excel: File, Save as, CSV. Google Sheets: File, Download, CSV."); return; }
     const buf = await f.arrayBuffer(); let text: string;
     try { text = new TextDecoder("utf-8", { fatal: true }).decode(buf); } catch { text = new TextDecoder("windows-1252").decode(buf); } // Excel on Windows
+    take(text);
+  };
+  const take = (text: string) => {
+    if (!text.trim()) { setProblem(""); setRows(null); return; }
     const r = readFoods(text, c.foods.every().map(num)); setProblem(r.problem ?? ""); setRows(r.problem ? null : r.rows);
   };
   const wrong = rows?.filter((r) => r.errors.length) ?? [], ok = rows?.filter((r) => !r.errors.length) ?? [], known = ok.filter((r) => r.double), fresh = ok.filter((r) => !r.double), odd = ok.filter((r) => r.warnings.length), n = fresh.length + (update ? known.length : 0);
@@ -123,9 +127,10 @@ function Importer({ onClose }: { onClose: () => void }) {
   };
   const template = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\uFEFF", TEMPLATE], { type: "text/csv" })); a.download = "foods-template.csv"; a.click(); };
   return (
-    <div className="cn-wide-modal"><Modal title="Import products" sub="A CSV file with one product per line, values per 100 g or 100 ml. Dutch and English column names both work. Nothing is saved until you press Import." onClose={onClose}>
+    <div className="cn-wide-modal"><Modal title="Import products" sub="A CSV file, or rows copied from Google Sheets, with one product per line, values per 100 g or 100 ml. Dutch and English column names both work. Nothing is saved until you press Import." onClose={onClose}>
       <div className="cn-form">
         <div className="cn-acts"><label className="cc-mini cc-mini-solid">Choose a file<input type="file" accept=".csv,.txt,text/csv" hidden onChange={(e) => { void read(e.target.files?.[0]); e.target.value = ""; }} /></label><button className="cc-xbtn" onClick={template}>Download an empty example</button></div>
+        <textarea className="cc-db-search" rows={3} aria-label="Paste rows from a sheet" placeholder="Or copy the rows in Google Sheets, with the column names, and paste them here" onChange={(e) => take(e.target.value)} />
         {problem && <p className="cn-warn bad" role="alert">{problem}</p>}
         {rows && <>
           <div className="cn-facts n-num"><div><b>{fresh.length}</b><span>new</span></div><div><b>{known.length}</b><span>already in the database</span></div><div><b>{odd.length}</b><span>to check</span></div><div><b>{wrong.length}</b><span>with a mistake, left out</span></div></div>

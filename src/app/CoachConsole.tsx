@@ -312,7 +312,7 @@ function ConsoleShell({ session, rights, onSignOut }: { session: CoachSession; r
   return (
     <div className="cc">
       <header className="cc-bar">
-        <img className="cc-emblem" src="/assets/logo-emblem-white.png" alt="Specific Strength Coaching" />{switcher}
+        {switcher ?? <img className="cc-emblem" src="/assets/logo-emblem-white.png" alt="Specific Strength Coaching" />}
         <nav className="cc-seg cc-center">
           {HEADINGS.map(([h, label]) => (
             <button key={h} className="cc-tab" aria-current={heading === h} onClick={() => go(h)}>

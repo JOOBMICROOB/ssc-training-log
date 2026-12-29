@@ -92,10 +92,12 @@
 .cc-refreshing svg { animation: cc-spin .8s linear infinite; }
 @keyframes cc-spin { to { transform: rotate(360deg); } }
 
-/* Training | Nutrition: two environments, one account */
-.cc-module { flex: none; display: flex; gap: 4px; padding: 4px; border-radius: 16px; background: var(--n-soft); }
-.cc-module button { min-height: 36px; padding: 6px 14px; border: 0; border-radius: 12px; background: none; color: var(--n-ink2); font: 500 14.5px/1.2 var(--n-f); }
-.cc-module button[aria-pressed="true"] { background: var(--n-btn); color: var(--n-on-btn); font-weight: 600; }
+/* the emblem opens the other half of the app; in Nutrition it is green */
+.cc-swap { flex: none; display: flex; align-items: center; gap: 7px; min-height: 44px; margin-left: -10px; padding: 0 10px; border: 0; border-radius: 15px; background: none; color: var(--n-ink); font: 600 15px/1 var(--n-f); cursor: pointer; }
+.cc-swap:hover { background: var(--n-soft); } .cc-swap .n-i { width: 15px; height: 15px; opacity: .55; }
+.cc-swap i { width: 25px; height: 30px; background: currentColor; -webkit-mask: url(/assets/logo-emblem-white.png) center / contain no-repeat; mask: url(/assets/logo-emblem-white.png) center / contain no-repeat; }
+.cc-swap.nutrition { color: #14734B; } .cc-swap.nutrition i { background: #1FA971; }
+@media (max-width: 480px) { .cc-swap span { display: none; } }
 
 /* athlete switcher + account menu */
 .cc-athlete-switch { position: relative; }

@@ -52,8 +52,12 @@ testversie start, en als `PASSWORD` bovenaan `sandbox/seed.mjs`.
 | food@sandbox.test | alleen Nutrition, met Lena en Milan gedeeld |
 | nutritionist@sandbox.test | nutritionist: iedereen met Nutrition, programma's enkel lezen |
 
-Wisselen: de knop **Training / Nutrition** staat bovenaan het atletendashboard en links
-bovenaan bij de coach. Wie maar een module heeft, ziet geen knop.
+Wisselen: tik op het **logo** links bovenaan (atleet: op het dashboard en overal in Nutrition).
+In Nutrition is het logo groen. Wie maar een module heeft, kan niet wisselen.
+
+Producten uit Google Sheets: Food database, Import. Kopieer de rijen met de kolomnamen en plak
+ze, of kies het CSV-bestand (Bestand, Downloaden, CSV). Voorbeeld: `producten-voorbeeld.csv`.
+Zet de kolom met barcodes in Sheets op platte tekst.
 
 Atleet en coach tegelijk open kan in een venster: ze hebben elk hun eigen login. Voor twee
 atleten tegelijk gebruik je een prive-venster.

@@ -57,3 +57,16 @@
 
 /* ---------- progress ---------- */
 .n-bars i { background: var(--c-violet-p); } .n-bars .last i { background: var(--c-violet); }
+
+/* the emblem opens the other half of the app; in Nutrition it is green */
+.n-flip { flex: none; display: flex; align-items: center; gap: 5px; height: 44px; margin-left: -10px; padding: 0 9px 0 10px; border: 0; border-radius: 15px; background: none; color: var(--n-ink2); font: 600 14.5px/1 var(--n-f); cursor: pointer; }
+.n-flip .em { width: 24px; height: 28px; background: var(--n-ink); -webkit-mask: url(/assets/logo-emblem-white.png) center / contain no-repeat; mask: url(/assets/logo-emblem-white.png) center / contain no-repeat; }
+.n-flip .n-i { width: 15px; height: 15px; opacity: .6; }
+.n-flip span { margin-left: 5px; }
+.n-flip.green .em { background: var(--c-green); } .n-flip.green { color: var(--c-green-t); }
+.n-open { position: fixed; inset: 0; z-index: 900; display: grid; place-items: center; background: var(--c-hero); animation: n-open .7s ease both; }
+.n-open.nutrition { background: #1FA971; }
+.n-open i { width: 92px; height: 112px; background: url(/assets/logo-emblem-white.png) center / contain no-repeat; animation: n-open-em .7s var(--n-ease) both; }
+@keyframes n-open { 0% { opacity: 0; } 22%, 62% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes n-open-em { from { transform: scale(.8); } to { transform: scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { .n-open { display: none; } }

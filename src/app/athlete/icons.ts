@@ -16,6 +16,7 @@ export const ICONS = {
   bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4"/>',
   leaf: '<path d="M5 19C5 10 10 5 19 5c0 9-5 14-14 14zM5 19l7-7"/>',
   brush: '<circle cx="12" cy="12" r="8"/><path d="M12 4v16"/>',
+  swap: '<path d="m8 9 4-4 4 4M8 15l4 4 4-4"/>',
   out: '<path d="M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14M10 8l-4 4 4 4M6 12h9"/>',
   x: '<path d="m7 7 10 10M17 7 7 17"/>',
   list: '<path d="M5 7h14M5 12h14M5 17h9"/>',

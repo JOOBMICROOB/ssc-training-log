@@ -14,6 +14,7 @@ export function normalizeEan(raw: string): string | null {
 export function eanProblem(raw: string): string | null {
   const c = raw.replace(/[\s-]/g, "");
   if (!c) return "Type the numbers under the barcode.";
+  if (/^\d+([.,]\d+)?e\+?\d+$/i.test(c)) return "The sheet shortened this code. Set the barcode column to plain text there and fill in the code again.";
   if (!/^\d+$/.test(c)) return "A barcode only has numbers.";
   if (![8, 12, 13].includes(c.length)) return `A barcode has 8 or 13 numbers, this has ${c.length}.`;
   return normalizeEan(c) ? null : "One of the numbers is off. Check them against the pack.";
