@@ -38,10 +38,14 @@ export async function getStaffSession(): Promise<CoachSession | null> {
  * internet a coach is still signed in, so the sign-in page would be the wrong thing to show.
  */
 export async function openStaffSession(): Promise<CoachSession | null | "unreachable"> {
+  // This device knows who was signed in: the profile is asked while the server checks that it is still so.
+  const ask = (id: string) => q.from("app_profiles").select("role,name,code").eq("user_id", id).maybeSingle();
+  const known = (await coachSupabase.auth.getSession()).data.session?.user.id;
+  const early = known ? Promise.resolve(ask(known)).catch((error: unknown) => ({ data: null, error })) : null;
   const { data: userRes, error: noUser } = await coachSupabase.auth.getUser();
   const user = userRes.user;
   if (!user) return noUser && (noUser.name === "AuthRetryableFetchError" || (noUser.status ?? 400) >= 500) ? "unreachable" : null;
-  const { data, error } = await q.from("app_profiles").select("role,name,code").eq("user_id", user.id).maybeSingle();
+  const { data, error } = await (early && known === user.id ? early : ask(user.id));
   if (error) return "unreachable";
   if (!data || (data.role !== "coach" && data.role !== "nutritionist")) return null;
   const role = data.role as StaffRole;

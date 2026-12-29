@@ -117,10 +117,11 @@ export function CoachConsole() {
 
   const load = async () => {
     setSession("loading"); // straight to the loading screen after signing in
+    const early = coachSupabase.auth.getSession().then(async ({ data }) => { const id = data.session?.user.id; return id ? { id, rights: await loadStaffRights(id) } : null; }).catch(() => null);
     const answer = await withTimeout(openStaffSession(), SESSION_TIMEOUT_MS), s = answer === undefined ? "unreachable" : answer;
     if (s === "unreachable") { setSession(s); return; }
     let repair: (() => void) | null = null;
-    const may = s ? (await withTimeout(loadStaffRights(s.userId), LOAD_TIMEOUT_MS)) ?? null : null;
+    const may = s ? (await withTimeout(early.then((e) => (e?.id === s.userId && e.rights ? e.rights : loadStaffRights(s.userId))), LOAD_TIMEOUT_MS)) ?? null : null;
     setRights(may);
     if (s && s.role === "coach" && may && !may.training) {
       // Nutrition only: no programs, nothing of Training is written.
