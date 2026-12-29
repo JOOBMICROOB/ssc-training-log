@@ -127,9 +127,10 @@ export async function startCoachSync(coachUserId: string): Promise<CoachAthlete[
   // board/summary only.
   const editable = list.filter((a) => a.owned || a.shared);
   const others = list.filter((a) => !a.owned && !a.shared);
+  // Nobody waits for the other coaches' athletes: they come in while the console is already open.
+  void hydrateAthletesReadonly(others);
   await Promise.all([
     hydrateAthletes(editable),
-    hydrateAthletesReadonly(others),
     hydrateShared(true), // coach seeds the shared competition list if empty
   ]);
   return list;

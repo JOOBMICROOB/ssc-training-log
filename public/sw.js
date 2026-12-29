@@ -23,6 +23,12 @@ async function keep(url) {
   await cache.put(url, page);
 }
 self.addEventListener("install", (e) => {
+  // Where the browser can (Chrome): a page is asked from the network at once, next to this worker, so a worker that is slow to
+  // start or stuck never keeps the page waiting. Without internet the answer still comes from here. The database skips this worker.
+  if (e.addRoutes) e.waitUntil(Promise.resolve(e.addRoutes([
+    { condition: { urlPattern: { hostname: "*.supabase.co" } }, source: "network" },
+    { condition: { requestMode: "navigate" }, source: "race-network-and-fetch-handler" },
+  ])).catch(() => {}));
   e.waitUntil((async () => {
     await (await caches.open(CACHE)).addAll(SHELL);
     await keep("/index.html");

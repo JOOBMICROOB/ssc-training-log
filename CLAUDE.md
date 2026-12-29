@@ -121,6 +121,8 @@ athletes are Dutch.
   missed sessions and weeks are of the coach's own + shared athletes; shop orders of everyone go to the head coach only. What is only "seen" by the coach is a tick in `coach_private` (`ticked`, a minus = taken back).
 - Shop orders: `shopOrders` in the athlete's row (`ordersOf`), handled = its moment in `app_shared` `ordersDone` (`setOrderDone`): the head coach can't write in another coach's athletes. No names in there, athletes can read it.
 - Other coaches' athletes are read by `hydrateAthletesReadonly`: first the moments, then only the changed rows, four at a time. Without a row (`isLoaded`) someone is unknown, never 0%.
+- A browser can reinstall the same `sw.js` at every visit (seen in a Chrome that ran for weeks): `registerSw.ts` reloads only when the stored page is another build (`sameBuild`), and
+  `addRoutes` in `sw.js` lets pages come from the network without waiting for the worker. Loading steps of the console are all time-capped; nobody waits for other coaches' athletes.
 - The console holds ~50 dashboards of ~300 kB: to LOOK at one use `viewDashboard` / `viewProgram` / `plannedWeeks` (unpacked once, the same object until
   something changes, frozen in dev and tests), to CHANGE one `getDashboard` / `loadProgram` (a copy of its own). Never `getDashboard` in a render of the coach.
 - A session is `finished` only when nothing is left to log (`openWork`); one that locked by itself with open sets is `confirmed`, not finished, and

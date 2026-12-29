@@ -117,7 +117,7 @@ export function CoachConsole() {
 
   const load = async () => {
     setSession("loading"); // straight to the loading screen after signing in
-    const s = await openStaffSession();
+    const answer = await withTimeout(openStaffSession(), SESSION_TIMEOUT_MS), s = answer === undefined ? "unreachable" : answer;
     if (s === "unreachable") { setSession(s); return; }
     let repair: (() => void) | null = null;
     const may = s ? (await withTimeout(loadStaffRights(s.userId), LOAD_TIMEOUT_MS)) ?? null : null;
@@ -229,6 +229,7 @@ function CoachLogin({ onSignedIn }: { onSignedIn: () => void }) {
 
 const RESYNC_MIN_MS = 3 * 60 * 1000;
 const LOAD_TIMEOUT_MS = 20000;
+const SESSION_TIMEOUT_MS = 12000; // an answer that never comes: say so, with a button, instead of loading forever
 /** Resolve with the result, or undefined once `ms` passes (the work keeps running). */
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T | undefined> {
   return Promise.race([p.catch(() => undefined), new Promise<undefined>((r) => setTimeout(() => r(undefined), ms))]);
