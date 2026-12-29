@@ -59,11 +59,11 @@ export function musclesForSession(session: Session): Set<Region> {
 // One schematic mannequin per view; only trained muscles are painted (accent),
 // over a faint base silhouette, so a highlighted group reads as "trained".
 
-const BASE = `fill="#2e4f73"`; // the body — dark blue
+const BASE = `fill="#fff"`; // the body: white, see-through as a whole (below)
 // Muscle overlays, positioned on a 0 0 200 440 body. Front and back share the
 // same mannequin outline; each region lists the shapes to paint when active.
 const SHAPES: Record<Region, string> = {
-  delts: `<ellipse cx="52" cy="92" rx="15" ry="13"/><ellipse cx="148" cy="92" rx="15" ry="13"/>`,
+  delts: `<ellipse cx="51" cy="92" rx="12" ry="12"/><ellipse cx="149" cy="92" rx="12" ry="12"/>`,
   chest: `<rect x="74" y="98" width="23" height="30" rx="9"/><rect x="103" y="98" width="23" height="30" rx="9"/>`,
   biceps: `<ellipse cx="50" cy="124" rx="11" ry="20"/><ellipse cx="150" cy="124" rx="11" ry="20"/>`,
   forearms: `<ellipse cx="49" cy="178" rx="10" ry="22"/><ellipse cx="151" cy="178" rx="10" ry="22"/>`,
@@ -90,20 +90,20 @@ const MANNEQUIN = `
   <rect x="74" y="224" width="22" height="178" rx="11" ${BASE}/>
   <rect x="104" y="224" width="22" height="178" rx="11" ${BASE}/>`;
 
-const ACCENT = "#e5484d"; // trained muscles — red
+const ACCENT = "#62aefb"; // trained muscles: the blue of the app
 
 function body(active: Set<Region>, view: "front" | "back"): string {
   const regions = (Object.keys(SHAPES) as Region[]).filter((r) =>
     (view === "front" ? FRONT.includes(r) : !FRONT.includes(r)) && active.has(r),
   );
   const overlays = regions.map((r) => `<g fill="${ACCENT}">${SHAPES[r]}</g>`).join("");
-  return `<g>${MANNEQUIN}${overlays}</g>`;
+  return `<g opacity=".34">${MANNEQUIN}</g>${overlays}`;
 }
 
 /** An SVG string of two mannequins (front + back) with trained muscles lit. */
 export function muscleMapSvg(active: Set<Region>): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 440" width="520" height="440">
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="36 14 368 404" width="736" height="808">
     <g transform="translate(0,10)">${body(active, "front")}</g>
-    <g transform="translate(320,10)">${body(active, "back")}</g>
+    <g transform="translate(240,10)">${body(active, "back")}</g>
   </svg>`;
 }
