@@ -1,79 +1,67 @@
 # daily-notifications
 
-Scheduled push notifications for athletes:
+Scheduled push notifications for athletes who turned notifications on. Times are UTC in the
+schedule; Brussels is one hour later in winter, two in summer.
 
-- **morning** (~9:00 Brussels): weekly check-in reminder on the last day of each
-  athlete's training week + meet countdowns (3 / 2 / 1 weeks + "tomorrow").
-- **evening** (~18:00 Brussels): missed-session nudge — a training day with
-  nothing logged yet.
+| slot | when (UTC) | what |
+|---|---|---|
+| `morning` | 07:00 | check-in reminder on the last day of the training week, meet countdowns (3 / 2 / 1 weeks, tomorrow) |
+| `evening` | 16:00 | a training day with nothing logged yet; the third in a row says goodbye, after that it is quiet |
+| `streak` | 19:00 | the last evening a forgotten session can still be logged for the streak (from 3 days on) |
+| `session-reminder` | every 15 min | a session that was started an hour ago and isn't complete |
 
-It reuses the same VAPID key as the publish notification. It's a system call
-(cron), so it's protected by a shared `CRON_SECRET` header instead of a login.
+The texts and the rules are in `pushes.ts`, tested by `src/lib/push/pushes.test.ts` (also that the
+streak is the same as in the app). The function only reads, it never writes `app_state`.
 
-## One-time setup
+It is a system call (pg_cron), protected by a shared `CRON_SECRET` header instead of a login.
+**Never write that secret in this repository: it is public.**
 
-1. **Set the secrets** (VAPID_PRIVATE_KEY is already set from the push feature):
+## Set up, or replace the secret
+
+Run these from the project folder.
+
+1. Make a new secret, store it in Supabase and copy it to the clipboard:
 
    ```bash
-   cd /Users/noadepaepe/REMOTION && npx supabase secrets set CRON_SECRET=IRNFQSfgrformQ1LGqoBEfsc0CX28CoA --project-ref skdjpydjkqjqwrdgqpco
+   K=$(openssl rand -hex 24) && npx supabase secrets set CRON_SECRET=$K --project-ref skdjpydjkqjqwrdgqpco && printf %s "$K" | pbcopy
    ```
 
-2. **Deploy the function:**
+2. Deploy the function (the schedule has no login, so without JWT check; the secret protects it):
 
    ```bash
-   cd /Users/noadepaepe/REMOTION && npx supabase functions deploy daily-notifications --project-ref skdjpydjkqjqwrdgqpco
+   npx supabase functions deploy daily-notifications --no-verify-jwt --project-ref skdjpydjkqjqwrdgqpco
    ```
 
-3. **Schedule it** — in the Supabase dashboard → **Database → Extensions**, enable
-   **pg_cron** and **pg_net**. Then run this in the **SQL Editor** (7:00 and 16:00
-   UTC ≈ 9:00 and 18:00 Brussels in summer):
+3. In the Supabase **SQL Editor**, paste the secret on the first line and run this. A job that
+   exists already is replaced. (First time only: enable **pg_cron** and **pg_net** under
+   Database → Extensions.)
 
    ```sql
-   select cron.schedule('ssc-morning', '0 7 * * *', $$
-     select net.http_post(
-       url := 'https://skdjpydjkqjqwrdgqpco.supabase.co/functions/v1/daily-notifications?slot=morning',
-       headers := jsonb_build_object('x-cron-secret','IRNFQSfgrformQ1LGqoBEfsc0CX28CoA','Content-Type','application/json'),
-       body := '{}'::jsonb
-     );
-   $$);
-
-   select cron.schedule('ssc-evening', '0 16 * * *', $$
-     select net.http_post(
-       url := 'https://skdjpydjkqjqwrdgqpco.supabase.co/functions/v1/daily-notifications?slot=evening',
-       headers := jsonb_build_object('x-cron-secret','IRNFQSfgrformQ1LGqoBEfsc0CX28CoA','Content-Type','application/json'),
-       body := '{}'::jsonb
-     );
-   $$);
+   do $do$
+   declare
+     k text := 'PASTE THE SECRET HERE';
+     j record;
+   begin
+     for j in select * from (values
+       ('ssc-morning', '0 7 * * *', 'morning'),
+       ('ssc-evening', '0 16 * * *', 'evening'),
+       ('ssc-streak', '0 19 * * *', 'streak'),
+       ('ssc-session-reminder', '*/15 * * * *', 'session-reminder')
+     ) as t(name, at, slot) loop
+       perform cron.schedule(j.name, j.at, format(
+         $c$select net.http_post(url := %L, headers := jsonb_build_object('x-cron-secret', %L, 'Content-Type', 'application/json'), body := '{}'::jsonb)$c$,
+         'https://skdjpydjkqjqwrdgqpco.supabase.co/functions/v1/daily-notifications?slot=' || j.slot, k));
+     end loop;
+   end $do$;
    ```
 
-   **Session reminder** — runs every 15 minutes and pushes "not everything's
-   logged yet" ~1h after an athlete starts a session (their 2nd logged set) if it's
-   still incomplete. It's stateless: the app stamps `remindAt` per session and
-   clears it when the session is finished/confirmed, and the function only reads —
-   it never writes app_state, so it can't touch logged data. **The 15-minute
-   interval must match the function's WINDOW (15 min) so each reminder fires once.**
+   The 15 minutes of the session reminder must stay the same as the window in `index.ts`, so each
+   reminder goes out once.
 
-   ```sql
-   select cron.schedule('ssc-session-reminder', '*/15 * * * *', $$
-     select net.http_post(
-       url := 'https://skdjpydjkqjqwrdgqpco.supabase.co/functions/v1/daily-notifications?slot=session-reminder',
-       headers := jsonb_build_object('x-cron-secret','IRNFQSfgrformQ1LGqoBEfsc0CX28CoA','Content-Type','application/json'),
-       body := '{}'::jsonb
-     );
-   $$);
-   ```
+## Check
 
-## Test it now
+`select jobname, schedule, active from cron.job;` shows the four jobs. The answers of the last runs:
+`select created, status_code, content from net._http_response order by created desc limit 10;`
+(`{"ok":true,"slot":"…","sent":N}`).
 
-```bash
-curl -X POST "https://skdjpydjkqjqwrdgqpco.supabase.co/functions/v1/daily-notifications?slot=morning" \
-  -H "x-cron-secret: IRNFQSfgrformQ1LGqoBEfsc0CX28CoA"
-```
-
-Returns `{ "ok": true, "slot": "morning", "sent": N }`. Only athletes who enabled
-notifications (and match the day's condition) get one.
-
-## Notes
-
-- Times assume Belgium (Europe/Brussels). To change, edit the cron UTC hours.
-- To remove a schedule: `select cron.unschedule('ssc-morning');`
+To stop one: `select cron.unschedule('ssc-streak');`

@@ -331,7 +331,7 @@ export async function sendBroadcastsOnce(ownedCodes: string[]): Promise<Broadcas
 }
 
 export const notifyAthletePublished = (athleteCode: string, blockName: string) =>
-  notifyAthlete(athleteCode, "Your coach added a new program", blockName);
+  notifyAthlete(athleteCode, "Fresh program just landed 🔥", `${blockName} is ready. Go see what's coming.`);
 
 /**
  * Reset an athlete's password. Changing another user's Supabase password needs

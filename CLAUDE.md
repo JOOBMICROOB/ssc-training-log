@@ -55,6 +55,9 @@ athletes are Dutch.
 - One-time athlete popups: `NOTICES` in `src/app/athlete/wireDashboard.ts`; the
   matching one-time push per coach account: `BROADCASTS` in
   `src/lib/auth/coachAuth.ts`. Always show Noa the text first.
+- Scheduled pushes: texts and rules in `supabase/functions/daily-notifications/pushes.ts` (playful, English, never
+  guilt; quiet after three missed sessions), tested by `src/lib/push/pushes.test.ts`. It repeats the streak rules of
+  `lib/calc/streak.ts`: change both. The repo is public: never write a secret in it, also not in a README.
 - Gyms: machine / cable / dumbbell work is tracked per gym (`lib/program/gyms.ts`);
   barbell work never. Placeholders stay generic ("Gym name", "City").
 - Builder RPE helper: `lib/calc/rpeChart.ts` (Noa's chart, ±4%, rounded to 2.5).
