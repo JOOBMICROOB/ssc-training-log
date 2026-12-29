@@ -38,7 +38,7 @@ export function FoodDatabase({ clients }: { clients: ClientRow[] }) {
   const archive = async (f: Food, archived: boolean) => { const { client_at: _c, updated_at: _u, owner: _o, image: _i, ...rest } = f; const bad = await c.saveFood({ ...rest, archived }); showToast(bad ?? (archived ? `${f.name} archived` : `${f.name} is back`)); };
   return (
     <div className="cc-page">
-      <div className="cc-head-row">
+      <div className="cc-head-row cn-hero">
         <div><h1>Food database</h1><p className="cc-sub">Our own products, used by every athlete with Nutrition. Changing a product never changes what is already in a diary.</p></div>
         <div className="cc-stats"><div className="cc-stat"><span className="cc-stat-k">Products</span><span className="cc-stat-v">{active.length}</span></div><div className="cc-stat"><span className="cc-stat-k">With a barcode</span><span className="cc-stat-v">{active.filter((f) => f.barcode).length}</span></div>{tests > 0 && <div className="cc-stat"><span className="cc-stat-k">Test products</span><span className="cc-stat-v">{tests}</span></div>}</div>
       </div>

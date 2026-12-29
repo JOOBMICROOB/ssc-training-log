@@ -14,7 +14,7 @@
 :is(.n, .n-shade) .nu-day { padding: 8px 0; text-align: left; } .nu-day h1 { display: flex; align-items: center; gap: 6px; } .nu-day .n-i { color: var(--n-faint); }
 :is(.n, .n-shade) .nu-type { display: inline-flex; align-items: center; gap: 5px; padding: 6px 12px; border-radius: 12px; background: var(--n-tint); color: var(--n-on-tint); font-size: 13px; font-weight: 600; }
 :is(.n, .n-shade) .nu-type .n-i { width: 14px; height: 14px; }
-.nu-meal { margin-top: 14px; padding: 12px 14px; border-radius: 22px; border: 1.5px solid var(--n-line); border-bottom-width: 4px; } .nu-hero + .nu-meal { margin-top: 22px; }
+.nu-meal { margin-top: 14px; padding: 12px 14px; border-radius: 22px; border: 1.5px solid var(--n-line); } .nu-hero + .nu-meal { margin-top: 22px; }
 .nu-meal .n-head { margin-bottom: 2px; } .nu-meal .n-head h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :is(.n, .n-shade) .nu-meal .n-head button.ti { flex: 1; min-width: 0; text-align: left; padding: 8px 0; }
 :is(.n, .n-shade) .n-round.sm { width: 40px; height: 40px; }

@@ -8,11 +8,8 @@ import { AddFood } from "./AddFood";
 import { CheckinSheet, WeighSheet } from "./DaySheets";
 import { AmountSheet } from "./FoodSheets";
 import { checkinFields, dayFacts, dayName, longDate, mealsOf, shortDate, useNutri } from "./state";
-import type { IconName } from "../icons";
-import { Count, I, MacroLine, Num, Sheet, SheetHead, sparks, Tile, type Tone } from "./ui";
+import { Count, I, MacroLine, Num, Sheet, SheetHead, mealLook, sparks, Tile } from "./ui";
 
-/** Each meal its own icon and colour; a meal the athlete made up gets the plate. */
-const MEAL_LOOK: Record<string, [IconName, Tone]> = { breakfast: ["rise", "gold"], lunch: ["sun", "green"], dinner: ["moon", "violet"], snacks: ["apple", "coral"] };
 
 /** The day: what is left, what was eaten, and one tap to add something. */
 export function Today({ date, setDate, top, onCoach, onWeight }: { date: string; setDate: (d: string) => void; top?: ReactNode; onCoach: () => void; onWeight: () => void }) {
@@ -95,7 +92,7 @@ function WeekStrip({ date, setDate }: { date: string; setDate: (d: string) => vo
 }
 
 function Meal({ m, list, date, onAdd, onEdit, onMenu }: { m: MealSlot; list: Entry[]; date: string; onAdd: () => void; onEdit: (e: Entry) => void; onMenu: () => void }) {
-  const [ic, tone] = MEAL_LOOK[m.id] ?? ["food", "blue"];
+  const [ic, tone] = mealLook(m.id);
   const n = useNutri(), t = sum(list), before = useMemo(() => (list.length ? null : lastMeal(n.entries, m.id, date)), [list.length, n.entries, m.id, date]);
   return (
     <section className={`nu-meal c-${tone}`} aria-label={m.name}>

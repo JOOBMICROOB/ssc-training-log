@@ -14,6 +14,7 @@ import { AthleteNutrition } from "./AthleteNutrition";
 import { FoodDatabase } from "./FoodDatabase";
 import { Overview } from "./Overview";
 import { CoachCtx } from "./shared";
+import "../../athlete/color.css";
 import "../../athlete/nutrition/nutrition.css";
 import "./nutrition-coach.css";
 

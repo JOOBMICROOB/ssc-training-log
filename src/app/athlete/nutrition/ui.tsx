@@ -11,6 +11,10 @@ export const I = ({ n, sm, cls = "" }: { n: IconName; sm?: boolean; cls?: string
 export type Tone = "green" | "blue" | "gold" | "violet" | "cyan" | "coral";
 export const Tile = ({ n, tone }: { n: IconName; tone: Tone }) => <span className={`c-ic c-${tone}`}><I n={n} /></span>;
 
+/** Each meal its own icon and colour, for athlete and coach; a meal someone made up gets the plate. */
+const MEAL_LOOK: Record<string, [IconName, Tone]> = { breakfast: ["rise", "gold"], lunch: ["sun", "green"], dinner: ["moon", "violet"], snacks: ["apple", "coral"] };
+export const mealLook = (id: string): [IconName, Tone] => MEAL_LOOK[id] ?? ["food", "blue"];
+
 /** A few sparks from the middle of `el`: a goal that was just reached. */
 export function sparks(el: Element | null) {
   if (!el || reducedMotion() || typeof el.animate !== "function") return;

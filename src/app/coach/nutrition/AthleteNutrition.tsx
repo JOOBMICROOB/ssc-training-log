@@ -6,7 +6,7 @@ import { avg7, changeOver, classOutlook, trendSeries, weeklyAverages, weeklyRate
 import { meetCountdown } from "../../../lib/data/meets";
 import { notifyAthlete } from "../../../lib/auth/coachAuth";
 import { CHECKIN } from "../../athlete/nutrition/checkin";
-import { DayBars, TrendChart, type Bar, type Mark } from "../../athlete/nutrition/ui";
+import { DayBars, TrendChart, mealLook, type Bar, type Mark, type Tone } from "../../athlete/nutrition/ui";
 import { showToast } from "../../athlete/toast";
 import { Avatar } from "../Avatar";
 import type { ClientRow } from "../coachData";
@@ -16,6 +16,8 @@ import { From, Tabs, day, longDay, today as now, useCoach, viewOf, type View } f
 
 type Span = "week" | "4weeks" | "block";
 type What = "kcal" | "protein" | "carbs" | "fat" | "water";
+const TONE: Record<What, Tone> = { kcal: "green", protein: "blue", carbs: "gold", fat: "violet", water: "cyan" };
+const Key = ({ t }: { t: What }) => <i className={`cn-key c-${TONE[t]}`} aria-hidden="true" />;
 
 export function AthleteNutrition({ client }: { client: ClientRow }) {
   const c = useCoach(), v = c.snapshot(), today = now(), it = useMemo(() => viewOf(c, client), [c, v, client]);
@@ -24,7 +26,7 @@ export function AthleteNutrition({ client }: { client: ClientRow }) {
   const plan = planOn(it.data.plans, today), list = flags(it.data, today).filter((f) => f.id !== "message");
   return (
     <div className="cc-page">
-      <div className="cc-head-row">
+      <div className="cc-head-row cn-hero">
         <div className="cc-person"><Avatar src={client.avatar} name={client.name} size={60} /><div><h1>{client.name}</h1><p className="cc-sub">{plan ? phaseLabel(plan.phase) : "No plan yet"}{it.data.className ? `, class ${it.data.className}` : ""}{it.data.meet ? `, ${it.data.meet.name} ${meetCountdown(it.data.meet, today)}` : ""}</p></div></div>
         {list.length > 0 && <div className="cn-flags">{list.slice(0, 4).map((f) => <span key={f.id} className={`cn-flag${f.weight >= 95 ? " hot" : f.weight >= 50 ? " mid" : ""}`}>{f.text}</span>)}</div>}
       </div>
@@ -58,12 +60,12 @@ function Intake({ v }: { v: View }) {
     <section className="cn-card">
       <div className="cn-between"><div className="cn-h"><h2>Intake</h2><From who="athlete" /></div><Tabs label="Period" value={span} options={[["week", "Week"], ["4weeks", "4 weeks"], ...(blocks.length ? [["block", "Block"] as [Span, string]] : [])]} onPick={(s) => { setSpan(s); setBack(0); }} /></div>
       <div className="cn-between cn-nav"><div className="cn-step"><button className="cc-more" aria-label="Earlier" disabled={span === "block" && back >= blocks.length - 1} onClick={() => step(1)}><Icon name="back" className="sm" /></button><b>{name}</b><button className="cc-more" aria-label="Later" disabled={!back} onClick={() => step(-1)}><Icon name="go" className="sm" /></button></div><Tabs label="Show" value={what} options={[["kcal", "Calories"], ["protein", "Protein"], ["carbs", "Carbs"], ["fat", "Fat"], ["water", "Water"]]} onPick={setWhat} /></div>
-      <DayBars bars={bars} height={190} unit={what === "kcal" ? "kcal" : what === "water" ? "L" : "g"} fmt={(x) => (what === "water" ? (x / 1000).toFixed(1).replace(".", ",") : kcalText(x))} onPick={(d) => d <= today && setOpen(d)} />
+      <div className={`c-${TONE[what]}`}><DayBars bars={bars} height={190} unit={what === "kcal" ? "kcal" : what === "water" ? "L" : "g"} fmt={(x) => (what === "water" ? (x / 1000).toFixed(1).replace(".", ",") : kcalText(x))} onPick={(d) => d <= today && setOpen(d)} /></div>
       {early && <p className="cc-cell-s">Older than six months isn't loaded here.</p>}
       <div className="cn-split">
         <table className="cn-table n-num"><thead><tr><th>Average a day</th><th>Eaten</th><th>Target</th></tr></thead><tbody>
-          {([["Calories", r.kcal, r.target?.kcal, ""], ["Protein", r.protein, r.target?.protein, " g"], ["Carbs", r.carbs, r.target?.carbs, " g"], ["Fat", r.fat, r.target?.fat, " g"], ["Fibre", r.fiber, null, " g"]] as const).map(([k, a, t, u]) => <tr key={k}><td>{k}</td><td><b>{a == null ? "—" : `${kcalText(a)}${u}`}</b></td><td>{t ? `${kcalText(t)}${u}` : "—"}</td></tr>)}
-          <tr><td>Water</td><td><b>{r.water ? litres(Math.round(r.water / 50) * 50) : "—"}</b></td><td>{r.target?.water ? litres(Math.round(r.target.water / 50) * 50) : "—"}</td></tr>
+          {([["Calories", r.kcal, r.target?.kcal, "", "kcal"], ["Protein", r.protein, r.target?.protein, " g", "protein"], ["Carbs", r.carbs, r.target?.carbs, " g", "carbs"], ["Fat", r.fat, r.target?.fat, " g", "fat"], ["Fibre", r.fiber, null, " g", null]] as const).map(([k, a, t, u, w]) => <tr key={k}><td>{w ? <Key t={w} /> : <i className="cn-key" aria-hidden="true" />}{k}</td><td><b>{a == null ? "—" : `${kcalText(a)}${u}`}</b></td><td>{t ? `${kcalText(t)}${u}` : "—"}</td></tr>)}
+          <tr><td><Key t="water" />Water</td><td><b>{r.water ? litres(Math.round(r.water / 50) * 50) : "—"}</b></td><td>{r.target?.water ? litres(Math.round(r.target.water / 50) * 50) : "—"}</td></tr>
         </tbody></table>
         <div><div className="cn-between"><b className="cn-k">In words</b><button className="cc-xbtn" onClick={copy}><Icon name="copy" className="sm" />Copy</button></div>{text.map((x) => <p key={x} className="cn-say">{x}</p>)}</div>
       </div>
@@ -88,8 +90,8 @@ function Diary({ v, date, onDate }: { v: View; date: string; onDate: (d: string)
       <div className="cn-between"><div className="cn-h"><h2>Diary</h2><From who="athlete" /></div><div className="cn-step"><button className="cc-more" aria-label="Day before" onClick={() => onDate(addDays(date, -1))}><Icon name="back" className="sm" /></button><b>{date === today ? "Today" : day(date, { weekday: "long", day: "numeric", month: "long" })}</b><button className="cc-more" aria-label="Day after" disabled={date >= today} onClick={() => onDate(addDays(date, 1))}><Icon name="go" className="sm" /></button></div></div>
       <p className="cc-cell-s">{[type ? DAY_TYPE_LABEL[type] + (d?.day_type ? ", chosen by the athlete" : "") : "", d?.water_ml ? `${litres(+d.water_ml)} water` : "No water logged", v.data.weights.find((w) => w.date === date) ? `${kgText(v.data.weights.find((w) => w.date === date)!.kg)} kg on the scale` : ""].filter(Boolean).join(" · ")}</p>
       {!list ? <p className="cn-say">Loading…</p> : !list.length ? <p className="cn-say">Nothing logged on this day.</p> : <>
-        <div className="cn-scroll"><table className="cn-table cn-diary n-num"><thead><tr><th>Food</th><th>kcal</th><th>Protein</th><th>Carbs</th><th>Fat</th></tr></thead>
-          {meals.map((m) => <tbody key={m.id}><tr className="meal"><td>{m.name}</td>{line(sum(m.items))}</tr>{m.items.map((e: Entry) => <tr key={e.id}><td>{e.name}<span className="cc-cell-s">{e.brand ? `${e.brand}, ` : ""}{amountText(e)}</span></td>{line(itemNutrients(e))}</tr>)}</tbody>)}
+        <div className="cn-scroll"><table className="cn-table cn-diary n-num"><thead><tr><th>Food</th><th><Key t="kcal" />kcal</th><th><Key t="protein" />Protein</th><th><Key t="carbs" />Carbs</th><th><Key t="fat" />Fat</th></tr></thead>
+          {meals.map((m) => <tbody key={m.id}><tr className="meal"><td><span className="cn-meal"><span className={`c-ic c-${mealLook(m.id)[1]}`}><Icon name={mealLook(m.id)[0]} /></span>{m.name}</span></td>{line(sum(m.items))}</tr>{m.items.map((e: Entry) => <tr key={e.id}><td>{e.name}<span className="cc-cell-s">{e.brand ? `${e.brand}, ` : ""}{amountText(e)}</span></td>{line(itemNutrients(e))}</tr>)}</tbody>)}
           <tfoot><tr><td>Total</td>{line(all)}</tr>{target && <tr className="tgt"><td>Target</td><td>{kcalText(target.kcal)}</td><td>{Math.round(target.protein)}</td><td>{Math.round(target.carbs)}</td><td>{Math.round(target.fat)}</td></tr>}</tfoot></table></div>
         <button className="cn-link" onClick={() => setMore(!more)}>{more ? "Hide other nutrients" : "Other nutrients"}</button>
         {more && <p className="cn-say n-num">{NUTRIENT_KEYS.slice(4).map((k) => `${NUTRIENT_LABEL[k]} ${fineText(all[k] ?? 0)} g`).join(" · ")}. A product without these on its label counts as zero.</p>}
@@ -129,7 +131,7 @@ function WeightPanel({ v }: { v: View }) {
 const Row = ({ name, t }: { name: string; t: Targets }) => <tr><td>{name}</td><td><b>{kcalText(t.kcal)}</b></td><td>{Math.round(t.protein)}</td><td>{Math.round(t.carbs)}</td><td>{Math.round(t.fat)}</td></tr>;
 function PlanTable({ p }: { p: Plan }) {
   const types = (["training", "heavy", "rest", "meet"] as DayType[]).filter((k) => p.targets[k]);
-  return <table className="cn-table n-num"><thead><tr><th /><th>kcal</th><th>Prot</th><th>Carbs</th><th>Fat</th></tr></thead><tbody>{types.map((k) => <Row key={k} name={DAY_TYPE_LABEL[k].replace(" day", "")} t={p.targets[k]!} />)}{types.length < 2 && <Row name={types.length ? "Other" : "Every day"} t={p.targets.base} />}</tbody></table>;
+  return <table className="cn-table n-num"><thead><tr><th /><th><Key t="kcal" />kcal</th><th><Key t="protein" />Prot</th><th><Key t="carbs" />Carbs</th><th><Key t="fat" />Fat</th></tr></thead><tbody>{types.map((k) => <Row key={k} name={DAY_TYPE_LABEL[k].replace(" day", "")} t={p.targets[k]!} />)}{types.length < 2 && <Row name={types.length ? "Other" : "Every day"} t={p.targets.base} />}</tbody></table>;
 }
 function PlanPanel({ v }: { v: View }) {
   const c = useCoach(), today = now(), plan = planOn(v.data.plans, today), next = nextPlan(v.data.plans, today), old = v.data.plans.filter((p) => p !== plan && p.valid_from < (plan?.valid_from ?? today)).sort((a, b) => b.valid_from.localeCompare(a.valid_from)), [edit, setEdit] = useState<Plan | "new" | null>(null), [all, setAll] = useState(false);

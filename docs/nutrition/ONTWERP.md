@@ -93,7 +93,8 @@ Op vraag van Noa: meer kleur en leven, zoals Duolingo, met behoud van het Specif
 - Eén kleur, één betekenis: groen = calorieën en gelogd, blauw = eiwit, goud = koolhydraten,
   paars = vet, cyaan = water, koraal = hoe je je voelt. Blauw, goud en paars zijn nagerekend op
   kleurenblindheid. De naam en het getal staan er altijd bij.
-- Donkerblauw, het embleem en het lettertype blijven de basis. Geen mascotte.
+- Donkerblauw, het embleem en het lettertype blijven de basis. Geen mascotte. Alles is plat: Noa wil geen 3D-knoppen.
+- De coachkant van Nutrition gebruikt dezelfde kleuren met dezelfde betekenis; de Training-console is ongewijzigd.
 - Beloning (vonkjes) alleen bij eiwit gehaald en waterdoel gehaald. Nooit voor calorieën, en over
   je calorieën gaan kleurt niet rood: minder of meer eten is geen spelletje.
 - "2 days logged" telt per week en begint elke week opnieuw, dus geen reeks die je kunt verliezen.

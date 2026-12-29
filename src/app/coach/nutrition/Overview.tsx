@@ -4,7 +4,9 @@ import { flags, logState, report, targetOn, type Flag, type Report } from "../..
 import { avg7, weeklyRate } from "../../../lib/nutrition/weight";
 import { phaseLabel, type Plan } from "../../../lib/nutrition/types";
 import { meetCountdown } from "../../../lib/data/meets";
+import type { Tone } from "../../athlete/nutrition/ui";
 import { Avatar } from "../Avatar";
+import { Icon } from "../Icon";
 import type { ClientRow } from "../coachData";
 import { Tabs, day, today as now, useCoach, viewOf, type View } from "./shared";
 
@@ -24,10 +26,10 @@ export function Overview({ clients, onOpen }: { clients: ClientRow[]; onOpen: (a
   const logged = rows.filter((r) => r.dots.filter((d) => d === "full").length >= 5).length;
   return (
     <div className="cc-page">
-      <div className="cc-head-row">
+      <div className="cc-head-row cn-hero">
         <div><h1>Nutrition</h1><p className="cc-sub">Who needs a look comes first. Averages only use days that were really logged.</p></div>
         <div className="cc-stats">
-          {([[rows.length, "Athletes"], [logged, "Logged 5+ days this week"], [look.length, "Need a look"], [unread, "New messages"]] as const).map(([n, k]) => <div key={k} className="cc-stat"><span className="cc-stat-k">{k}</span><span className="cc-stat-v">{n}</span></div>)}
+          {([[rows.length, "Athletes", ""], [logged, "Logged 5+ of 7 days", "good"], [look.length, "Need a look", "look"], [unread, "New messages", "news"]] as const).map(([n, k, t]) => <div key={k} className={`cc-stat${n ? ` ${t}` : ""}`}><span className="cc-stat-k">{k}</span><span className="cc-stat-v">{n}</span></div>)}
         </div>
       </div>
       <div className="cc-filters">
@@ -41,11 +43,11 @@ export function Overview({ clients, onOpen }: { clients: ClientRow[]; onOpen: (a
           <div key={r.client.athleteId} className="cn-row cn-item" role="button" tabIndex={0} aria-label={`Open ${r.client.name}`} onClick={() => onOpen(r.client.athleteId)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(r.client.athleteId); } }}>
             <div className="cc-person"><Avatar src={r.client.avatar} name={r.client.name} size={42} /><div><b>{r.client.name}</b><span className="cc-cell-s">{r.plan ? phaseLabel(r.plan.phase) : "No plan"}{r.data.meet ? `, ${r.data.meet.name}, ${meetCountdown(r.data.meet, today)}` : ""}</span></div></div>
             <div><span className="cn-dots" role="img" aria-label={`${r.dots.filter((d) => d === "full").length} of 7 days logged`}>{r.dots.map((d, i) => <i key={i} className={d} title={`${day(addDays(today, i - 7), { weekday: "short", day: "numeric", month: "short" })}: ${d === "full" ? "logged" : d === "part" ? "half logged" : "nothing"}`} />)}</span><span className="cc-cell-s">{r.dots.filter((d) => d === "full").length} of 7 logged</span></div>
-            <Cell u="kcal" v={r.r.kcal == null ? null : kcalText(r.r.kcal)} s={r.r.kcal == null ? "Too little logged" : r.r.target ? `of ${kcalText(r.r.target.kcal)}, on target ${r.r.kcalHit}/${r.r.withTarget}` : "No target"} />
-            <Cell u="protein" v={r.r.protein == null ? null : `${Math.round(r.r.protein)} g`} s={r.r.protein == null ? "" : r.r.target ? `of ${Math.round(r.r.target.protein)} g, reached ${r.r.proteinHit}/${r.r.withTarget}` : ""} />
-            <div className="cn-wide"><Cell v={r.r.water == null ? null : litres(Math.round(r.r.water / 50) * 50)} s={r.r.target?.water ? `of ${litres(Math.round(r.r.target.water / 50) * 50)}` : ""} /></div>
+            <Cell tone="green" part={r.r.kcal != null && r.r.target ? r.r.kcal / r.r.target.kcal : null} u="kcal" v={r.r.kcal == null ? null : kcalText(r.r.kcal)} s={r.r.kcal == null ? "Too little logged" : r.r.target ? `of ${kcalText(r.r.target.kcal)}, on target ${r.r.kcalHit}/${r.r.withTarget}` : "No target"} />
+            <Cell tone="blue" part={r.r.protein != null && r.r.target?.protein ? r.r.protein / r.r.target.protein : null} u="protein" v={r.r.protein == null ? null : `${Math.round(r.r.protein)} g`} s={r.r.protein == null ? "" : r.r.target ? `of ${Math.round(r.r.target.protein)} g, reached ${r.r.proteinHit}/${r.r.withTarget}` : ""} />
+            <div className="cn-wide"><Cell tone="cyan" part={r.r.water != null && r.r.target?.water ? r.r.water / r.r.target.water : null} v={r.r.water == null ? null : litres(Math.round(r.r.water / 50) * 50)} s={r.r.target?.water ? `of ${litres(Math.round(r.r.target.water / 50) * 50)}` : ""} /></div>
             <Cell v={r.weight == null ? null : `${kgText(r.weight)} kg`} s={r.pct == null ? "No trend yet" : `${signed(r.pct)}% a week`} />
-            <div>{r.flags.length ? r.flags.slice(0, 2).map((f) => <span key={f.id} className={`cn-flag${f.weight >= 95 ? " hot" : f.weight >= 50 ? " mid" : ""}`}>{f.text}</span>) : <span className="cc-cell-s">Nothing, going well</span>}{r.flags.length > 2 && <span className="cc-cell-s">and {r.flags.length - 2} more</span>}</div>
+            <div>{r.flags.length ? r.flags.slice(0, 2).map((f) => <span key={f.id} className={`cn-flag${f.weight >= 95 ? " hot" : f.weight >= 50 ? " mid" : ""}`}>{f.text}</span>) : <span className="cn-flag fine"><Icon name="check" className="sm" />Going well</span>}{r.flags.length > 2 && <span className="cc-cell-s">and {r.flags.length - 2} more</span>}</div>
           </div>
         ))}
         {!list.length && <p className="cc-sub" style={{ marginTop: 22 }}>{show === "look" ? "Nobody needs a look right now." : "Nobody with Nutrition is in for a meet."}</p>}
@@ -54,4 +56,4 @@ export function Overview({ clients, onOpen }: { clients: ClientRow[]; onOpen: (a
   );
 }
 /** `u`: said in words where the column headings are gone (phone). */
-const Cell = ({ v, s, u }: { v: string | null; s: string; u?: string }) => <div className="n-num"><div className="cc-cell-k">{v ?? "—"}{u && <span className="cn-u"> {u}</span>}</div><div className="cc-cell-s">{s}</div></div>;
+const Cell = ({ v, s, u, tone, part }: { v: string | null; s: string; u?: string; tone?: Tone; part?: number | null }) => <div className="n-num"><div className="cc-cell-k">{v ?? "—"}{u && <span className="cn-u"> {u}</span>}</div>{part != null && <span className={`cn-meter c-${tone}`} aria-hidden="true"><i style={{ width: `${Math.min(100, part * 100)}%` }} /></span>}<div className="cc-cell-s">{s}</div></div>;
