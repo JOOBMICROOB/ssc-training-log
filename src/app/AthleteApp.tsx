@@ -21,6 +21,7 @@ import { showToast } from "./athlete/toast";
 import { icon, type IconName } from "./athlete/icons";
 import { enablePressFeedback, screenIn } from "./athlete/motion";
 import { keepUpright } from "./athlete/upright";
+import { Opening, type Module } from "./athlete/Opening";
 import { cachedModules, loadModules, type Modules } from "../lib/nutrition/access";
 
 // The screens' static markup; the wire* modules fill them with the athlete's data.
@@ -34,7 +35,6 @@ import frame5a from "./athlete/frames/5a.html?raw";
 // Nutrition is a download of its own: an athlete with only Training never fetches it.
 const loadNutrition = () => import("./athlete/nutrition/NutritionApp");
 const NutritionApp = lazy(loadNutrition);
-type Module = "training" | "nutrition";
 const MODULE_KEY = "ssc.athlete.module";
 const SWITCHED_KEY = "ssc.module.switched";
 
@@ -74,7 +74,6 @@ const NAV: { icon: IconName; label: string; screen?: Screen }[] = [
   { icon: "up", label: "Progress", screen: "lift" },
   { icon: "book", label: "Block notes" },
 ];
-const OPEN_MS = 760, COVERED_MS = 190; // the same times as .n-open in color.css
 const HYDRATE_WAIT_MS = 6000; // offline / slow: show what we have after this
 
 export function AthleteApp() {
@@ -92,17 +91,7 @@ export function AthleteApp() {
   const [picked, setPicked] = useState<Module>(() => { try { return localStorage.getItem(MODULE_KEY) === "nutrition" ? "nutrition" : "training"; } catch { return "training"; } });
   const module: Module = !modules?.nutrition ? "training" : !modules.training ? "nutrition" : picked;
   const both = !!modules?.nutrition && modules.training;
-  // Opening the other half: the page fades to its own colour, the emblem shows, and only then the
-  // page underneath changes. Never a coloured sheet here: Safari paints its bars in that colour and
-  // lets go of it too late.
-  const [opening, setOpening] = useState<Module | null>(null);
-  useEffect(() => {
-    if (!opening) return;
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const swap = window.setTimeout(() => { setScreen("dashboard"); setPicked(opening); }, still ? 0 : COVERED_MS);
-    const done = window.setTimeout(() => setOpening(null), OPEN_MS);
-    return () => { window.clearTimeout(swap); window.clearTimeout(done); };
-  }, [opening]);
+  const [opening, setOpening] = useState<Module | null>(null); // on its way to the other half, see Opening.tsx
   const pickModule = (m: Module) => { setOpening(m); try { localStorage.setItem(SWITCHED_KEY, "1"); } catch { /* the word stays */ } try { localStorage.setItem(MODULE_KEY, m); } catch { /* for this visit then */ } };
   useEffect(() => {
     if (!session) { setModules((m) => { if (m?.nutrition) void import("../lib/nutrition/own").then((o) => o.forgetOwn()); return null; }); return; }
@@ -293,7 +282,7 @@ export function AthleteApp() {
       ref={shellRef}
       data-theme={getTheme()}
     >
-      {opening && <div key={opening} className={`n-open ${opening}`} aria-hidden="true"><i /></div>}
+      {opening && <Opening key={opening} to={opening} onCovered={() => { setScreen("dashboard"); setPicked(opening); }} onDone={() => setOpening(null)} />}
       {!showFrame ? (
         <AthleteLogin
           session={session}

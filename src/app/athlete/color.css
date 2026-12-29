@@ -64,10 +64,7 @@
 .n-flip .n-i { width: 15px; height: 15px; opacity: .6; }
 .n-flip span { margin-left: 5px; }
 .n-flip.green .em { background: var(--c-green); } .n-flip.green { color: var(--c-green-t); }
-/* .n-open has the page's own colour, so the phone's bars above and below never change with it */
-.n-open { position: fixed; inset: 0; z-index: 900; display: grid; place-items: center; background: var(--n-bg); animation: n-open 760ms linear both; }
-.n-open i { width: 84px; height: 102px; background: var(--n-ink); -webkit-mask: url(/assets/logo-emblem-white.png) center / contain no-repeat; mask: url(/assets/logo-emblem-white.png) center / contain no-repeat; animation: n-open-em 760ms var(--n-ease) both; }
-.n-open.nutrition i { background: var(--c-green); }
-@keyframes n-open { 0% { opacity: 0; } 24%, 60% { opacity: 1; } 100% { opacity: 0; } }
-@keyframes n-open-em { from { transform: scale(.86); } to { transform: scale(1); } }
-@media (prefers-reduced-motion: reduce) { .n-open { display: none; } }
+/* the emblem between the two halves (Opening.tsx); the sheet has the page's own colour, so the phone's bars never change with it */
+.n-open { position: fixed; inset: 0; z-index: 900; display: grid; place-items: center; } .n-open .bg { position: absolute; inset: 0; background: var(--n-bg); }
+.n-open .em { position: relative; width: 88px; height: 106px; will-change: transform; } .n-open i { position: absolute; inset: 0; -webkit-mask: url(/assets/logo-emblem-white.png) center / contain no-repeat; mask: url(/assets/logo-emblem-white.png) center / contain no-repeat; }
+.athlete-shell.opening .n-flip .em { opacity: 0; }
