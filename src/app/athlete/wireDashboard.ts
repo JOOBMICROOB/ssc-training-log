@@ -23,7 +23,7 @@ import { miniChart } from "./weight/miniChart";
 import { logWithConfirm } from "./bwLog";
 import { lookName, openAppearance } from "./appearance";
 import { icon } from "./icons";
-import { turnSessionPhoto } from "./sessionPhoto";
+import { showSessionPhoto } from "./sessionPhoto";
 import { meetAhead, meetCountdown, meetDays, meetIsOver } from "../../lib/data/meets";
 import { soft, softDate } from "./softText";
 import { openSheet, closeSheet, fillSheet, pop, reducedMotion } from "./motion";
@@ -178,7 +178,7 @@ function applyModel(host: HTMLElement, model: DashboardModel) {
     const { done, rest } = model.todayCard;
     const hero = host.querySelector<HTMLElement>("#nextSessionBtn");
     hero?.classList.toggle("done", done);
-    if (hero && !hero.style.getPropertyValue("--photo")) hero.style.setProperty("--photo", `url(${turnSessionPhoto()})`); // the next photo every time this page opens, not with every sync
+    if (hero) void showSessionPhoto(hero);
     const ic = host.querySelector<HTMLElement>("#nextIcon");
     if (ic) ic.innerHTML = icon(done ? "check" : rest ? "moon" : "go");
   }

@@ -90,7 +90,8 @@ athletes are Dutch.
 - Numbers in the training log (RPE, reps, session RPE, pain) are chosen on one ruler: `slider.ts`; the range for reps follows from the
   prescription (`repsSpan`). A single set marked "Not done" = 0 reps without a load: always ask `setLogged` / `setNotDone`
   (`program.ts`, repeated in `pushes.ts`), so it is settled but never counts for the week, streak or volume.
-- Photos of "Today's session" (`sessionPhoto.ts`): another one at every visit. The repo is public: only pictures in which every face
+- Photos of "Today's session" (`sessionPhoto.ts`): another one at every visit. A photo is only shown once it is here
+  completely (the next one is fetched ahead; until then `.n-hero.wait`), never as a CSS background from the network. The repo is public: only pictures in which every face
   is already unrecognisable in the file itself, by one light even blur (Noa wants no blurred patches), without metadata.
 - Meet names are the official ones: never translate or shorten them (`lib/data/meets.ts`).
 - Roles: only the SQL editor can make a coach / nutritionist (migration 0020).
