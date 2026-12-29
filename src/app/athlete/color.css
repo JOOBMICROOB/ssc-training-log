@@ -4,8 +4,8 @@
    One colour, one meaning: green = logged and done, blue = RPE and block notes, gold = extras
    and competitions, violet = progress and gyms, coral = the shop. Text always wears the ink colours.
    -c = the colour itself, -p = its pale background, -t = text or icon on that background. */
-:root, [data-theme] {
-  --c-pop: #1F7AD1; --c-onpop: #fff;
+:root, [data-mode] {
+  --c-pop: #1E77CB; --c-onpop: #fff;
   --c-green: #1FA971; --c-green-p: #E0F6EC; --c-green-t: #14734B;
   --c-blue: #1F7AD1; --c-blue-p: #E3F0FC; --c-blue-t: #185E9F;
   --c-gold: #F2A20C; --c-gold-p: #FFF2D6; --c-gold-t: #85540A;
@@ -14,18 +14,15 @@
   --c-coral: #F0613F; --c-coral-p: #FFEAE4; --c-coral-t: #AB3A1D;
   --c-hero: linear-gradient(150deg, #23405E 0%, #16202B 62%);
 }
-[data-theme="flower"] { --c-pop: #BF4287; --c-hero: linear-gradient(150deg, #7A4296 0%, #4A285C 62%); }
-[data-theme="flame"] { --c-pop: #C94A2C; --c-hero: linear-gradient(150deg, #A83A41 0%, #762234 62%); }
-[data-theme="nature"] { --c-pop: #44802A; --c-hero: linear-gradient(150deg, #3A7440 0%, #26542E 62%); }
-[data-theme="neon"] {
-  --c-pop: #B884FF; --c-onpop: #1A1226;
-  --c-green: #34C98C; --c-green-p: #1E3B30; --c-green-t: #7FE0B4;
-  --c-blue: #4FA3F5; --c-blue-p: #20344B; --c-blue-t: #9CCBFB;
-  --c-gold: #F5B53A; --c-gold-p: #40331A; --c-gold-t: #F8CE7C;
-  --c-violet: #A97BEF; --c-violet-p: #352A4B; --c-violet-t: #CDB2FA;
-  --c-cyan: #2DB9E0; --c-cyan-p: #1B3843; --c-cyan-t: #8ADBF2;
-  --c-coral: #FF7A5C; --c-coral-p: #452A25; --c-coral-t: #FFB19E;
-  --c-hero: linear-gradient(150deg, #3A2D52 0%, #25252B 62%);
+[data-mode="dark"] {
+  --c-pop: #62AEFB; --c-onpop: #071523;
+  --c-green: #3DC48B; --c-green-p: #17342A; --c-green-t: #8ADFB8;
+  --c-blue: #58A4EC; --c-blue-p: #182F47; --c-blue-t: #A6CFF7;
+  --c-gold: #EBB04A; --c-gold-p: #392D18; --c-gold-t: #F2CD88;
+  --c-violet: #A789E8; --c-violet-p: #2B2645; --c-violet-t: #CFBDF6;
+  --c-cyan: #43B5D5; --c-cyan-p: #153540; --c-cyan-t: #97DAEC;
+  --c-coral: #EE8368; --c-coral-p: #3F2620; --c-coral-t: #F6B8A7;
+  --c-hero: linear-gradient(150deg, #1F3B57 0%, #171F28 62%);
 }
 .c-green { --c: var(--c-green); --cp: var(--c-green-p); --ct: var(--c-green-t); }
 .c-blue { --c: var(--c-blue); --cp: var(--c-blue-p); --ct: var(--c-blue-t); }

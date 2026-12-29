@@ -23,7 +23,7 @@ import { fmtKg } from "../../lib/calc/records";
 import { localIso } from "../../lib/data/meets";
 import { miniChart } from "./weight/miniChart";
 import { logWithConfirm } from "./bwLog";
-import { THEMES, getTheme, themeName, applyTheme, type Theme } from "./theme";
+import { lookName, openAppearance } from "./appearance";
 import { icon } from "./icons";
 import { sessionPhoto } from "./sessionPhoto";
 import { meetAhead, meetCountdown, meetDays, meetIsOver } from "../../lib/data/meets";
@@ -672,7 +672,7 @@ export function wireDashboard(
   host.querySelector<HTMLElement>("#profilePic")?.addEventListener("dblclick", () => pickAvatar(athleteId));
 
   const unBlockTile = mountBlockNotesTile(host, athleteId);
-  const unThemeWidget = mountThemeWidget(host);
+  const unThemeWidget = mountLookRow(host);
   const unCalWidget = mountCalendarWidget(host, athleteId);
   // One-time notices (profile reset, release notes); the avatar nudge waits its turn
   // so two popups never stack.
@@ -792,41 +792,15 @@ return `<div class="n-between" style="margin-top:8px"><span style="font-weight:6
   return () => { widget.remove(); unsub(); };
 }
 
-/** A theme card at the bottom of the dashboard + a preview popup to switch. */
-function mountThemeWidget(host: HTMLElement): () => void {
+/** Light or dark and the accent colour, at the bottom of the dashboard. */
+function mountLookRow(host: HTMLElement): () => void {
   const rows = host.querySelector("#settingsRows");
   if (!rows) return () => {};
-
-  const widget = document.createElement("button");
-  widget.className = "n-row";
-  const renderWidget = () => {
-    widget.innerHTML = `${icon("brush")}<span class="t">App theme</span><span class="n-s">${themeName(getTheme())}</span>${icon("go", "go")}`;
-  };
-  renderWidget();
-  rows.prepend(widget);
-
-  const sheet = document.createElement("div");
-  sheet.className = "n-shade";
-  sheet.innerHTML = `<div class="n-sheet">
-      <div class="n-head"><h2>Choose a theme</h2><button data-close class="n-round" aria-label="Close">${icon("x")}</button></div>
-      <div class="n-themes">${THEMES.map((t) => `<button data-pick="${t.id}" data-theme="${t.id}"><div class="n-pv">${[30, 55, 42, 80].map((h) => `<i style="height:${h}%"></i>`).join("")}</div><b>${t.name}</b><span class="n-s">${t.sub}</span></button>`).join("")}</div>
-    </div>`;
-  document.body.appendChild(sheet);
-
-  const mark = () => {
-    const t = getTheme();
-    sheet.querySelectorAll<HTMLElement>("[data-pick]").forEach((el) => el.classList.toggle("on", el.dataset.pick === t));
-  };
-  const open = () => { mark(); openSheet(sheet); };
-  const close = () => closeSheet(sheet);
-
-  widget.addEventListener("click", open);
-  sheet.addEventListener("click", (e) => {
-    const tgt = e.target as HTMLElement;
-    if (tgt === sheet || tgt.closest("[data-close]")) return close();
-    const pick = tgt.closest<HTMLElement>("[data-pick]");
-    if (pick?.dataset.pick) { applyTheme(pick.dataset.pick as Theme); renderWidget(); mark(); close(); }
-  });
-
-  return () => { widget.remove(); sheet.remove(); };
+  const row = document.createElement("button");
+  row.className = "n-row";
+  const fill = () => { row.innerHTML = `${icon("brush")}<span class="t">Appearance</span><span class="n-s">${lookName()}</span>${icon("go", "go")}`; };
+  fill();
+  row.addEventListener("click", () => openAppearance(fill));
+  rows.prepend(row);
+  return () => row.remove();
 }

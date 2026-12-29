@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import "./athlete/design.css";
 import "./athlete/look.css";
 import "./athlete/color.css";
+import "./athlete/accents.css";
 import "./athlete/athlete-shell.css";
 import { AthleteLogin } from "./athlete/LoginScreen";
 import { wireDashboard } from "./athlete/wireDashboard";
@@ -15,7 +16,7 @@ import { getSession, signOut, subscribe, type AthleteSession } from "../lib/auth
 import { finalizeWeeklyAdherence, hydrateFromServer, autoLockStaleSessions, isBlankDashboard } from "../lib/data/athleteData";
 import { wirePullToRefresh } from "./athlete/pullToRefresh";
 import { pushSupported, pushPermission, enablePush } from "../lib/push/push";
-import { getTheme } from "./athlete/theme";
+import { keepLook } from "./athlete/appearance";
 import { openBlockNotes } from "./athlete/blockNotesSheet";
 import { showToast } from "./athlete/toast";
 import { icon, type IconName } from "./athlete/icons";
@@ -77,13 +78,8 @@ export function AthleteApp() {
 
   useEffect(enablePressFeedback, []);
 
-  // Apply the saved theme before paint — on <html> (so body-appended popups
-  // inherit it) and on the shell. The dashboard widget drives it thereafter.
-  useLayoutEffect(() => {
-    const t = getTheme();
-    document.documentElement.setAttribute("data-theme", t);
-    shellRef.current?.setAttribute("data-theme", t);
-  }, [session, screen]);
+  // Light or dark, and the accent colour: on <html>, before the first paint.
+  useLayoutEffect(() => keepLook(), []);
 
   // Keep session in sync with sign-in / sign-out (incl. other tabs).
   useEffect(() => subscribe(setSession), []);
@@ -237,7 +233,6 @@ export function AthleteApp() {
     <div
       className={`athlete-shell${showFrame ? " has-frame" : ""}`}
       ref={shellRef}
-      data-theme={getTheme()}
     >
       {!showFrame ? (
         <AthleteLogin
