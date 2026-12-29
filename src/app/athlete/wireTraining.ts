@@ -1,3 +1,4 @@
+import { appRect } from "./upright";
 import { exName, nameKey } from "../../lib/program/exerciseNames";
 import {
   getSessionFor,
@@ -6,6 +7,7 @@ import {
   getDashboardModel,
   logSet,
   logCardio,
+  rateAsPlanned,
   setSessionMeta,
   subscribeDashboard,
   isDateWeekLocked,
@@ -25,7 +27,7 @@ import {
   setSessionGym,
   type ExBest,
 } from "../../lib/data/athleteData";
-import { addDays, CARDIO_DISCIPLINES, openWork, parseLoadRange, prescribedKg, type Session, type SessionExercise, type LoggedSet, type SetLog } from "../../lib/program/program";
+import { addDays, CARDIO_DISCIPLINES, openRpes, openWork, parseLoadRange, prescribedKg, type Session, type SessionExercise, type LoggedSet, type SetLog } from "../../lib/program/program";
 import { fmtKg } from "../../lib/calc/records";
 import { showShareSheet } from "./shareSession";
 import { showToast } from "./toast";
@@ -574,6 +576,36 @@ function buildSkipPicker(onPick: (exKey: string, ei: number, reason: string | un
   return { root, open };
 }
 
+/** At the end of a session: were all RPEs that are still open the ones the coach asked for? */
+function buildPlannedSheet(onYes: () => void, onNo: () => void): { root: HTMLElement; open: (list: ReturnType<typeof openRpes>) => void } {
+  const root = document.createElement("div");
+  root.className = "n-shade";
+  const open = (list: ReturnType<typeof openRpes>) => {
+    const known = list.filter((o) => o.rpe != null), rest = list.length - known.length;
+    const rows = new Map<string, { name: string; goal: string; rpe: number; n: number }>(); // one line per exercise and RPE
+    for (const o of known) { const k = `${o.key.split("_")[0]}|${o.goal}`, r = rows.get(k); if (r) r.n++; else rows.set(k, { name: o.name, goal: o.goal, rpe: o.rpe!, n: 1 }); }
+    root.innerHTML = `<div class="n-sheet" role="dialog" aria-label="Open RPEs">
+      <div class="n-head"><h2>RPE as prescribed?</h2><button data-pl-close class="n-round" aria-label="Close">${icon("x")}</button></div>
+      <p class="n-lead">${known.length === 1 ? "One set has no RPE yet. Was it" : `${known.length} sets have no RPE yet. Were they all`} as hard as your coach asked?</p>
+      <div class="n-num" style="max-height:38vh;overflow-y:auto">${[...rows.values()].map((r) => `<div class="n-row"><span class="t"><b>${escapeHtml(exName(r.name))}</b><span class="n-s">${r.n} ${r.n === 1 ? "set" : "sets"}${/\d\s*[-–]\s*\d/.test(r.goal) ? `, asked for ${escapeHtml(r.goal.replace(/\./g, ","))}` : ""}</span></span><span class="v">RPE ${fmtRpeShort(r.rpe)}</span></div>`).join("")}</div>
+      ${rest ? `<p class="n-s" style="margin-top:12px">${rest} more ${rest === 1 ? "set has" : "sets have"} no RPE from your coach: rate ${rest === 1 ? "that one" : "those"} yourself.</p>` : ""}
+      <button data-pl-yes class="n-btn" style="margin-top:18px">${rest ? "Yes, fill these in" : "Yes, finish session"}</button>
+      <button data-pl-no class="n-quiet">No, I'll rate them myself</button>
+    </div>`;
+    openSheet(root);
+  };
+  root.addEventListener("click", (e) => {
+    const t = e.target as HTMLElement;
+    if (t === root || t.closest("[data-pl-close]")) return closeSheet(root);
+    const yes = t.closest("[data-pl-yes]");
+    if (!yes && !t.closest("[data-pl-no]")) return;
+    if (root.classList.contains("closing")) return; // a second tap while it slides away
+    closeSheet(root);
+    if (yes) onYes(); else onNo();
+  });
+  return { root, open };
+}
+
 export function wireTraining(host: HTMLElement, athleteId: string): () => void {
   const today = iso(new Date());
   let selected = firstOpenDate(athleteId, today);
@@ -673,6 +705,19 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
   document.body.appendChild(rmPopup.root);
   document.body.appendChild(rpeSheet.root);
   document.body.appendChild(sessRpeSheet.root);
+  /** Open the first exercise that still needs something, and bring it into view. */
+  const goTo = (needs: (ex: SessionExercise) => boolean) => {
+    const s = getSessionFor(athleteId, selected), i = s.exercises.findIndex((ex) => !ex.skipped && needs(ex));
+    if (i < 0) return;
+    s.exercises.forEach((_, j) => manualOpen.set(j, j === i));
+    render();
+    body?.querySelector<HTMLElement>(`[data-ex="${i}"]`)?.scrollIntoView({ block: "start", behavior: "smooth" });
+  };
+  const plannedSheet = buildPlannedSheet(
+    () => { if (isLocked()) return; if (rateAsPlanned(athleteId, selected)) showShareSheet(athleteId, selected); else goTo((ex) => unrated(ex) > 0); },
+    () => goTo((ex) => unrated(ex) > 0),
+  );
+  document.body.appendChild(plannedSheet.root);
   document.body.appendChild(painSheet.root);
 
   // The dock's main button: what it says, whether it does something, and a line below.
@@ -749,6 +794,7 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
     else if (locked) setFinish("Finished", "Your coach can see this session. Tap to unlock it.", "ok");
     else if (!session.setCount) setFinish(session.cardio.length ? "Cardio only" : "Nothing to log");
     else if (setsLeft > 0) setFinish(`${setsLeft} ${setsLeft === 1 ? "set" : "sets"} to go`);
+    else if (rpeLeft > 0 && openRpes(session).some((o) => o.rpe != null)) setFinish("Finish session", `${rpeLeft} RPE not rated yet`, "");
     else if (rpeLeft > 0) setFinish(`${rpeLeft} RPE to rate`);
     else setFinish("Finish session", "", canConfirm ? "" : "wait");
     shareBtn.style.display = locked ? "" : "none";
@@ -901,7 +947,7 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
       render();
       // Closing a long exercise above can push the tapped one out of sight: bring it back.
       const head = body.querySelector<HTMLElement>(`[data-ex="${i}"]`);
-      const off = head ? head.getBoundingClientRect().top - body.getBoundingClientRect().top : 0;
+      const off = head ? appRect(head).top - appRect(body).top : 0;
       // Opened near the bottom, its sets would sit below the screen: slide it up.
       if (willOpen && off > body.clientHeight * 0.4) body.scrollTo({ top: body.scrollTop + off - 8, behavior: "smooth" });
       else if (off < 0) body.scrollTo({ top: Math.max(0, Math.min(wasAt, body.scrollTop) + off - 8), behavior: "smooth" });
@@ -1067,15 +1113,10 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
       setSessionMeta(athleteId, selected, { finished: true });
       if (sets > 0) showShareSheet(athleteId, selected); // nothing to share when all was skipped
     } else if (setsLeft === 0) {
-      showToast(`Rate the RPE on every set first: ${rpeLeft} still to go.`);
-    } else {
-      // Still sets to do → take them to the first exercise that needs logging.
-      const i = s.exercises.findIndex((ex) => !ex.skipped && ex.loggedCount < ex.setCount);
-      if (i < 0) return;
-      s.exercises.forEach((_, j) => manualOpen.set(j, j === i));
-      render();
-      body?.querySelector<HTMLElement>(`[data-ex="${i}"]`)?.scrollIntoView({ block: "start", behavior: "smooth" });
-    }
+      const open = openRpes(s);
+      if (open.some((o) => o.rpe != null)) plannedSheet.open(open);
+      else { showToast(`Rate the RPE on every set first: ${rpeLeft} still to go.`); goTo((ex) => unrated(ex) > 0); }
+    } else goTo((ex) => ex.loggedCount < ex.setCount); // still sets to do
   });
 
   // A new Loom from the coach → popup (here too: the app may reopen on this screen).
@@ -1093,6 +1134,7 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
     skipPicker.root.remove();
     rmPopup.root.remove();
     sessRpeSheet.root.remove();
+    plannedSheet.root.remove();
     painSheet.root.remove();
   };
 }

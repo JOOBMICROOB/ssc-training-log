@@ -4,6 +4,7 @@
    soft grey = you can fill it in, plain = information, green = logged, amber = less. */
 @import url('https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap');
 
+:root { --sat: env(safe-area-inset-top); --sab: env(safe-area-inset-bottom); }
 :root, [data-theme="strength"] {
   --n-f: Figtree, system-ui, -apple-system, sans-serif;
   --n-bg: #fff; --n-sheet: #fff; --n-soft: #F3F6F9; --n-line: #E8ECF0; --n-raise: #fff;

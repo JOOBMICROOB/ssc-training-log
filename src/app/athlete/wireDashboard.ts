@@ -19,7 +19,9 @@ import {
   type DashboardData,
   type DashboardModel,
 } from "../../lib/data/athleteData";
-import { renderBwSvgInner, SOFT_STYLE } from "../../lib/calc/bwChart";
+import { fmtKg } from "../../lib/calc/records";
+import { localIso } from "../../lib/data/meets";
+import { miniChart } from "./weight/miniChart";
 import { logWithConfirm } from "./bwLog";
 import { THEMES, getTheme, themeName, applyTheme, type Theme } from "./theme";
 import { icon } from "./icons";
@@ -32,8 +34,8 @@ import { openSheet, closeSheet, fillSheet, pop } from "./motion";
  * Makes the injected 2a dashboard interactive:
  *  - renders computed adherence (ring, %, extras, detail),
  *  - the weekly check-in modal (7 sliders) — feeds the adherence extra, resets weekly,
- *  - the bodyweight card: sparkline from the shared chart, daily log (with a
- *    same-day overwrite confirm), and tap-to-open the full 6e graph.
+ *  - the bodyweight card: sparkline from the last three months, daily log (with a
+ *    same-day overwrite confirm), and tap-to-open the weight page.
  * Everything reads/writes the athlete data service, so it persists on the device.
  */
 
@@ -127,16 +129,16 @@ function applyModel(host: HTMLElement, model: DashboardModel) {
   }
 
   // Bodyweight card
-  const bw = model.bw;
   const svg = host.querySelector("#bwSvg");
-  if (svg) svg.innerHTML = renderBwSvgInner(bw, SOFT_STYLE);
-  setText(host, "bwValue", bw.currentLabel);
+  if (svg) svg.innerHTML = miniChart(model.bwEntries ?? [], localIso());
+  const lastKg = model.bwEntries?.at(-1)?.kg;
+  setText(host, "bwValue", lastKg == null ? "–" : `${fmtKg(lastKg)} kg`);
   setText(host, "bwClass2", model.bodyweight.classLabel);
   setText(host, "bwNote2", model.bodyweight.note);
   const input = host.querySelector<HTMLInputElement>("#bwInput");
   if (input) {
     if (document.activeElement !== input) input.value = ""; // a sync must not wipe what is being typed
-    input.placeholder = model.bwLoggedToday ? `Today: ${bw.currentLabel}` : "Today's weight";
+    input.placeholder = model.bwLoggedToday && lastKg != null ? `Today: ${fmtKg(lastKg)} kg` : "Today's weight";
   }
 
   setText(host, "blockLabel", soft(model.blockLabel).replace(" · ", ", "));
@@ -648,7 +650,7 @@ export function wireDashboard(
     }
   });
 
-  // Bodyweight: tap the chart to open 6e; LOG the daily weigh-in.
+  // Bodyweight: tap the chart to open the weight page; LOG the daily weigh-in.
   host.querySelector<HTMLElement>("#bwOpen")?.addEventListener("click", onOpenBw);
   const bwInput = host.querySelector<HTMLInputElement>("#bwInput");
   host.querySelector<HTMLElement>("#bwLog")?.addEventListener("click", () => {

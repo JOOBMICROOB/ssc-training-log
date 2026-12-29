@@ -2,7 +2,7 @@ import { logBodyweight } from "../../lib/data/athleteData";
 import { fmtKg } from "../../lib/calc/records";
 
 /**
- * Log today's bodyweight from either the dashboard card or the 6e screen.
+ * Log today's bodyweight from the dashboard card.
  * First log of the day just saves; a second log the same day asks to overwrite
  * the earlier entry. Returns true if anything was written.
  */

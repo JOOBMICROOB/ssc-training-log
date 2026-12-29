@@ -5,7 +5,7 @@ import "./athlete/color.css";
 import "./athlete/athlete-shell.css";
 import { AthleteLogin } from "./athlete/LoginScreen";
 import { wireDashboard } from "./athlete/wireDashboard";
-import { wireBodyweight } from "./athlete/wireBodyweight";
+import { WeightPage } from "./athlete/weight/WeightPage";
 import { wireTraining } from "./athlete/wireTraining";
 import { wireProgress } from "./athlete/wireProgress";
 import { wireShop } from "./athlete/wireShop";
@@ -25,16 +25,14 @@ import { enablePressFeedback, screenIn } from "./athlete/motion";
 import frame2a from "./athlete/frames/2a.html?raw";
 import frame1a from "./athlete/frames/1a.html?raw";
 import frame6a from "./athlete/frames/6a.html?raw";
-import frame6e from "./athlete/frames/6e.html?raw";
 import frame5b from "./athlete/frames/5b.html?raw";
 import frame5a from "./athlete/frames/5a.html?raw";
 
 type Screen = "login" | "dashboard" | "training" | "lift" | "bodyweight" | "shop" | "competitions";
-const FRAME: Record<Exclude<Screen, "login">, string> = {
+const FRAME: Record<Exclude<Screen, "login" | "bodyweight">, string> = {
   dashboard: frame2a,
   training: frame1a,
   lift: frame6a,
-  bodyweight: frame6e,
   shop: frame5b,
   competitions: frame5a,
 };
@@ -135,10 +133,10 @@ export function AthleteApp() {
   }, [showFrame]);
 
   useEffect(() => {
-    if (!showFrame) return;
+    if (!showFrame || screen === "bodyweight") return; // the weight page is real React
     const host = hostRef.current;
     if (!host) return;
-    host.innerHTML = FRAME[screen as Exclude<Screen, "login">];
+    host.innerHTML = FRAME[screen as keyof typeof FRAME];
     const view = host.querySelector<HTMLElement>("[data-scroll]");
     if (view) screenIn(view);
 
@@ -163,7 +161,7 @@ export function AthleteApp() {
 
     if (screen === "dashboard") {
       // Data-driven adherence + interactive weekly check-in, bodyweight log
-      // (tap chart → 6e), next-session card → training, and each PR → progress.
+      // (tap chart → weight page), next-session card → training, and each PR → progress.
       if (session)
         cleanup = wireDashboard(
           host,
@@ -218,10 +216,6 @@ export function AthleteApp() {
       cleanup = wireShop(host, session.athleteId);
     }
 
-    if (screen === "bodyweight" && session) {
-      cleanup = wireBodyweight(host, session.athleteId, () => setScreen("dashboard"));
-    }
-
     if (screen === "training" || screen === "lift" || screen === "shop" || screen === "competitions") {
       // Back to the dashboard, left of the emblem.
       const back = document.createElement("button");
@@ -255,7 +249,7 @@ export function AthleteApp() {
       ) : (
         <div className="n-phone">
           <div className="n-stage">
-            <div ref={hostRef} className="n-host" />
+            {screen === "bodyweight" ? <div className="n-host"><WeightPage athleteId={session.athleteId} onClose={() => setScreen("dashboard")} /></div> : <div key="host" ref={hostRef} className="n-host" />}
             {(screen === "dashboard" || screen === "training") && (
               <div className={`n-skel${waiting ? "" : " gone"}`} aria-hidden={!waiting} role="status" aria-label="Loading your training">
                 <i style={{ height: 30, width: "58%" }} />

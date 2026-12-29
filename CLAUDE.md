@@ -66,6 +66,10 @@ athletes are Dutch.
   with `resolveName`, so one exercise never ends up under two spellings.
 - The coach's `app_state` row holds every program: write it only through `writeCoachRow`
   (`coachProgramSync.ts`), which queues the writes so two never undo each other.
+- Bodyweight: the page (`src/app/athlete/weight/`) shows and corrects every weigh-in; write only with
+  `logBodyweight` / `saveWeighIn` / `removeWeighIn` (a removed day leaves a tombstone in `bwRemoved`).
+- Finishing a session with open RPEs: `rateAsPlanned` fills in the coach's RPE (a range = its middle), only
+  where the athlete rated nothing.
 - Meet names are the official ones: never translate or shorten them (`lib/data/meets.ts`).
 - Roles: only the SQL editor can make a coach / nutritionist (migration 0020).
 - The coach console is a lazy chunk (`App.tsx`); `public/sw.js` stores the page together
