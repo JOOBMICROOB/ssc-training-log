@@ -1,14 +1,15 @@
 import type { Session } from "../program/program";
 import { fmtKg } from "../calc/records";
 import { exName } from "../program/exerciseNames";
-import { musclesForSession, muscleMapSvg, type Region } from "./muscleMap";
+import { bodyMapSvg } from "./bodyMap";
+import { muscleSets, trainedRegions, type MuscleSets, type Region } from "./muscleMap";
 
 /**
  * Builds shareable "session complete" PNGs: small, see-through stickers (not full-screen
  * frames), so once saved they drop onto a story and stay movable. One calm layout, left to
  * right, in the app's own letter. The athlete can swipe between:
  *   1. Session: the top set of each lift (+ PR), and one line with volume, sets and time.
- *   2. Muscles: what was trained, on the body map.
+ *   2. Muscles: the trained ones on a body, with the sets per group.
  *   3. Week: squat / bench / deadlift bests + total (only when all three were trained).
  */
 
@@ -18,7 +19,9 @@ export type ShareData = {
   volume: string;
   setsCount: number;
   durationLabel: string; // "" when the session clock is unknown
-  muscles: Region[];
+  muscles: MuscleSets[]; // most sets first
+  regions: Region[];
+  female: boolean; // which body is drawn
   // only present when squat, bench AND deadlift were trained this week
   weekly?: { squat: string; bench: string; deadlift: string; total: string };
 };
@@ -51,7 +54,7 @@ function bestWeight(sessions: Session[], lift: "squat" | "bench" | "deadlift"): 
   return best;
 }
 
-export function buildShareData(session: Session, prs: Pr[], weekSessions: Session[] = []): ShareData {
+export function buildShareData(session: Session, prs: Pr[], weekSessions: Session[] = [], female = false): ShareData {
   const order: ("squat" | "bench" | "deadlift")[] = ["squat", "bench", "deadlift"];
   const prFor = (l: string) => prs.find((p) => new RegExp(l, "i").test(p.lift));
   type Set1 = Session["exercises"][number]["sets"][number];
@@ -105,7 +108,9 @@ export function buildShareData(session: Session, prs: Pr[], weekSessions: Sessio
     volume: `${fmtInt(vol)} kg`,
     setsCount,
     durationLabel,
-    muscles: [...musclesForSession(session)],
+    muscles: muscleSets(session),
+    regions: trainedRegions(session),
+    female,
     weekly,
   };
 }
@@ -117,13 +122,6 @@ export function shareOptions(data: ShareData): ShareOption[] {
   if (data.weekly) opts.push({ n: 3, title: "WEEK" });
   return opts;
 }
-
-/** The trained regions in plain words, grouped so the list stays short. */
-const GROUPS: [string, Region[]][] = [
-  ["Legs", ["quads", "hams", "calves"]], ["Glutes", ["glutes"]], ["Back", ["lats", "traps"]], ["Chest", ["chest"]],
-  ["Shoulders", ["delts"]], ["Arms", ["biceps", "triceps", "forearms"]], ["Core", ["abs"]],
-];
-export const muscleWords = (m: Region[]): string[] => GROUPS.filter(([, rs]) => rs.some((x) => m.includes(x))).map(([w]) => w);
 
 // --- rendering --------------------------------------------------------------
 
@@ -204,15 +202,17 @@ export async function renderCardPng(data: ShareData, option: 1 | 2 | 3 = 1): Pro
     if (data.lifts.length) items.push(space(18), rule, space(26));
     items.push(statsRow(stats));
   } else if (option === 2) {
-    const map = await loadImage(`data:image/svg+xml;utf8,${encodeURIComponent(muscleMapSvg(new Set(data.muscles)))}`);
-    const words = muscleWords(data.muscles), w = 380, h = Math.round((w * map.height) / map.width), lead = 54;
+    const map = await loadImage(`data:image/svg+xml;utf8,${encodeURIComponent(bodyMapSvg(data.regions, data.female, "#62aefb"))}`);
+    const h = 372, w = Math.round((h * map.width) / map.height), lead = 56, list = data.muscles.slice(0, 6), x = PAD + w + 34;
     items.push({
-      h: Math.max(h, words.length * lead),
+      h,
       draw: (ctx, y) => {
-        const box = Math.max(h, words.length * lead);
-        ctx.drawImage(map, PAD, y + (box - h) / 2, w, h);
-        const top = y + (box - words.length * lead) / 2;
-        words.forEach((word, i) => text(ctx, word, PAD + w + 60, top + i * lead + 40, font(600, 40), WHITE));
+        ctx.save(); ctx.shadowColor = "rgba(8,14,22,.35)"; ctx.drawImage(map, PAD - 12, y, w, h); ctx.restore();
+        const top = y + (h - list.length * lead) / 2;
+        list.forEach((m, i) => {
+          text(ctx, m.group, x, top + i * lead + 40, font(500, 36), WHITE);
+          text(ctx, `${m.sets} ${m.sets === 1 ? "set" : "sets"}`, R, top + i * lead + 40, font(600, 30), WHITE, "right");
+        });
       },
     });
   } else {
