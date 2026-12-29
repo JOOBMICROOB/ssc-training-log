@@ -22,7 +22,7 @@ export function Scanner({ onCode, onClose }: { onCode: (ean: string) => void; on
     void (async () => {
       if (!navigator.mediaDevices?.getUserMedia) { setCam("none"); return; }
       try {
-        const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+        const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
         if (gone) { s.getTracks().forEach((t) => t.stop()); return; }
         const t = s.getVideoTracks()[0], v = video.current!;
         track.current = t; v.srcObject = s; await v.play().catch(() => {});
@@ -50,6 +50,7 @@ export function Scanner({ onCode, onClose }: { onCode: (ean: string) => void; on
         {cam !== "on" && cam !== "asking" && <p>{WHY[cam]}</p>}
         {cam === "on" && torch != null && <button className="nu-torch" aria-pressed={torch} onClick={() => { const on = !torch; setTorch(on); void track.current?.applyConstraints({ advanced: [{ torch: on } as MediaTrackConstraintSet] }).catch(() => {}); }}>{torch ? "Light off" : "Light on"}</button>}
       </div>
+      {cam === "on" && <p className="n-s" style={{ margin: "10px 0 0", textAlign: "center" }}>Any direction works, no need to turn your phone.</p>}
       <form onSubmit={(e) => { e.preventDefault(); typed(); }} style={{ display: "flex", gap: 10, marginTop: 16 }}>
         <input className="n-field n-num" inputMode="numeric" autoComplete="off" aria-label="Barcode numbers" placeholder="Or type the numbers" value={text} maxLength={18} onChange={(e) => { setText(e.target.value.replace(/[^\d ]/g, "")); setMsg(""); }} />
         <button className="n-btn q" style={{ width: 96, minHeight: 52 }}>Find</button>

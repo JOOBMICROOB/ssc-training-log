@@ -95,3 +95,7 @@ html.turned .n-shade:not(.nu-full) { align-items: flex-end; } html.turned .n-she
 html.turned .n.nu-full { inset: 0; width: auto; height: auto; margin: 0 auto; border-radius: 0; box-shadow: none; }
 html.turned :is(.n-toast, .nu-undo) { max-width: calc(var(--app-w) * .9); }
 html.turned .nu-cam { height: 300px; }
+/* The camera's picture already turns along with the phone: turned back with the page it would lie on its side. */
+html.turned .nu-cam:not(.off) { container-type: size; }
+html.turned .nu-cam video { inset: auto; top: 50%; left: 50%; width: 100cqh; height: 100cqw; transform: translate(-50%, -50%) rotate(90deg); }
+html.turn-r .nu-cam video { transform: translate(-50%, -50%) rotate(-90deg); }
