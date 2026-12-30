@@ -275,8 +275,8 @@ html[data-mode="dark"] body { background: var(--n-bg); }
 /* A pill that floats over the page: the page runs on under it and fades out towards the edge. */
 .n-nav { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; padding: 0 14px var(--nav-b); pointer-events: none; }
 .n-nav::before { content: ""; position: absolute; inset: -18px 0 0; background: linear-gradient(transparent, color-mix(in srgb, var(--n-bg) 88%, transparent) 62%, var(--n-bg)); }
-.n-nav .row { position: relative; display: flex; justify-content: space-around; max-width: 420px; height: var(--nav-h); box-sizing: border-box; margin: 0 auto; padding: 5px 10px; border-radius: 99px; background: var(--n-pill); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); box-shadow: inset 0 0 0 1px var(--n-pilledge), 0 8px 24px var(--n-pillshade); transform-origin: 50% 100%; pointer-events: auto; transition: transform .34s var(--n-ease); }
-.n-nav.small .row { transform: scale(.86); }
+.n-nav .row { position: relative; display: flex; justify-content: space-around; max-width: 420px; height: var(--nav-h); box-sizing: border-box; margin: 0 auto; padding: 5px 10px; border-radius: 99px; background: var(--n-pill); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); box-shadow: inset 0 0 0 1px var(--n-pilledge), 0 8px 24px var(--n-pillshade); transform-origin: 50% 100%; pointer-events: auto; transition: transform .24s var(--n-ease); }
+.n-nav.small .row { transform: scale(.86); transition-duration: .18s; }
 .n-nav .row:has(button:nth-of-type(5)) { padding: 5px 7px; } .n-nav button:nth-of-type(n):where(:has(~ button:nth-of-type(5)), :nth-of-type(5)) { min-width: 46px; padding: 0 3px; }
 .n-stage .n-view { padding-bottom: calc(var(--nav-h) + var(--nav-b) + 32px); scroll-padding-bottom: calc(var(--nav-h) + var(--nav-b) + 12px); }
 .n-nav button { position: relative; min-width: 58px; height: 52px; padding: 0 clamp(4px, 2.1vw, 12px); display: grid; justify-items: center; align-content: center; gap: 4px; border: 0; background: none; color: var(--n-ink3); cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -321,3 +321,5 @@ html[data-mode="dark"] body { background: var(--n-bg); }
 .n-shade .nx-topics .on { background: var(--n-btn); color: var(--n-on-btn); font-weight: 600; }
 .n-sheet .n-seg + .n-field { margin-top: 18px; }
 .nx-msg { min-height: 20px; margin: 8px 0; color: var(--n-bad) !important; }
+/* A product with checked values (Verified in nutrition/ui.tsx), for athlete and coach. */
+.n-ver { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; vertical-align: -2px; color: var(--c-green-t); font-size: 13px; font-weight: 600; } .n-ver i { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--c-green-p); } .n-ver svg { width: 11px; height: 11px; stroke-width: 3.6; }

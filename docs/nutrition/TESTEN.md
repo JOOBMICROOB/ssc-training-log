@@ -83,12 +83,21 @@ atleten tegelijk gebruik je een prive-venster.
    geeft beweging alleen door na toestemming: drie puntjes, "Let the water move with your phone".
 3. LENA, **Mealplan**: Template (kies een versie en per maaltijd een optie, de plus logt ze),
    Guidelines (doel en bereik van 15%, RPE 8 en 9, hydratatie, voeding) en Supplements.
-4. LENA, **Recipes**: Library is van de coaches, Mine/Meals/Foods is van de atleet zelf.
+4. LENA, **Recipes**: Library is van de coaches, Mine is van de atleet zelf.
 5. LENA, **Check-in**: vul de dag in, een endurance-sessie, een sweat test en een notitie.
 6. head@, Athlete, LENA: **Guidelines** en **Template** in de rechterkolom, **Choose questions** in de
    kaart Check-in. Pas iets aan: LENA ziet het na verversen, wat gelogd is blijft staan.
 7. head@, **Recipes**: maak een recept. Elke atleet met Nutrition ziet het onder Library.
 8. Draai je telefoon (draaislot uit): de app draait niet mee, ook Training niet.
+
+## Update van Jess (30 december 2026)
+
+1. LENA, **Diary**: **Log Food**, kies een product zonder maaltijd: de app vraagt eerst welke maaltijd. Kies Pre-Workout Snack:
+   die verschijnt in de Diary en is weer weg als je hem leegmaakt.
+2. In Log Food: **Add water**, vul ml in. De waterknop in de Diary telt mee. Houd de drie puntjes van het water ingedrukt voor de opties.
+3. Zoek "chili": het vinkje betekent Verified Product. head@ zet het aan of uit in **Food database**, bij het product.
+4. Log een gewicht: de dag is daarna gesloten (Completed), ook op Home van Training. **Edit Weigh-In** opent hem weer.
+5. **Recipes** heeft nog Library en Mine. Bewaarde maaltijden en eigen producten staan in Log Food, onder Recipes en Favourites.
 
 ## Barcode scannen
 

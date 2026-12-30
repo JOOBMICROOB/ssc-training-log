@@ -78,6 +78,8 @@ athletes are Dutch.
 - Bodyweight: the page (`src/app/athlete/weight/`) shows and corrects every weigh-in; write only with
   `logBodyweight` / `saveWeighIn` / `removeWeighIn` (a removed day leaves a tombstone in `bwRemoved`). The graph has the rhythm of the training: this week /
   this block / from start (`periodDays`, `firstPeriod` in `lib/nutrition/weight.ts`), the same for athlete, Home and coach.
+- A day with a weigh-in is closed ("Completed"): it only opens again with Edit Weigh-In. Closed = there is an entry in `bwEntries`, no field of its own. Today's weigh-in is one
+  component everywhere, `WeighCard` (+ `WeighSheet`) in `WeightView.tsx`; on Home it is mounted in `#bwToday` (`mountWeighIn`).
 - Finishing a session with open RPEs: `rateAsPlanned` fills in the coach's RPE (a range = its middle), only
   where the athlete rated nothing.
 - Day streak: the rules are in `lib/calc/streak.ts` (pure, tested), worked out from the logs and never stored. Half a
@@ -85,7 +87,7 @@ athletes are Dutch.
 - Look of the athlete app: `src/app/athlete/appearance.ts` (light / dark / automatic + one accent colour each,
   `data-mode` / `data-accent` on `<html>`), colours in `look.css`, `color.css`, `accents.css`. Blue is the
   default and is marked as such.
-- Bottom menu: one component for Training and Nutrition (`NavBar.tsx`); Training has Home, Training, Progress, Weight (block notes open from the block's name
+- Bottom menu: one component for Training and Nutrition (`NavBar.tsx`; small only while the page really runs, by speed: `shrinkOnScroll`); Training has Home, Training, Progress, Weight (block notes open from the block's name
   at the top and from the tile on Home); a pill that floats over the page (`--nav-h` high, `--nav-b` above the edge): `.n-stage .n-view` keeps room for it at the end.
 - Motion lives in `motion.ts`: call `pageOut` right before another page is shown and `screenIn` after it; rows of choices
   (`.n-seg`, `.n-days`) glide by themselves. Behind every popup the page is slightly blurred (`::before` of `.n-shade` / `.cc-modal-scrim`). Only transform / opacity, nothing with reduced motion.
@@ -167,6 +169,9 @@ athletes are Dutch.
   empty = not shown. Template options: `meals[].options`, the meal itself is option 1 (`optionsOf`).
 - An athlete's own goal (`goal.ts`, `GoalSheet.tsx`) is in their own settings (`goals`, `waterGoal`) and becomes a plan with an `own-` id through `withOwnGoals`, so bars
   and averages follow by themselves. A coach's plan always wins; with one, or when the nutritionist follows the athlete (`followed`), it is locked (`goalLocked`).
+- Food goes in with one button, Log Food (`AddFood.tsx`); the athlete always chooses the meal (`WhichMeal`). Breakfast, lunch and dinner are always in the diary, a snack (`isSnack`) only
+  with something in it. Own foods and saved meals are changed there too (Favourites, Recipes), not on the Recipes page. The water options open by holding the dots.
+- Verified product: `isVerified` / `withVerified` (`foods.ts`), written in `source` ("…, checked against the label"). Only a coach switches it, in the product; nothing sets it by itself.
 - Library recipes (`nutri_library`) are the coaches'; an athlete's own stay in `nutri_recipes`.
 - For athletes with `tracking` the app never turns with the phone (the others still get the rotate prompt): `src/app/athlete/upright.ts` turns the page back. Code that
   measures the screen uses `appPoint` / `appRect`; CSS uses `--app-h`, `--sat`, `--sab`, not `env()`/`dvh`.

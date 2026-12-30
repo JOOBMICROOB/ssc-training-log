@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { amountText, itemNutrients, kcalText, recipeItem, sum, uid } from "../../../lib/nutrition/calc";
 import { freshItem } from "../../../lib/nutrition/mealPlans";
-import { RECIPE_KINDS, type Food, type Item, type LibraryRecipe, type Recipe } from "../../../lib/nutrition/types";
+import { RECIPE_KINDS, type Item, type LibraryRecipe, type Recipe } from "../../../lib/nutrition/types";
 import { AddFood } from "./AddFood";
-import { AmountSheet, Facts, FoodForm } from "./FoodSheets";
+import { AmountSheet, Facts } from "./FoodSheets";
 import { photoToDataUrl } from "./photo";
 import { dayName, useNutri } from "./state";
 import { Empty, I, Num, Seg, Sheet, SheetHead, Tile } from "./ui";
@@ -11,13 +11,13 @@ import { Empty, I, Num, Seg, Sheet, SheetHead, Tile } from "./ui";
 /** A library recipe behaves like one of your own, except that it can't be changed. */
 export const asRecipe = (l: LibraryRecipe): Recipe => ({ id: l.id, user_id: "", kind: "recipe", name: l.name, servings: +l.servings, items: l.items, steps: l.steps, image: l.image, deleted: false, client_at: 0 });
 
-/** Recipes from the coaches to browse, and recipes, saved meals and foods of your own. */
+/** Recipes from the coaches to browse, and your own. Saved meals and foods of your own are where they are used: in Log Food. */
 export function Recipes({ date }: { date: string }) {
-  const [tab, setTab] = useState<"library" | Kind>("library");
+  const [tab, setTab] = useState<"library" | "mine">("library");
   return <>
     <h1>Recipes</h1>
-    <Seg label="Show" value={tab} options={[["library", "Library"], ["recipe", "Mine"], ["meal", "Meals"], ["food", "Foods"]]} onPick={setTab} style={{ margin: "16px 0 10px" }} />
-    {tab === "library" ? <Library date={date} /> : <Mine key={tab} tab={tab} date={date} />}
+    <Seg label="Show" value={tab} options={[["library", "Library"], ["mine", "Mine"]]} onPick={setTab} style={{ margin: "16px 0 10px" }} />
+    {tab === "library" ? <Library date={date} /> : <Mine date={date} />}
   </>;
 }
 function Library({ date }: { date: string }) {
@@ -34,24 +34,21 @@ function Library({ date }: { date: string }) {
   </>;
 }
 
-type Kind = "recipe" | "meal" | "food";
-function Mine({ tab, date }: { tab: Kind; date: string }) {
-  const n = useNutri(), [open, setOpen] = useState<Recipe | null>(null), [edit, setEdit] = useState<Recipe | null>(null), [food, setFood] = useState<Food | "new" | null>(null);
-  const recipes = n.store.all("nutri_recipes").filter((r) => !r.deleted && r.kind === tab).sort((a, b) => a.name.localeCompare(b.name)), mine = n.store.all("nutri_foods").filter((f) => !f.archived).sort((a, b) => a.name.localeCompare(b.name));
-  const fresh = (kind: "recipe" | "meal"): Recipe => ({ id: uid(), user_id: n.userId, kind, name: "", servings: kind === "recipe" ? 4 : 1, items: [], steps: "", image: null, deleted: false, client_at: 0 });
+export const newRecipe = (user_id: string, kind: "recipe" | "meal"): Recipe => ({ id: uid(), user_id, kind, name: "", servings: kind === "recipe" ? 4 : 1, items: [], steps: "", image: null, deleted: false, client_at: 0 });
+function Mine({ date }: { date: string }) {
+  const n = useNutri(), [open, setOpen] = useState<Recipe | null>(null), [edit, setEdit] = useState<Recipe | null>(null);
+  const recipes = n.store.all("nutri_recipes").filter((r) => !r.deleted && r.kind === "recipe").sort((a, b) => a.name.localeCompare(b.name));
   return <>
-    {tab !== "food" && recipes.map((r) => { const t = r.kind === "recipe" ? recipeItem(r).nutrients : sum(r.items); return <button key={r.id} className="n-row" onClick={() => setOpen(r)}>{r.image && <span className="n-thumb" style={{ width: 48, height: 48 }}><img src={r.image} alt="" /></span>}{!r.image && <Tile n={r.kind === "recipe" ? "book" : "food"} tone={r.kind === "recipe" ? "gold" : "green"} />}<span className="t"><b>{r.name}</b><span className="n-s n-num">{kcalText(t.kcal)} kcal · {Math.round(t.protein)} g protein{r.kind === "recipe" ? " per serving" : ""}</span></span><I n="go" cls="go" /></button>; })}
-    {tab === "food" && mine.map((f) => <button key={f.id} className="n-row" onClick={() => setFood(f)}><Tile n="apple" tone="coral" /><span className="t"><b>{f.name}</b><span className="n-s n-num">{[f.brand, `${kcalText(+f.kcal)} kcal per 100 ${f.unit}`].filter(Boolean).join(" · ")}</span></span><I n="go" cls="go" /></button>)}
-    {(tab === "food" ? !mine.length : !recipes.length) && <Empty ic={tab === "recipe" ? "book" : tab === "meal" ? "food" : "apple"} tone={tab === "recipe" ? "gold" : tab === "meal" ? "green" : "coral"} title={tab === "recipe" ? "No recipes of your own yet" : tab === "meal" ? "No saved meals yet" : "No foods of your own yet"}><p>{tab === "recipe" ? "Cook for more days? Make it a recipe once and add a serving with one tap." : tab === "meal" ? "Things you always eat together, added with one tap. You can also save one straight from your diary." : "A product that isn't in the list yet: add it once from its label."}</p></Empty>}
-    <button className={(tab === "food" ? mine : recipes).length ? "n-btn q" : "n-btn"} style={{ marginTop: 18 }} onClick={() => (tab === "food" ? setFood("new") : setEdit(fresh(tab)))}>{tab === "recipe" ? "New recipe" : tab === "meal" ? "New saved meal" : "New food"}</button>
+    {recipes.map((r) => { const t = recipeItem(r).nutrients; return <button key={r.id} className="n-row" onClick={() => setOpen(r)}>{r.image ? <span className="n-thumb" style={{ width: 48, height: 48 }}><img src={r.image} alt="" /></span> : <Tile n="book" tone="gold" />}<span className="t"><b>{r.name}</b><span className="n-s n-num">{kcalText(t.kcal)} kcal · {Math.round(t.protein)} g protein per serving</span></span><I n="go" cls="go" /></button>; })}
+    {!recipes.length && <Empty ic="book" tone="gold" title="No recipes of your own yet"><p>Cook for more days? Make it a recipe once and add a serving with one tap.</p></Empty>}
+    <button className={recipes.length ? "n-btn q" : "n-btn"} style={{ marginTop: 18 }} onClick={() => setEdit(newRecipe(n.userId, "recipe"))}>New recipe</button>
     {open && <RecipeSheet r={open} date={date} onEdit={() => setEdit(n.store.get("nutri_recipes", open.id) ?? open)} onClose={() => setOpen(null)} />}
     {edit && <RecipeEditor start={edit} onClose={() => setEdit(null)} />}
-    {food && <FoodForm start={food === "new" ? {} : food} onSaved={() => n.say("Food saved")} onClose={() => setFood(null)} />}
   </>;
 }
-const SLOT: Record<string, string> = { Breakfast: "breakfast", Lunch: "lunch", Snack: "snack_pm", "Pre-workout": "snack_pm", "Post-workout": "snack_pm" };
-function RecipeSheet({ r, library, date, onEdit, onClose }: { r: Recipe; library?: LibraryRecipe; date: string; onEdit?: () => void; onClose: () => void }) {
-  const n = useNutri(), [servings, setServings] = useState<number | null>(1), [meal, setMeal] = useState(SLOT[library?.category ?? ""] ?? "dinner"), [photo, setPhoto] = useState(r.image), isMeal = r.kind === "meal", one = isMeal ? sum(r.items) : recipeItem(r, servings ?? 0).nutrients, k = servings ?? 0;
+const SLOT: Record<string, string> = { Breakfast: "breakfast", Lunch: "lunch", Snack: "snack_pm", "Pre-workout": "snack_pre", "Post-workout": "snack_pm" };
+export function RecipeSheet({ r, library, date, meal: first, onEdit, onClose }: { r: Recipe; library?: LibraryRecipe; date: string; meal?: string; onEdit?: () => void; onClose: () => void }) {
+  const n = useNutri(), [servings, setServings] = useState<number | null>(1), [meal, setMeal] = useState(first ?? SLOT[library?.category ?? ""] ?? "dinner"), [photo, setPhoto] = useState(r.image), isMeal = r.kind === "meal", one = isMeal ? sum(r.items) : recipeItem(r, servings ?? 0).nutrients, k = servings ?? 0;
   const shown = { kcal: one.kcal * k, protein: one.protein * k, carbs: one.carbs * k, fat: one.fat * k }, scaled = (it: Item): Item => ({ ...it, amount: (+it.amount * k) / (isMeal ? 1 : +r.servings) });
   useEffect(() => { if (library) void n.library.image(library.id).then(setPhoto); }, [library?.id]);
   const add = () => n.add(isMeal ? r.items.map(scaled) : [recipeItem(r, k)], date, meal);
@@ -71,7 +68,7 @@ function RecipeSheet({ r, library, date, onEdit, onClose }: { r: Recipe; library
     </>}</Sheet>
   );
 }
-function RecipeEditor({ start, onClose }: { start: Recipe; onClose: () => void }) {
+export function RecipeEditor({ start, onClose }: { start: Recipe; onClose: () => void }) {
   const n = useNutri(), [r, setR] = useState<Recipe>(start), [adding, setAdding] = useState(false), [edit, setEdit] = useState<number | null>(null), isMeal = r.kind === "meal", isNew = !n.store.get("nutri_recipes", r.id);
   const set = (p: Partial<Recipe>) => setR((x) => ({ ...x, ...p })), ok = !!r.name.trim() && r.items.length > 0 && +r.servings > 0 && +r.servings <= 100, per = sum(r.items), k = isMeal ? 1 : +r.servings || 1;
   const save = () => { n.store.put("nutri_recipes", { ...r, name: r.name.trim() }); n.say(`${r.name.trim()} saved`); };

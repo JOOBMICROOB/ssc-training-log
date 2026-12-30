@@ -4,7 +4,7 @@ import { waterGoal } from "../../../lib/nutrition/goal";
 import { sparks } from "../motion";
 import { GoalSheet, Locked } from "./GoalSheet";
 import { dayFacts, dayName, useNutri } from "./state";
-import { I, Num, Sheet, SheetHead } from "./ui";
+import { I, Num, Sheet, SheetHead, Tile } from "./ui";
 import { waterIn, waterPart, type Water } from "./waterLevel";
 
 const GLASS = 250, HARD = 7; // m/s² on top of gravity: a real shake or a brisk walk, not a phone in the hand
@@ -25,7 +25,7 @@ export function useWater(date: string) {
  * Without a target every glass raises it too, without ever saying that it is enough.
  */
 export function WaterButton({ date }: { date: string }) {
-  const { ml, goal, reached, now, set } = useWater(date), box = useRef<HTMLDivElement>(null), shape = useRef<SVGPathElement>(null), water = useRef<Water | null>(null), [sheet, setSheet] = useState(false), was = useRef(reached);
+  const n = useNutri(), { ml, goal, reached, now, set } = useWater(date), box = useRef<HTMLDivElement>(null), shape = useRef<SVGPathElement>(null), water = useRef<Water | null>(null), [sheet, setSheet] = useState(false), was = useRef(reached);
   const part = waterPart(ml, goal);
   useLayoutEffect(() => {
     const w = (water.current = waterIn(box.current!, shape.current!, part)), again = () => requestAnimationFrame(w.draw), ro = new ResizeObserver(w.draw);
@@ -48,9 +48,42 @@ export function WaterButton({ date }: { date: string }) {
     <div ref={box} className="nu-wbtn c-cyan" role="group" aria-label="Water">
       <svg className="lvl" aria-hidden="true"><path ref={shape} /></svg>
       <button type="button" className="t n-num" aria-label={`Add ${GLASS} ml of water, now ${litres(ml)}${goal ? ` of ${litres(goal)}` : ""}`} onClick={add}><b>{goal > 0 ? <>{litres(ml).replace(" L", "")}<small> / {litres(goal)}</small></> : litres(ml)}</b><span className="n-s">{reached ? <><I n="check" sm />Target reached</> : <><I n="plus" sm />{GLASS} ml</>}</span></button>
-      <button type="button" className="ed" aria-label="Change the amount of water" onClick={() => setSheet(true)}><I n="more" /></button>
+      <HoldDots onHold={() => setSheet(true)} onTap={() => n.say("Press and hold the dots for the water options")} />
     </div>
     {sheet && <WaterSheet date={date} onClose={() => setSheet(false)} />}
+  </>;
+}
+
+/** Letting go after a hold gives a click on whatever is under the finger by then: the edge of the sheet that just opened, which would close it. */
+function swallowRelease() {
+  const click = (e: Event) => { e.stopPropagation(); e.preventDefault(); }, up = () => setTimeout(() => document.removeEventListener("click", click, true), 60);
+  document.addEventListener("click", click, true);
+  for (const t of ["pointerup", "pointercancel"]) window.addEventListener(t, up, { capture: true, once: true });
+}
+/** The three dots open after holding them for a moment, so a tap for a glass that lands just beside it does nothing. A keyboard opens them at once. */
+function HoldDots({ onHold, onTap }: { onHold: () => void; onTap: () => void }) {
+  const timer = useRef(0), from = useRef<[number, number] | null>(null), held = useRef(false), [down, setDown] = useState(false);
+  const stop = () => { clearTimeout(timer.current); from.current = null; setDown(false); };
+  useEffect(() => () => clearTimeout(timer.current), []);
+  return <button type="button" className={`ed${down ? " down" : ""}`} aria-label="Water options, press and hold" aria-haspopup="dialog" title="Press and hold"
+    onPointerDown={(e) => { if (e.button) return; held.current = false; from.current = [e.clientX, e.clientY]; setDown(true); clearTimeout(timer.current); timer.current = window.setTimeout(() => { held.current = true; stop(); swallowRelease(); onHold(); }, 450); }}
+    onPointerMove={(e) => { const f = from.current; if (f && Math.hypot(e.clientX - f[0], e.clientY - f[1]) > 10) { held.current = true; stop(); } }}
+    onPointerUp={stop} onPointerCancel={stop} onPointerLeave={stop} onContextMenu={(e) => e.preventDefault()}
+    onClick={(e) => { if (e.detail === 0) onHold(); else if (!held.current) onTap(); }}><I n="more" /></button>;
+}
+
+/** Water while logging food: an amount on top of what is there, on the same day and in the same number. */
+export function AddWater({ date, onAdded }: { date: string; onAdded: () => void }) {
+  const n = useNutri(), { ml, goal, now, set } = useWater(date), [open, setOpen] = useState(false), [v, setV] = useState<number | null>(null), ok = v != null && v > 0 && v <= 5000;
+  const add = () => { const x = Math.round(v!); set(now() + x); onAdded(); n.say(`${x} ml water added`, () => set(now() - x)); };
+  return <>
+    <button className="n-row sm" onClick={() => { setV(null); setOpen(true); }}><Tile n="drop" tone="cyan" /><span className="t"><b>Add water</b><span className="n-s n-num">{litres(ml)}{goal ? ` of ${litres(goal)}` : ""} {dayName(date, n.today).toLowerCase()}</span></span><I n="plus" cls="go" /></button>
+    {open && <Sheet label="Add water" onClose={() => setOpen(false)}>{(close) => <>
+      <SheetHead title="Add water" sub={`${litres(ml)}${goal ? ` of ${litres(goal)}` : ""} ${dayName(date, n.today).toLowerCase()}`} onClose={() => close()} />
+      <form onSubmit={(e) => { e.preventDefault(); if (ok) close(add); }}><div style={{ marginTop: 14 }}><Num big autoFocus label="Water to add" unit="ml" value={v} onValue={setV} placeholder="0" /></div>
+        <div className="nu-chips">{[250, 330, 500].map((x) => <button key={x} type="button" className={v === x ? "on" : ""} aria-pressed={v === x} onClick={() => setV(x)}>{x} ml</button>)}</div>
+        <button className="n-btn" disabled={!ok}>Add water</button></form>
+    </>}</Sheet>}
   </>;
 }
 

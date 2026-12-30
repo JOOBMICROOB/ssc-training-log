@@ -19,8 +19,8 @@ describe("the template", () => {
     const m = two.meals[0]; expect(optionOf(m)!.id).toBe("c1"); expect(optionOf(m, { c1: "c1b" })).toMatchObject({ id: "c1b", note: "Quick" }); expect(optionOf(m, { c1: "gone" })!.id).toBe("c1"); expect(optionOf({ ...m, items: [], options: [] })).toBeNull();
   });
   it("a meal logged with any option counts as logged", () => { const m = two.meals[0]; expect(isLogged(m, [line("breakfast", "c1b")])).toBe(true); expect(isLogged(m, [line("breakfast", "a1"), line("breakfast")])).toBe(false); });
-  it("there are three snacks, and snacks from before go to the right one", () => {
-    expect(DEFAULT_MEALS.map((m) => m.name)).toEqual(["Breakfast", "Morning Snack", "Lunch", "Afternoon Snack", "Dinner", "Late Evening Snack"]);
+  it("there are four snacks, and snacks from before go to the right one", () => {
+    expect(DEFAULT_MEALS.map((m) => m.name)).toEqual(["Breakfast", "Morning Snack", "Lunch", "Afternoon Snack", "Pre-Workout Snack", "Dinner", "Late Evening Snack"]);
     const at = (name: string, slot = "snacks") => slotOf({ id: "x", name, slot }); expect([at("Snack"), at("Morning snack"), at("Evening snack"), at("Lunch", "lunch"), at("Pre-workout", "")]).toEqual(["snack_pm", "snack_am", "snack_late", "lunch", "x"]);
   });
   it("every diary meal keeps a name: today's, one from before, one of a plan", () => { expect(slotName("snack_am", [])).toBe("Morning Snack"); expect(slotName("snacks", [])).toBe("Snacks"); expect(slotName("a3", [A, B])).toBe("Pre-workout"); expect(slotName("own1", [], [{ id: "own1", name: "Second lunch" }])).toBe("Second lunch"); expect(slotName("gone", [A])).toBeUndefined(); });

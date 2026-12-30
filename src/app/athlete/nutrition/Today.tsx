@@ -9,7 +9,7 @@ import { checkinStatus, STATUS_TEXT } from "./checkin";
 import { CheckinForm } from "./CheckinPage";
 import { WeighSheet } from "./DaySheets";
 import { AmountSheet } from "./FoodSheets";
-import { dayFacts, dayName, longDate, mealsOf, shortDate, useNutri } from "./state";
+import { dayFacts, dayName, isSnack, longDate, mealsOf, shortDate, useNutri } from "./state";
 import { Count, Fold, I, MacroLine, Sheet, SheetHead, mealLook, Tile, useFold } from "./ui";
 import { sparks } from "../motion";
 import { WaterButton } from "./Water";
@@ -20,7 +20,7 @@ import { isOwnPlan, shares } from "../../../lib/nutrition/goal";
 export function Today({ date, setDate }: { date: string; setDate: (d: string) => void }) {
   const n = useNutri(), { store, today } = n;
   const list = n.byDay.get(date) ?? [], day = n.data.days.get(date), { type, target, plan } = dayFacts(n, date), eaten = useMemo(() => sum(list), [list]);
-  const [adding, setAdding] = useState<MealSlot | null>(null), [edit, setEdit] = useState<Entry | null>(null), [menu, setMenu] = useState<MealSlot | "day" | null>(null), [cal, setCal] = useState(false), [types, setTypes] = useState(false), [weigh, setWeigh] = useState(false), [more, setMore] = useState(false), [form, setForm] = useState(false), [aim, setAim] = useState(false), part = target ? null : shares(eaten);
+  const [adding, setAdding] = useState<MealSlot | "ask" | null>(null), [edit, setEdit] = useState<Entry | null>(null), [menu, setMenu] = useState<MealSlot | "day" | null>(null), [cal, setCal] = useState(false), [types, setTypes] = useState(false), [weigh, setWeigh] = useState(false), [more, setMore] = useState(false), [form, setForm] = useState(false), [aim, setAim] = useState(false), part = target ? null : shares(eaten);
   useEffect(() => { void store.ensureFrom(addDays(date, -14)); }, [date]);
   const left = target ? target.kcal - eaten.kcal : null, pct = target ? Math.min(1, eaten.kcal / target.kcal) : 0, C = 2 * Math.PI * 45;
   const w = n.data.weights, avg = avg7(w, date), wToday = w.find((x) => x.date === date), check = checkinStatus(n.checkinOn, day?.checkin ?? {}, n.guide.checkin?.off), hero = useRef<HTMLElement>(null);
@@ -57,16 +57,18 @@ export function Today({ date, setDate }: { date: string; setDate: (d: string) =>
       </div>
     </section>
 
+    <button className="n-btn nu-log" onClick={() => setAdding("ask")}><I n="plus" />Log Food</button>
+
     {date <= today && <div className="nu-quick n-num">
       <button className="c-blue" onClick={() => setWeigh(true)}><I n="scale" /><span><b>{wToday ? `${kgText(wToday.kg)} kg` : "Log weight"}</b><span className="n-s">{avg == null ? "No average yet" : `Average ${kgText(avg)}`}</span></span></button>
       <WaterButton key={date} date={date} />
     </div>}
 
-    {mealsOf(n, list).map((m) => <Meal key={`${date}${m.id}`} m={m} list={list.filter((e) => e.meal === m.id)} date={date} onAdd={() => setAdding(m)} onEdit={setEdit} onMenu={() => setMenu(m)} />)}
+    {mealsOf(n, list).filter((m) => !isSnack(m.id) || list.some((e) => e.meal === m.id)).map((m) => <Meal key={`${date}${m.id}`} m={m} list={list.filter((e) => e.meal === m.id)} date={date} onEdit={setEdit} onMenu={() => setMenu(m)} />)}
 
-    {adding && <AddFood date={date} meal={adding} onClose={() => setAdding(null)} />}
+    {adding && <AddFood date={date} meal={adding === "ask" ? undefined : adding} onClose={() => setAdding(null)} />}
     {edit && <EditEntry e={edit} onClose={() => setEdit(null)} />}
-    {menu && menu !== "day" && <MealMenu m={menu} date={date} list={list.filter((e) => e.meal === menu.id)} onClose={() => setMenu(null)} />}
+    {menu && menu !== "day" && <MealMenu m={menu} date={date} list={list.filter((e) => e.meal === menu.id)} onAdd={() => setAdding(menu)} onClose={() => setMenu(null)} />}
     {menu === "day" && <DayMenu date={date} list={list} onClose={() => setMenu(null)} />}
     {cal && <MonthSheet date={date} onPick={setDate} onClose={() => setCal(false)} />}
     {types && <TypeSheet date={date} now={type} own={day?.day_type ?? null} onClose={() => setTypes(false)} />}
@@ -108,21 +110,20 @@ function WeekStrip({ date, setDate }: { date: string; setDate: (d: string) => vo
   );
 }
 
-const isSnack = (id: string) => id.startsWith("snack");
-/** Tap the heading to fold the meal; the three dots and the plus are buttons of their own next to it. */
-function Meal({ m, list, date, onAdd, onEdit, onMenu }: { m: MealSlot; list: Entry[]; date: string; onAdd: () => void; onEdit: (e: Entry) => void; onMenu: () => void }) {
-  const n = useNutri(), [ic, tone] = mealLook(m.id), t = sum(list), [open, setOpen] = useFold(`${date}|${m.id}`), count = useRef(list.length);
-  const before = useMemo(() => (list.length ? null : lastMeal(n.entries, m.id, date)), [list.length, n.entries, m.id, date]);
+/** Tap the heading to fold the meal; the three dots are a button of their own next to it. Food goes in with Log Food. */
+function Meal({ m, list, date, onEdit, onMenu }: { m: MealSlot; list: Entry[]; date: string; onEdit: (e: Entry) => void; onMenu: () => void }) {
+  const n = useNutri(), [ic, tone] = mealLook(m.id), t = sum(list), count = useRef(list.length);
+  const before = useMemo(() => (list.length ? null : lastMeal(n.entries, m.id, date)), [list.length, n.entries, m.id, date]), [open, setOpen] = useFold(`${date}|${m.id}`, list.length > 0 || !!before);
   useEffect(() => { if (list.length > count.current && !open) setOpen(true); count.current = list.length; }, [list.length]); // something was added: show it
-  const holds = list.length > 0 || !!before;
   return (
     <section className={`nu-meal c-${tone}${isSnack(m.id) ? " snack" : ""}`} aria-label={m.name}>
-      <div className="n-head"><Tile n={ic} tone={tone} /><button className="ti" aria-expanded={holds ? open : undefined} onClick={() => (holds ? setOpen(!open) : onAdd())}><h2>{m.name}{holds && <I n="down" sm cls="fo" />}</h2>{list.length > 0 && <span className="n-s n-num sm">{kcalText(t.kcal)} kcal <span>· P {Math.round(t.protein)} · C {Math.round(t.carbs)} · F {Math.round(t.fat)}</span></span>}</button>
-        {list.length > 0 && <button className="n-round sm" style={{ background: "none" }} aria-label={`More for ${m.name}`} onClick={onMenu}><I n="more" /></button>}<button className="n-round sm nu-plus" aria-label={`Add to ${m.name}`} onClick={onAdd}><I n="plus" /></button></div>
-      {holds && <Fold open={open}>
+      <div className="n-head"><Tile n={ic} tone={tone} /><button className="ti" aria-expanded={open} onClick={() => setOpen(!open)}><h2>{m.name}<I n="down" sm cls="fo" /></h2>{list.length > 0 && <span className="n-s n-num sm">{kcalText(t.kcal)} kcal <span>· P {Math.round(t.protein)} · C {Math.round(t.carbs)} · F {Math.round(t.fat)}</span></span>}</button>
+        <button className="n-round sm" style={{ background: "none" }} aria-label={`More for ${m.name}`} onClick={onMenu}><I n="more" /></button></div>
+      <Fold open={open}>
         {list.map((e) => <button key={e.id} className={`n-row sm${Date.now() - e.sort < 1500 ? " new" : ""}`} onClick={() => onEdit(e)}><span className="t"><b>{e.name}</b><span className="n-s n-num">{amountText(e)}</span></span><span className="v n-num">{kcalText(itemNutrients(e).kcal)}</span></button>)}
         {before && <button className="nu-copy" onClick={() => n.add(before.items.map(itemOf), date, m.id)}><I n="copy" /><span>Same as {before.date === addDays(date, -1) ? "yesterday" : shortDate(before.date)} <span className="n-s n-num">{kcalText(sum(before.items).kcal)} kcal</span></span></button>}
-      </Fold>}
+        {!list.length && !before && <p className="n-s nu-nothing">Nothing logged yet</p>}
+      </Fold>
     </section>
   );
 }
@@ -144,15 +145,15 @@ function CopyTo({ from, meal, count, onCopy, onClose }: { from: string; meal?: M
     </>}</Sheet>
   );
 }
-function MealMenu({ m, date, list, onClose }: { m: MealSlot; date: string; list: Entry[]; onClose: () => void }) {
+function MealMenu({ m, date, list, onAdd, onClose }: { m: MealSlot; date: string; list: Entry[]; onAdd: () => void; onClose: () => void }) {
   const n = useNutri(), [copy, setCopy] = useState(false), [name, setName] = useState<string | null>(null);
   if (copy) return <CopyTo from={date} meal={m} count={list.length} onCopy={(d, to) => n.add(list.map(itemOf), d, to)} onClose={onClose} />;
   return (
     <Sheet label={m.name} onClose={onClose}>{(close) => <>
-      <SheetHead title={m.name} sub={`${list.length} item${list.length === 1 ? "" : "s"} · ${kcalText(sum(list).kcal)} kcal`} onClose={() => close()} />
-      {name != null ? <form onSubmit={(e) => { e.preventDefault(); const t = name.trim(); if (!t) return; close(() => { n.store.put("nutri_recipes", { id: uid(), user_id: n.userId, kind: "meal", name: t, servings: 1, items: list.map(itemOf), steps: "", image: null, deleted: false }); n.say(`${t} saved under Recipes`); }); }}>
+      <SheetHead title={m.name} sub={list.length ? `${list.length} item${list.length === 1 ? "" : "s"} · ${kcalText(sum(list).kcal)} kcal` : "Nothing logged yet"} onClose={() => close()} />
+      {name != null ? <form onSubmit={(e) => { e.preventDefault(); const t = name.trim(); if (!t) return; close(() => { n.store.put("nutri_recipes", { id: uid(), user_id: n.userId, kind: "meal", name: t, servings: 1, items: list.map(itemOf), steps: "", image: null, deleted: false }); n.say(`${t} saved, find it in Log Food under Recipes`); }); }}>
         <label className="n-label" htmlFor="mm-name">Name</label><input id="mm-name" className="n-field" autoFocus value={name} maxLength={120} onChange={(e) => setName(e.target.value)} /><button className="n-btn" style={{ marginTop: 14 }} disabled={!name.trim()}>Save meal</button></form>
-        : <div className="n-opts"><button onClick={() => setCopy(true)}>Copy to another day or meal<I n="copy" /></button><button onClick={() => setName(`My ${m.name.toLowerCase()}`)}>Save as a meal<I n="book" /></button><button className="n-bad" onClick={() => close(() => n.remove(list, `${m.name} cleared`))}>Clear this meal<I n="bin" /></button></div>}
+        : <div className="n-opts"><button onClick={() => close(onAdd)}>Log food here<I n="plus" /></button>{list.length > 0 && <><button onClick={() => setCopy(true)}>Copy to another day or meal<I n="copy" /></button><button onClick={() => setName(`My ${m.name.toLowerCase()}`)}>Save as a meal<I n="book" /></button><button className="n-bad" onClick={() => close(() => n.remove(list, `${m.name} cleared`))}>Clear this meal<I n="bin" /></button></>}</div>}
     </>}</Sheet>
   );
 }

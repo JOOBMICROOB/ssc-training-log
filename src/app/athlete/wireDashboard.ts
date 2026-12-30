@@ -21,7 +21,7 @@ import {
 import { fmtKg } from "../../lib/calc/records";
 import { localIso } from "../../lib/data/meets";
 import { miniChart } from "./weight/miniChart";
-import { logWithConfirm } from "./bwLog";
+import { mountWeighIn } from "./weight/WeightPage";
 import { lookName, openAppearance } from "./appearance";
 import { icon } from "./icons";
 import { showSessionPhoto } from "./sessionPhoto";
@@ -37,8 +37,8 @@ import { cachedModules } from "../../lib/nutrition/access";
  * Makes the injected 2a dashboard interactive:
  *  - renders computed adherence (ring, %, extras, detail),
  *  - "Weekly check-in" (externalsSheet.ts): the weekly word to the coach, feeds the adherence extra,
- *  - the bodyweight card: sparkline from the last three months, daily log (with a
- *    same-day overwrite confirm), and tap-to-open the weight page.
+ *  - the bodyweight card: sparkline from the last three months, today's weigh-in (WeighCard,
+ *    closed once it is done), and tap-to-open the weight page.
  * Everything reads/writes the athlete data service, so it persists on the device.
  */
 
@@ -150,11 +150,6 @@ function applyModel(host: HTMLElement, model: DashboardModel) {
   setText(host, "bwValue", lastKg == null ? "–" : `${fmtKg(lastKg)} kg`);
   setText(host, "bwClass2", model.bodyweight.classLabel);
   setText(host, "bwNote2", model.bodyweight.note);
-  const input = host.querySelector<HTMLInputElement>("#bwInput");
-  if (input) {
-    if (document.activeElement !== input) input.value = ""; // a sync must not wipe what is being typed
-    input.placeholder = model.bwLoggedToday && lastKg != null ? `Today: ${fmtKg(lastKg)} kg` : "Today's weight";
-  }
 
   setText(host, "blockLabel", soft(model.blockLabel).replace(" · ", ", "));
   setText(host, "welcomeSub", model.compCountdown);
@@ -664,13 +659,9 @@ export function wireDashboard(
     }
   });
 
-  // Bodyweight: tap the chart to open the weight page; LOG the daily weigh-in.
+  // Bodyweight: tap the chart to open the weight page; the weigh-in of today is the card it shares with that page and Nutrition.
   host.querySelector<HTMLElement>("#bwOpen")?.addEventListener("click", onOpenBw);
-  const bwInput = host.querySelector<HTMLInputElement>("#bwInput");
-  host.querySelector<HTMLElement>("#bwLog")?.addEventListener("click", () => {
-    const v = (bwInput?.value || "").trim();
-    if (v) logWithConfirm(athleteId, v);
-  });
+  const unWeighIn = mountWeighIn(host.querySelector<HTMLElement>("#bwToday"), athleteId);
 
   // Double-tap the profile tiles (age, goal class, training age) to edit.
   setupTileEditing(host, athleteId);
@@ -700,6 +691,7 @@ export function wireDashboard(
   const unsub = subscribeDashboard(() => { applyModel(host, getDashboardModel(athleteId)); if (ext) renderExternals(ext, athleteId); unBlockTile.refresh(); maybeLoomNotice(athleteId); });
   return () => {
     unsub();
+    unWeighIn();
     offChart();
     unThemeWidget();
     unCalWidget();

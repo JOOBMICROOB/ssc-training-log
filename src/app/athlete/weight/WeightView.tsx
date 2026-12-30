@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
 import { removeWeighIn, saveWeighIn } from "../../../lib/data/athleteData";
 import { meetCountdown } from "../../../lib/data/meets";
-import { kgText, shortDate, signed } from "../../../lib/nutrition/calc";
+import { addDays, kgText, parseNum, shortDate, signed } from "../../../lib/nutrition/calc";
 import { avg7, classOutlook, firstPeriod, monthlyAverages, periodDays, periodText, periodsFor, trendSeries, weeklyAverages, weeklyRate, type Period, type TrainingBlock, type Weigh } from "../../../lib/nutrition/weight";
-import { Empty, I, Num, Seg, Sheet, SheetHead, TrendChart, type Mark } from "../nutrition/ui";
+import { Empty, I, Num, Seg, Sheet, SheetHead, Tile, TrendChart, type Mark } from "../nutrition/ui";
 
 /**
  * Bodyweight, the same in Training and in Nutrition: every weigh-in as a dot, the 7-day average
@@ -25,7 +25,7 @@ export function WeightView({ w: n }: { w: WeightData }) {
   const periods = periodsFor(n), range = picked && periods.some(([p]) => p === picked) ? picked : firstPeriod(w, n), { from, to } = periodDays(range, w, n), points = useMemo(() => trendSeries(w, from, to, n.today), [w, from, to, n.today]);
   const marks: Mark[] = [...(classLimit ? [{ value: classLimit, label: `${className}`, strong: true }] : []), ...(goal?.kg && goal.kg !== classLimit ? [{ value: +goal.kg, label: `Goal ${kgText(+goal.kg)}` }] : [])];
   const rows = (per === "week" ? weeklyAverages(w, n.startsOn) : monthlyAverages(w)).reverse(), look = meet && classLimit ? classOutlook(w, classLimit, meet.date, n.today) : null, today = w.find((x) => x.date === n.today);
-  if (!w.length) return <><Empty ic="scale" tone="blue" title="No weigh-ins yet"><p>Weigh a few mornings a week. One number says little, the average says a lot.</p><button className="n-btn" onClick={() => setWeigh(n.today)}>Log weight</button></Empty>{weigh && <WeighSheet w={n} date={weigh} onClose={() => setWeigh(null)} />}</>;
+  if (!w.length) return <><Empty ic="scale" tone="blue" title="No weigh-ins yet"><p>Weigh a few mornings a week. One number says little, the average says a lot.</p></Empty><WeighCard w={n} /></>;
   return <>
     <div className="nu-hero n-between n-num" style={{ marginTop: 12, alignItems: "flex-end" }}>
       <div><div className="n-big" style={{ fontSize: 40 }}>{now == null ? "—" : kgText(now)} <small style={{ fontSize: 17, fontWeight: 500 }}>kg</small></div><span className="n-s">7-day average{today ? `, ${kgText(today.kg)} today` : ""}</span></div>
@@ -34,7 +34,7 @@ export function WeightView({ w: n }: { w: WeightData }) {
     <TrendChart zoom={range} points={points} marks={marks} fmt={(v) => `${kgText(v)} kg`} />
     <Seg label="Period" value={range} options={periods} onPick={setRange} style={{ margin: "14px 0 12px" }} />
     <p className="n-s n-num" style={{ minHeight: 19, marginBottom: 14 }}>{periodText(range, w, n)}</p>
-    <button className={today ? "n-btn q" : "n-btn"} onClick={() => setWeigh(n.today)}>{today ? "Change today's weight" : "Log weight"}</button>
+    <WeighCard w={n} />
 
     {(classLimit || goal?.kg) && now != null && <div className="n-sec"><div className="n-head"><h2>{look ? meet!.name : "Where you stand"}</h2>{look && <span className="n-s n-num">{meetCountdown(meet!, n.today)}</span>}</div>
       <div className="n-two n-num">
@@ -55,25 +55,57 @@ export function WeightView({ w: n }: { w: WeightData }) {
 }
 function History({ weights, onOpen }: { weights: Weigh[]; onOpen: (d: string) => void }) {
   const [open, setOpen] = useState(false), rows = [...weights].reverse();
-  return <div className="n-sec"><button className="n-row" aria-expanded={open} onClick={() => setOpen(!open)}><span className="t"><b>All weigh-ins</b><span className="n-s">{rows.length}, tap one to change it</span></span><I n="down" cls="go" /></button>
+  return <div className="n-sec"><button className="n-row" aria-expanded={open} onClick={() => setOpen(!open)}><span className="t"><b>All weigh-ins</b><span className="n-s">{rows.length}, tap one to see it</span></span><I n="down" cls="go" /></button>
     {open && rows.map((x) => <button key={x.date} className="n-row sm n-num" onClick={() => onOpen(x.date)}><span className="t"><b>{shortDate(x.date)}</b>{x.at && <span className="n-s">{new Date(x.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</span>}</span><span className="v">{kgText(x.kg)} kg</span></button>)}</div>;
 }
 
-/** A weigh-in, for today or an earlier day. Training shows the same number. */
-export function WeighSheet({ w: n, date: start, onClose }: { w: WeightData; date: string; onClose: () => void }) {
-  const [date, setDate] = useState(start > n.today ? n.today : start), had = n.weights.find((w) => w.date === date);
-  const last = [...n.weights].reverse().find((w) => w.date < date), [kg, setKg] = useState<number | null>(had?.kg ?? null), [time, setTime] = useState(had?.at ? new Date(had.at).toTimeString().slice(0, 5) : date === n.today ? new Date().toTimeString().slice(0, 5) : "07:00");
+const clock = (at?: number) => (at ? new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "");
+/** A day that is weighed is done, and closed: it only opens again with Edit Weigh-In. */
+const Weighed = ({ x, today }: { x: Weigh; today: string }) => (
+  <div className="n-row box nu-weighed n-num"><Tile n="scale" tone="blue" /><span className="t"><b>{kgText(x.kg)} kg</b><span className="n-s">{x.date === today ? "Today" : shortDate(x.date)}{x.at ? `, ${clock(x.at)}` : ""}</span></span><span className="nu-state"><I n="lock" sm />Completed</span></div>
+);
+
+/** Today's weigh-in: one card for the dashboard of Training and for the weight page of Training and Nutrition. */
+export function WeighCard({ w: n }: { w: WeightData }) {
+  const today = n.weights.find((x) => x.date === n.today), last = [...n.weights].reverse().find((x) => x.date < n.today), [kg, setKg] = useState<number | null>(null), [sheet, setSheet] = useState<"edit" | "log" | null>(null), [sure, setSure] = useState(false);
   const ok = kg != null && kg >= 30 && kg <= 300, jump = ok && last && Math.abs(kg - last.kg) > 4;
-  const save = () => { if (kg != null && saveWeighIn(n.athleteId, date, Math.round(kg * 100) / 100, Math.min(Date.now(), Date.parse(`${date}T${time}:00`)))) n.say(`${kgText(kg)} kg saved`); };
+  const log = () => { if (!ok) return; if (jump && !sure) { setSure(true); return; } if (saveWeighIn(n.athleteId, n.today, Math.round(kg * 100) / 100)) { setKg(null); setSure(false); n.say(`${kgText(kg)} kg saved`); } };
+  return <div className="nu-weigh">
+    {today ? <><Weighed x={today} today={n.today} /><button className="n-btn q" onClick={() => setSheet("edit")}><I n="edit" sm />Edit Weigh-In</button></>
+      : <><form onSubmit={(e) => { e.preventDefault(); log(); }}><span className="nu-num nu-numbox"><WeighField value={kg} onValue={(v) => { setKg(v); setSure(false); }} /><span className="u">kg</span></span><button className="n-btn" disabled={!ok}>{sure ? "Yes, log" : "Log"}</button></form>
+        {sure && jump && <p className="nu-warn" role="alert">That is {kgText(Math.abs(kg - last.kg))} kg {kg > last.kg ? "more" : "less"} than last time. Is it right?</p>}
+        {kg != null && !ok && (kg > 300 || String(kg).length > 1) && <p className="nu-warn">Weight has to be between 30 and 300 kg.</p>}</>}
+    <button className="n-link" onClick={() => setSheet("log")}>Log another day</button>
+    {sheet && <WeighSheet w={n} date={sheet === "edit" ? n.today : addDays(n.today, -1)} edit={sheet === "edit"} onClose={() => setSheet(null)} />}
+  </div>;
+}
+function WeighField({ value, onValue }: { value: number | null; onValue: (n: number | null) => void }) {
+  const [text, setText] = useState("");
+  return <input className="n-field n-num" inputMode="decimal" autoComplete="off" enterKeyHint="done" aria-label="Today's weight" placeholder="Today's weight" value={value == null && !/[.,]$/.test(text) ? "" : text} onChange={(e) => { const t = e.target.value.replace(/[^\d.,]/g, ""); setText(t); onValue(parseNum(t)); }} />;
+}
+
+/** A weigh-in, for today or an earlier day. A day that has one is shown closed; `edit` opens it to correct it. */
+export function WeighSheet({ w: n, date: start, edit, onClose }: { w: WeightData; date: string; edit?: boolean; onClose: () => void }) {
+  const [date, setDate] = useState(start > n.today ? n.today : start), had = n.weights.find((w) => w.date === date), [editing, setEditing] = useState(!!edit);
+  const timeOf = (d: string) => { const x = n.weights.find((w) => w.date === d); return x?.at ? new Date(x.at).toTimeString().slice(0, 5) : d === n.today ? new Date().toTimeString().slice(0, 5) : "07:00"; };
+  const last = [...n.weights].reverse().find((w) => w.date < date), [kg, setKg] = useState<number | null>(had?.kg ?? null), [time, setTime] = useState(timeOf(date));
+  const ok = kg != null && kg >= 30 && kg <= 300, jump = ok && last && Math.abs(kg - last.kg) > 4, changed = !had || (ok && Math.abs(kg - had.kg) > 0.004) || time !== timeOf(date);
+  const save = () => { if (kg != null && saveWeighIn(n.athleteId, date, Math.round(kg * 100) / 100, Math.min(Date.now(), Date.parse(`${date}T${time}:00`)))) n.say(had ? `Corrected to ${kgText(kg)} kg` : `${kgText(kg)} kg saved`); };
+  const day = <label><span className="n-label">{had ? "Another day" : "Day"}</span><input type="date" className="n-field" max={n.today} value={date} onChange={(e) => { const d = e.target.value; if (!d || d > n.today) return; setDate(d); setTime(timeOf(d)); setKg(n.weights.find((w) => w.date === d)?.kg ?? (had ? null : kg)); }} /></label>;
   return (
-    <Sheet label="Weight" onClose={onClose}>{(close) => <>
-      <SheetHead title={had ? "Change weigh-in" : "Log weight"} sub={last ? `Last time ${kgText(last.kg)} kg, ${shortDate(last.date)}` : "Best in the morning, before breakfast"} onClose={() => close()} />
-      <form onSubmit={(e) => { e.preventDefault(); if (ok) close(save); }}>
+    <Sheet label="Weight" onClose={onClose}>{(close) => had && !editing ? <>
+      <SheetHead title="Weigh-in" sub="Done for this day" onClose={() => close()} />
+      <div style={{ marginTop: 14 }}><Weighed x={had} today={n.today} /></div>
+      {day}
+      <button className="n-btn q" style={{ marginTop: 18 }} onClick={() => setEditing(true)}><I n="edit" sm />Edit Weigh-In</button>
+    </> : <>
+      <SheetHead title={had ? "Edit weigh-in" : "Log weight"} sub={had ? `${shortDate(date)}, now ${kgText(had.kg)} kg` : last ? `Last time ${kgText(last.kg)} kg, ${shortDate(last.date)}` : "Best in the morning, before breakfast"} onClose={() => close()} />
+      <form onSubmit={(e) => { e.preventDefault(); if (ok && changed) close(save); }}>
         <div style={{ marginTop: 14 }}><Num key={date} big label="Weight" unit="kg" value={kg} onValue={setKg} autoFocus placeholder={last ? kgText(last.kg) : "0,0"} /></div>
-        <div className="n-two"><label><span className="n-label">Day</span><input type="date" className="n-field" max={n.today} value={date} onChange={(e) => { const d = e.target.value; if (!d || d > n.today) return; setDate(d); setKg(n.weights.find((w) => w.date === d)?.kg ?? kg); }} /></label><label><span className="n-label">Time</span><input type="time" className="n-field" value={time} onChange={(e) => setTime(e.target.value || time)} /></label></div>
+        <div className={had ? undefined : "n-two"}>{!had && day}<label><span className="n-label">Time</span><input type="time" className="n-field" value={time} onChange={(e) => setTime(e.target.value || time)} /></label></div>
         {jump && <p className="nu-warn">That is {kgText(Math.abs(kg! - last!.kg))} kg {kg! > last!.kg ? "more" : "less"} than last time. Is it right?</p>}
         {kg != null && !ok && kg > 25 && <p className="nu-warn">Weight has to be between 30 and 300 kg.</p>}
-        <button className="n-btn" style={{ marginTop: 18 }} disabled={!ok}>Save</button>
+        <button className="n-btn" style={{ marginTop: 18 }} disabled={!ok || !changed}>{!had ? "Save" : ok && changed && Math.abs(kg - had.kg) > 0.004 ? `Confirm: ${kgText(had.kg)} becomes ${kgText(kg)} kg` : "Confirm correction"}</button>
       </form>
       {had && <button className="n-quiet n-bad" onClick={() => close(() => { removeWeighIn(n.athleteId, date); n.say("Weigh-in removed", () => saveWeighIn(n.athleteId, had.date, had.kg, had.at)); })}>Remove this weigh-in</button>}
     </>}</Sheet>

@@ -114,7 +114,7 @@ export type Settings = Row & { user_id: string; data: SettingsData; checkin_on?:
 export type DayTotals = { user_id: string; date: string; items: number; kcal: number; protein: number; carbs: number; fat: number; fiber: number };
 
 export const DEFAULT_MEALS: MealSlot[] = [
-  { id: "breakfast", name: "Breakfast" }, { id: "snack_am", name: "Morning Snack" }, { id: "lunch", name: "Lunch" }, { id: "snack_pm", name: "Afternoon Snack" }, { id: "dinner", name: "Dinner" }, { id: "snack_late", name: "Late Evening Snack" },
+  { id: "breakfast", name: "Breakfast" }, { id: "snack_am", name: "Morning Snack" }, { id: "lunch", name: "Lunch" }, { id: "snack_pm", name: "Afternoon Snack" }, { id: "snack_pre", name: "Pre-Workout Snack" }, { id: "dinner", name: "Dinner" }, { id: "snack_late", name: "Late Evening Snack" },
 ];
 /** No longer offered; what was logged there still shows on its day. */
 export const OLD_MEALS: MealSlot[] = [{ id: "snacks", name: "Snacks" }];

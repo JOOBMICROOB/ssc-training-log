@@ -1,23 +1,28 @@
 import { useMemo, useRef, useState } from "react";
-import { foodItem, kcalText, recipeItem, sum } from "../../../lib/nutrition/calc";
+import { addDays, foodItem, kcalText, recipeItem, sum } from "../../../lib/nutrition/calc";
 import { searchFoods } from "../../../lib/nutrition/foods";
-import { foodCounts, itemKey, recentItems } from "../../../lib/nutrition/suggest";
+import { foodCounts, itemKey, itemOf, lastMeal, recentItems } from "../../../lib/nutrition/suggest";
 import type { Food, Item, MealSlot, Recipe } from "../../../lib/nutrition/types";
 import { AmountSheet, FoodForm, ItemRow } from "./FoodSheets";
-import { asRecipe } from "./Recipes";
+import { asRecipe, newRecipe, RecipeEditor, RecipeSheet } from "./Recipes";
 import { Scanner } from "./Scanner";
-import { useNutri } from "./state";
-import { I, Num, Seg, Sheet, SheetHead } from "./ui";
+import { dayName, isSnack, shortDate, useNutri } from "./state";
+import { AddWater } from "./Water";
+import { I, mealLook, Num, Seg, Sheet, SheetHead, Tile } from "./ui";
 import type { FoodDraft } from "../../../lib/nutrition/foods";
 
 type Tab = "recent" | "fav" | "meals";
-/** Find something and add it. In a diary meal it is added at once; for a recipe it is handed back. */
+/**
+ * Find something and log it. Which meal it is for is always chosen by the athlete: before, on top of the page, or asked when
+ * the first food is added. For a recipe (`onPick`) the food is handed back instead.
+ */
 export function AddFood({ date, meal: slot, onPick, onClose }: { date?: string; meal?: MealSlot; onPick?: (it: Item) => void; onClose: () => void }) {
   const n = useNutri(), { store, foods, entries, today, settings } = n;
-  const [q, setQ] = useState(""), [tab, setTab] = useState<Tab>("recent"), [open, setOpen] = useState<Item | null>(null), mealId = slot?.id ?? "";
+  const [q, setQ] = useState(""), [tab, setTab] = useState<Tab>("recent"), [open, setOpen] = useState<Item | null>(null), [mealId, setMeal] = useState(slot?.id ?? ""), [ask, setAsk] = useState<Item[] | null>(null), [saved, setSaved] = useState<Recipe | null>(null), [edit, setEdit] = useState<Recipe | null>(null);
   const [scan, setScan] = useState(false), [form, setForm] = useState<Partial<FoodDraft> | null>(null), [quick, setQuick] = useState(false), [added, setAdded] = useState<string[]>([]), [miss, setMiss] = useState("");
   const input = useRef<HTMLInputElement>(null);
-  const meal = n.meals.find((m) => m.id === mealId) ?? slot;
+  const slots = [...n.meals.filter((m) => !isSnack(m.id)), ...n.meals.filter((m) => isSnack(m.id)), ...(slot && !n.meals.some((m) => m.id === slot.id) ? [slot] : [])]; // a moment of the plan keeps its own place
+  const meal = slots.find((m) => m.id === mealId), before = useMemo(() => (date && mealId && !entries.some((e) => e.date === date && e.meal === mealId) ? lastMeal(entries, mealId, date) : null), [entries, date, mealId]);
   const counts = useMemo(() => foodCounts(entries, today), [entries]);
   const recent = useMemo(() => recentItems(entries, mealId, today), [entries, mealId]);
   const last = useMemo(() => new Map(recentItems(entries, mealId, today, 400).map((i) => [itemKey(i), i])), [entries, mealId]);
@@ -30,14 +35,14 @@ export function AddFood({ date, meal: slot, onPick, onClose }: { date?: string; 
 
   const put = (items: Item[], to = mealId) => {
     if (onPick) { items.forEach(onPick); n.say(items.length === 1 ? `${items[0].name} added` : `${items.length} items added`); setAdded((a) => [...a, ...items.map((i) => i.name)]); return; }
+    if (!to) { setAsk(items); return; }
     const rows = n.add(items, date!, to); setAdded((a) => [...a, ...rows.map((r) => r.id)]);
   };
-  const isTest = (i: Item) => !!i.food_id && !!foods.get(i.food_id)?.is_test;
-  const row = (i: Item) => <ItemRow key={itemKey(i)} item={i} test={isTest(i)} onOpen={() => setOpen(i)} onAdd={() => put([i])} />;
+  const row = (i: Item) => <ItemRow key={itemKey(i)} item={i} food={i.food_id ? foods.get(i.food_id) : undefined} onOpen={() => setOpen(i)} onAdd={() => put([i])} />;
   const recipeRow = (r: Recipe) => {
     const it = recipeItem(r), whole = sum(r.items);
     return r.kind === "meal"
-      ? <div key={r.id} className="n-row sm" style={{ gap: 8 }}><button className="t" style={{ textAlign: "left" }} onClick={() => put(r.items)}><b>{r.name}</b><span className="n-s n-num">{r.items.length} items · {kcalText(whole.kcal)} kcal</span></button><button className="n-round sm" aria-label={`Add ${r.name}`} onClick={() => put(r.items)}><I n="plus" /></button></div>
+      ? <div key={r.id} className="n-row sm" style={{ gap: 8 }}><button className="t" style={{ textAlign: "left" }} onClick={() => setSaved(r)}><b>{r.name}</b><span className="n-s n-num">{r.items.length} items · {kcalText(whole.kcal)} kcal</span></button><button className="n-round sm" aria-label={`Add ${r.name}`} onClick={() => put(r.items)}><I n="plus" /></button></div>
       : <ItemRow key={r.id} item={it} sub={`Recipe · 1 serving · ${kcalText(it.nutrients.kcal)} kcal`} onOpen={() => setOpen(it)} onAdd={() => put([it])} />;
   };
   const code = (ean: string) => {
@@ -47,7 +52,8 @@ export function AddFood({ date, meal: slot, onPick, onClose }: { date?: string; 
   const addedNow = entries.filter((e) => added.includes(e.id)), kcal = sum(addedNow).kcal;
   return (
     <Sheet full label="Add food" onClose={onClose}>{(close) => <>
-      <div className="nu-top"><h2>{onPick ? "Add an ingredient" : `Add to ${meal?.name.toLowerCase() ?? "meal"}`}</h2><button className="n-round" aria-label="Close" onClick={() => close()}><I n="x" /></button></div>
+      <div className="nu-top"><h2>{onPick ? "Add an ingredient" : `Log food${date && date !== today ? `, ${dayName(date, today).toLowerCase()}` : ""}`}</h2><button className="n-round" aria-label="Close" onClick={() => close()}><I n="x" /></button></div>
+      {!onPick && <div className="nu-chips nu-scrollx nu-which" role="group" aria-label="Which meal is it for">{slots.map((m) => <button key={m.id} type="button" className={m.id === mealId ? "on" : ""} aria-pressed={m.id === mealId} onClick={() => setMeal(m.id)}>{m.name}</button>)}</div>}
       <div className="nu-search">
         <input ref={input} className="n-field" type="search" enterKeyHint="search" autoComplete="off" placeholder="Search product or brand" aria-label="Search product or brand" value={q} onChange={(e) => { setQ(e.target.value); setMiss(""); }} />
         <button className="n-round" aria-label="Scan a barcode" onClick={() => setScan(true)}><I n="scan" /></button>
@@ -55,14 +61,18 @@ export function AddFood({ date, meal: slot, onPick, onClose }: { date?: string; 
       <div className="n-view">
         {miss && <div className="n-note" style={{ marginBottom: 14 }}><b className="n-sub">Barcode {miss} isn't in the list yet</b><p className="n-s" style={{ margin: "4px 0 12px" }}>Add it once from the label and it is there the next time you scan it.</p><button className="n-btn q" onClick={() => setForm({ barcode: miss, source: "Scanned label" })}>Add this product</button></div>}
         {q.trim() ? <>
+          {date && date <= today && q.trim().length > 1 && /^wat|\bwater\b/i.test(q.trim()) && <AddWater date={date} onAdded={() => setAdded((a) => [...a, "water"])} />}
           {recipeHits.map(recipeRow)}{hits.map((f) => row(asItem(f)))}
           {!hits.length && !recipeHits.length && <p className="n-lead" style={{ padding: "18px 0" }}>Nothing found for “{q.trim()}”.{!foods.list().length && " The product list hasn't loaded yet: check your connection."}</p>}
           <button className="nu-copy" onClick={() => setForm({ name: q.trim() })}><I n="plus" />Make “{q.trim()}” as a new food</button>
         </> : <>
+          {date && date <= today && <AddWater date={date} onAdded={() => setAdded((a) => [...a, "water"])} />}
+          {before && <button className="nu-copy" onClick={() => put(before.items.map(itemOf))}><I n="copy" /><span>{meal?.name}, same as {before.date === addDays(date!, -1) ? "the day before" : shortDate(before.date)} <span className="n-s n-num">{kcalText(sum(before.items).kcal)} kcal</span></span></button>}
           <Seg label="Show" value={tab} options={[["recent", "Recent"], ["fav", "Favourites"], ["meals", "Recipes"]]} onPick={setTab} style={{ marginBottom: 8 }} />
           {tab === "recent" && (recent.length ? recent.map(row) : <p className="n-lead" style={{ padding: "14px 0" }}>What you eat often shows up here, with the amount you had last time. Search or scan to start.</p>)}
           {tab === "fav" && (favs.length ? favs.map((f) => row(asItem(f))) : <p className="n-lead" style={{ padding: "14px 0" }}>No favourites yet. Open a food and tap the heart.</p>)}
-          {tab === "meals" && (() => { const mine = own.filter((r) => !onPick || r.kind === "recipe"); return <>{mine.map(recipeRow)}{library.length > 0 && <><h3 className="n-sub" style={{ margin: "18px 0 2px" }}>From the library</h3>{library.map(recipeRow)}</>}{!mine.length && !library.length && <p className="n-lead" style={{ padding: "14px 0" }}>No meals or recipes yet. Save a meal from your diary, or make a recipe under Recipes.</p>}</>; })()}
+          {tab === "fav" && mine.length > 0 && <><h3 className="n-sub" style={{ margin: "18px 0 2px" }}>Foods of my own</h3>{[...mine].sort((a, b) => a.name.localeCompare(b.name)).map((f) => row(asItem(f)))}</>}
+          {tab === "meals" && (() => { const mine = own.filter((r) => !onPick || r.kind === "recipe"); return <>{mine.map(recipeRow)}{!onPick && <button className="nu-copy" onClick={() => setEdit(newRecipe(n.userId, "meal"))}><I n="plus" />New saved meal</button>}{library.length > 0 && <><h3 className="n-sub" style={{ margin: "18px 0 2px" }}>From the library</h3>{library.map(recipeRow)}</>}{!mine.length && !library.length && <p className="n-lead" style={{ padding: "14px 0" }}>No meals or recipes yet. Save a meal from your diary, or make a recipe under Recipes.</p>}</>; })()}
           <div style={{ marginTop: 10 }}>
             <button className="nu-copy" onClick={() => setForm({})}><I n="edit" />New food from a label</button>
             <button className="nu-copy" onClick={() => setQuick(true)}><I n="plus" />Only calories, no product</button>
@@ -71,10 +81,23 @@ export function AddFood({ date, meal: slot, onPick, onClose }: { date?: string; 
         </>}
       </div>
       {added.length > 0 && <div className="nu-dock"><button className="n-btn" onClick={() => close()}>{onPick ? "Done" : addedNow.length ? `Done · ${addedNow.length} added, ${kcalText(kcal)} kcal` : "Done"}</button></div>}
-      {open && <AmountSheet key={itemKey(open)} item={open} cta={onPick ? "Add" : `Add to ${meal?.name.toLowerCase() ?? "meal"}`} onSave={(it) => { put([it]); setQ(""); }} onClose={() => setOpen(null)} />}
+      {open && <AmountSheet key={itemKey(open)} item={open} cta={onPick ? "Add" : `Add to ${meal?.name.toLowerCase() ?? "diary"}`} onEditFood={(f) => setForm(f)} onSave={(it) => { put([it]); setQ(""); }} onClose={() => setOpen(null)} />}
       {scan && <Scanner onCode={code} onClose={() => setScan(false)} />}
       {form && <FoodForm start={form} onSaved={(f) => { setMiss(""); setQ(""); setOpen(foodItem(f)); }} onClose={() => setForm(null)} />}
       {quick && <QuickAdd onSave={(it) => put([it])} onClose={() => setQuick(false)} />}
+      {ask && <WhichMeal slots={slots} what={ask.length === 1 ? ask[0].name : `${ask.length} items`} onPick={(id) => { setMeal(id); put(ask, id); }} onClose={() => setAsk(null)} />}
+      {saved && <RecipeSheet r={saved} date={date!} meal={mealId || undefined} onEdit={() => setEdit(store.get("nutri_recipes", saved.id) ?? saved)} onClose={() => setSaved(null)} />}
+      {edit && <RecipeEditor start={edit} onClose={() => setEdit(null)} />}
+    </>}</Sheet>
+  );
+}
+
+/** Nothing goes in the diary without a meal. */
+function WhichMeal({ slots, what, onPick, onClose }: { slots: MealSlot[]; what: string; onPick: (id: string) => void; onClose: () => void }) {
+  return (
+    <Sheet label="Which meal is it for?" onClose={onClose}>{(close) => <>
+      <SheetHead title="Which meal is it for?" sub={what} onClose={() => close()} />
+      <div className="nu-pickmeal">{slots.map((m) => { const [ic, tone] = mealLook(m.id); return <button key={m.id} className="n-row sm" onClick={() => close(() => onPick(m.id))}><Tile n={ic} tone={tone} /><span className="t"><b>{m.name}</b></span></button>; })}</div>
     </>}</Sheet>
   );
 }

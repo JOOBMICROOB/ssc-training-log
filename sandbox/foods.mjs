@@ -52,7 +52,7 @@ const ROWS = [
 // Real products, copied from the pack, to scan in real life. Not test data.
 const REAL = [
   { id: "00000000-0000-4000-9000-000000000001", name: "Pittige chili mayo", brand: "Yildriz", category: "Sauces & spreads", unit: "ml", serving_size: 15, serving_label: "tablespoon", package_size: 265, package_label: "bottle",
-    kcal: 429, protein: 0.6, carbs: 6, fat: 44, sat_fat: 3.2, sugars: 4.1, fiber: null, salt: 1.7, barcode: "8710448564546", source: "Label", is_test: false },
+    kcal: 429, protein: 0.6, carbs: 6, fat: 44, sat_fat: 3.2, sugars: 4.1, fiber: null, salt: 1.7, barcode: "8710448564546", source: "Label, checked against the label", is_test: false },
 ];
 export const FOODS = [...ROWS.map(([name, brand, category, unit, serving_size, serving_label, package_size, package_label, kcal, protein, carbs, fat, sat_fat, sugars, fiber, salt], i) => ({
   id: `00000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`, name, brand, category, unit, serving_size, serving_label, package_size, package_label,

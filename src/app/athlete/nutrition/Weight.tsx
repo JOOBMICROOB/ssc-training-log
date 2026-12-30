@@ -13,5 +13,5 @@ export function useWeightData(): WeightData {
 /** Weigh-ins and what they do over time, next to the averages of food and water. */
 export function WeightTrends({ onDay }: { onDay: (d: string) => void }) {
   const [tab, setTab] = useState<"weight" | "trends">("weight"), w = useWeightData();
-  return <><h1>Weight & Trends</h1><Seg label="Show" value={tab} options={[["weight", "Weight"], ["trends", "Food and water"]]} onPick={setTab} style={{ margin: "16px 0 4px" }} />{tab === "weight" ? <WeightView w={w} /> : <Trends onDay={onDay} />}</>;
+  return <><h1>Trends</h1><Seg label="Show" value={tab} options={[["weight", "Weight"], ["trends", "Food and water"]]} onPick={setTab} style={{ margin: "16px 0 4px" }} />{tab === "weight" ? <WeightView w={w} /> : <Trends onDay={onDay} />}</>;
 }

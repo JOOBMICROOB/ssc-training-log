@@ -81,6 +81,8 @@ export function dayFacts(n: Nutri, date: string): DayFacts {
   const plan = planOn(n.data.plans, date), type = dayTypeOn(date, plan, n.data.days.get(date), n.data.info(date));
   return { plan, type, target: targetsOf(plan, type) };
 }
+/** Breakfast, lunch and dinner are always in the diary; a snack only once something is in it. */
+export const isSnack = (id: string) => id.startsWith("snack");
 /** Meals to show: those of every day, plus any other that has lines on that day (Pre-workout from the template, Snacks from before). */
 export function mealsOf(n: Nutri, list: Entry[]): MealSlot[] {
   const gone = [...new Set(list.map((e) => e.meal))].filter((id) => !n.meals.some((m) => m.id === id));

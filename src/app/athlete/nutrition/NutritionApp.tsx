@@ -16,7 +16,7 @@ import { WeightTrends } from "./Weight";
 import "./nutrition.css";
 
 type Page = "today" | "checkin" | "plan" | "weight" | "recipes";
-const NAV: (NavItem & { key: Page })[] = [{ key: "today", icon: "food", label: "Diary", tone: "green" }, { key: "checkin", icon: "care", label: "Check-in", tone: "coral" }, { key: "plan", icon: "note", label: "Mealplan", tone: "blue" }, { key: "weight", icon: "chart", label: "Weight & Trends", tone: "violet" }, { key: "recipes", icon: "book", label: "Recipes", tone: "gold" }];
+const NAV: (NavItem & { key: Page })[] = [{ key: "today", icon: "food", label: "Diary", tone: "green" }, { key: "checkin", icon: "care", label: "Check-in", tone: "coral" }, { key: "plan", icon: "note", label: "Mealplan", tone: "blue" }, { key: "weight", icon: "chart", label: "Trends", tone: "violet" }, { key: "recipes", icon: "book", label: "Recipes", tone: "gold" }];
 const place = (p: Page) => NAV.findIndex((n) => n.key === p);
 const KEY = "ssc.nutrition.page";
 const restore = (): Page => { try { const s = JSON.parse(localStorage.getItem(KEY) ?? "null") as { page: Page; date: string } | null; if (s?.date === localIso() && NAV.some((n) => n.key === s.page)) return s.page; } catch { /* first time */ } return "today"; };

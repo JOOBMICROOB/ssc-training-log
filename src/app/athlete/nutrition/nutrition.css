@@ -36,7 +36,6 @@
 .nu-wk { color: var(--c-green-t); font-weight: 600; }
 .n-days .n-i.ok { width: 13px; height: 13px; margin: -4px 0 -4px; stroke-width: 3.4; color: var(--c-green, var(--n-good)); } .n-days .on .n-i.ok { color: inherit; }
 .nu-meal .n-row.sm:first-of-type { border-top: 0; } .nu-meal .n-row.new { animation: nu-in .42s cubic-bezier(.34, 1.4, .64, 1); }
-:is(.n, .n-shade) .nu-plus { background: var(--cp, var(--n-soft)); color: var(--ct, var(--n-ink)); } .nu-plus .n-i { stroke-width: 2.4; }
 .n-tot:is(.c-blue, .c-green, .c-violet) { background: var(--cp, var(--n-soft)); }
 .n-tot:is(.c-blue, .c-green, .c-violet) .n-s { color: var(--ct, var(--n-ink3)); }
 :is(.n, .n-shade) .n-round.nu-em { background: var(--cp, var(--n-soft)); color: var(--ct, var(--n-ink)); }
@@ -142,3 +141,10 @@
 .nu-gl .nm { display: flex; align-items: center; gap: 9px; font-weight: 600; } .nu-gl .nm i { flex: none; width: 12px; height: 12px; border-radius: 4px; background: var(--c); }
 .nu-gl .n-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .nu-gl .rest { padding-left: 16px; font-weight: 600; } .nu-gl .n-s { text-align: right; } .nu-gl .n-s b { font-size: 15px; font-weight: 600; color: var(--n-ink); }
 .nu-locked { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 16px 0 0; min-height: 44px; }
+/* Log Food, the meal it is for, water options by holding, a locked weigh-in */
+.n .nu-log { margin-top: 14px; min-height: 58px; font-size: 17px; } .nu-log .n-i { width: 21px; height: 21px; stroke-width: 2.6; }
+.nu-quick + .nu-meal, .nu-log + .nu-meal { margin-top: 18px; } .nu-nothing { padding: 4px 0 8px; } .nu-which { flex: none; margin: 0 0 12px; }
+.nu-pickmeal { margin-top: 8px; } .nu-pickmeal .c-ic { width: 38px; height: 38px; border-radius: 12px; } .nu-pickmeal .n-row { min-height: 54px; }
+.nu-wbtn .ed { touch-action: pan-y; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; } .nu-wbtn .ed .n-i { transition: transform .45s var(--n-ease); } .nu-wbtn .ed.down .n-i { transform: scale(1.55); }
+.nu-weighed { margin: 0; } .nu-weighed .t b { font-size: 19px; } .nu-weighed .nu-state { display: inline-flex; align-items: center; gap: 5px; background: var(--c-green-p); color: var(--c-green-t); } .nu-weighed .nu-state .n-i { width: 14px; height: 14px; }
+.nu-weigh form { display: flex; gap: 10px; } .nu-weigh form .nu-num { flex: 1; } .nu-weigh form .n-btn { width: 96px; min-height: 52px; } .nu-weigh .n-btn.q { margin-top: 10px; }

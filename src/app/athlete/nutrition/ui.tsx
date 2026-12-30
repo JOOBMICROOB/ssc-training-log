@@ -4,6 +4,7 @@ import { icon, type IconName } from "../icons";
 import { parseNum } from "../../../lib/nutrition/calc";
 import { reducedMotion, riseIn } from "../motion";
 import { appPoint, appRect } from "../upright";
+import { isVerified } from "../../../lib/nutrition/foods";
 
 /** Small building blocks in the app's own look (look.css). */
 export const I = ({ n, sm, cls = "" }: { n: IconName; sm?: boolean; cls?: string }) => <span className="nu-ic" dangerouslySetInnerHTML={{ __html: icon(n, `${sm ? "sm" : ""} ${cls}`) }} />;
@@ -13,8 +14,11 @@ export type Tone = "green" | "blue" | "gold" | "violet" | "cyan" | "coral";
 export const Tile = ({ n, tone }: { n: IconName; tone: Tone }) => <span className={`c-ic c-${tone}`}><I n={n} /></span>;
 
 /** Each meal its own icon and colour, for athlete and coach; a meal someone made up gets the plate. */
-const MEAL_LOOK: Record<string, [IconName, Tone]> = { breakfast: ["rise", "gold"], snack_am: ["apple", "coral"], lunch: ["sun", "green"], snack_pm: ["apple", "coral"], dinner: ["moon", "violet"], snack_late: ["apple", "coral"], snacks: ["apple", "coral"] };
+const MEAL_LOOK: Record<string, [IconName, Tone]> = { breakfast: ["rise", "gold"], snack_am: ["apple", "coral"], lunch: ["sun", "green"], snack_pm: ["apple", "coral"], snack_pre: ["bar", "blue"], dinner: ["moon", "violet"], snack_late: ["apple", "coral"], snacks: ["apple", "coral"] };
 export const mealLook = (id: string): [IconName, Tone] => MEAL_LOOK[id] ?? ["food", "blue"];
+
+/** The small check next to a product of which a coach held the values next to the label. */
+export const Verified = ({ f, text }: { f?: Parameters<typeof isVerified>[0]; text?: boolean }) => (isVerified(f) ? <span className="n-ver" role="img" aria-label="Verified Product" title="Verified Product"><i><I n="check" /></i>{text && "Verified Product"}</span> : null);
 
 /** Opens and closes with a small movement; what is closed can't be reached with the keyboard either. */
 export const Fold = ({ open, children }: { open: boolean; children: ReactNode }) => <div className={`nu-fold${open ? " open" : ""}`}><div>{children}</div></div>;

@@ -55,18 +55,23 @@ function glide(e: Event) {
   });
 }
 
-/** The bottom menu gets a little smaller while the page (`pages`) scrolls, and grows back when it stops. */
+/**
+ * The bottom menu gets smaller while the page (`pages`) really runs, and is back as soon as it slows down: a phone keeps
+ * rolling for seconds after a flick, and all that time small felt slow. Between the two speeds nothing changes, so it never flickers.
+ */
 export function shrinkOnScroll(nav: HTMLElement, pages?: string): () => void {
-  let from: number | null = null, timer = 0;
-  const rest = () => { from = null; nav.classList.remove("small"); };
+  const FAST = 0.5, SLOW = 0.42; // pixels per millisecond
+  let last: { y: number; at: number } | null = null, speed = 0, timer = 0;
+  const rest = () => { last = null; speed = 0; nav.classList.remove("small"); };
   const on = (e: Event) => {
     const el = e.target;
     if (pages ? !(el instanceof Element && el.matches(pages) && nav.parentElement?.contains(el) && !el.closest(".n-ghost")) : el !== document) return;
-    const y = el instanceof Element ? el.scrollTop : window.scrollY;
-    from ??= y;
-    if (Math.abs(y - from) > 6 && !reducedMotion()) nav.classList.add("small");
+    const y = el instanceof Element ? el.scrollTop : window.scrollY, at = performance.now();
+    if (last) speed = (speed + Math.abs(y - last.y) / Math.max(8, at - last.at)) / 2;
+    last = { y, at };
+    if (speed > FAST && !reducedMotion()) nav.classList.add("small"); else if (speed < SLOW) nav.classList.remove("small");
     clearTimeout(timer);
-    timer = window.setTimeout(rest, 150);
+    timer = window.setTimeout(rest, 80);
   };
   document.addEventListener("scroll", on, { capture: true, passive: true });
   return () => { document.removeEventListener("scroll", on, true); clearTimeout(timer); };

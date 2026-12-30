@@ -11,6 +11,17 @@ export const emptyFood = (): FoodDraft => ({
   micros: {}, source: "", is_test: false, archived: false,
 });
 
+/**
+ * Verified = a coach held the values next to the label. It is written in `source`, where the list of products already had it
+ * ("Open Food Facts, checked against the label"); nothing gets it by itself, and what an athlete typed in never has it.
+ */
+const CHECKED = "checked against the label";
+export const isVerified = (f?: Pick<Food, "source" | "is_test"> & { owner?: string | null } | null) => !!f && !f.owner && !f.is_test && (f.source === CHECKED || f.source.endsWith(`, ${CHECKED}`));
+export function withVerified(source: string, on: boolean): string {
+  const base = source.split(", ").filter((x) => x !== CHECKED && x !== `not ${CHECKED}`).join(", ");
+  return on ? [base.slice(0, 118 - CHECKED.length), CHECKED].filter(Boolean).join(", ") : base;
+}
+
 /** Things that must be right before a product can be saved. */
 export function foodErrors(f: FoodDraft): string[] {
   const out: string[] = [];

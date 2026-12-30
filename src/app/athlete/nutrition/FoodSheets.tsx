@@ -4,7 +4,7 @@ import { eanProblem } from "../../../lib/nutrition/ean";
 import { emptyFood, findDouble, foodErrors, foodWarnings, type FoodDraft } from "../../../lib/nutrition/foods";
 import type { Food, Item, MealSlot } from "../../../lib/nutrition/types";
 import { useNutri } from "./state";
-import { I, Num, Sheet, SheetHead } from "./ui";
+import { I, Num, Sheet, SheetHead, Verified } from "./ui";
 
 export const TestTag = ({ f }: { f?: Pick<Food, "is_test"> | null }) => (f?.is_test ? <span className="nu-test">Test</span> : null);
 export const Facts = ({ n }: { n: { kcal: number; protein: number; carbs: number; fat: number } }) => (
@@ -15,7 +15,7 @@ export const Facts = ({ n }: { n: { kcal: number; protein: number; carbs: number
  * How much of it. The pack, a usual serving and what was really eaten are three
  * different things: the first two are only shortcuts for the third.
  */
-export function AmountSheet({ item, title, cta, meals, meal, onMeal, onSave, onDelete, onClose }: { item: Item; title?: string; cta: string; meals?: MealSlot[]; meal?: string; onMeal?: (id: string) => void; onSave: (it: Item) => void; onDelete?: () => void; onClose: () => void }) {
+export function AmountSheet({ item, title, cta, meals, meal, onMeal, onSave, onDelete, onEditFood, onClose }: { item: Item; title?: string; cta: string; meals?: MealSlot[]; meal?: string; onMeal?: (id: string) => void; onSave: (it: Item) => void; onDelete?: () => void; /** a food of their own: change its label */ onEditFood?: (f: Food) => void; onClose: () => void }) {
   const { foods, store, settings } = useNutri();
   const food = item.food_id ? foods.get(item.food_id) ?? store.get("nutri_foods", item.food_id) : undefined;
   const [amount, setAmount] = useState<number | null>(+item.amount), [img, setImg] = useState<string | null>(food?.image ?? null);
@@ -26,7 +26,7 @@ export function AmountSheet({ item, title, cta, meals, meal, onMeal, onSave, onD
   const star = () => store.setSettings({ favorites: fav ? settings.favorites!.filter((x) => x !== item.food_id) : [...(settings.favorites ?? []), item.food_id!] });
   return (
     <Sheet label={item.name} onClose={onClose}>{(close) => <>
-      <SheetHead title={title ?? item.name} sub={<>{title ? item.name : item.brand || (item.recipe_id ? "Recipe" : "")}<TestTag f={food} /></>} onClose={() => close()} extra={item.food_id ? <button className="n-round" aria-label="Favourite" aria-pressed={fav} style={fav ? { color: "var(--c-coral)" } : undefined} onClick={star}><I n="care" cls={fav ? "nu-full-ic" : ""} /></button> : undefined} />
+      <SheetHead title={title ?? item.name} sub={<>{title ? item.name : item.brand || (item.recipe_id ? "Recipe" : "")}<TestTag f={food} /><Verified f={food} text /></>} onClose={() => close()} extra={item.food_id ? <button className="n-round" aria-label="Favourite" aria-pressed={fav} style={fav ? { color: "var(--c-coral)" } : undefined} onClick={star}><I n="care" cls={fav ? "nu-full-ic" : ""} /></button> : undefined} />
       {img && <img src={img} alt="" style={{ width: "100%", height: 140, objectFit: "contain", borderRadius: 18, marginTop: 8 }} />}
       <form onSubmit={(e) => { e.preventDefault(); if (ok) close(() => onSave({ ...item, amount: amount! })); }}>
         <div style={{ marginTop: 14 }}><Num big value={amount} onValue={setAmount} label="Amount" unit={item.unit === "serving" ? "×" : item.unit} /></div>
@@ -35,6 +35,7 @@ export function AmountSheet({ item, title, cta, meals, meal, onMeal, onSave, onD
         {meals && onMeal && <label className="nu-num" style={{ marginBottom: 14 }}><span className="n-label">Meal</span><select className="n-field nu-sel" value={meal} onChange={(e) => onMeal(e.target.value)}>{meals.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>}
         <button className="n-btn" disabled={!ok}>{cta}</button>
       </form>
+      {onEditFood && food?.owner && <button className="n-quiet" onClick={() => close(() => onEditFood(food))}>Edit this food of mine</button>}
       {onDelete && <button className="n-quiet n-bad" onClick={() => close(onDelete)}>Remove</button>}
     </>}</Sheet>
   );
@@ -73,11 +74,11 @@ export function FoodForm({ start, onSaved, onClose }: { start: Partial<FoodDraft
 }
 
 /** One line in a list of foods: tap for the amount, plus adds it straight away. */
-export function ItemRow({ item, sub, test, onOpen, onAdd }: { item: Item; sub?: string; test?: boolean; onOpen: () => void; onAdd: () => void }) {
+export function ItemRow({ item, sub, food, onOpen, onAdd }: { item: Item; sub?: string; food?: Food; onOpen: () => void; onAdd: () => void }) {
   const n = itemNutrients(item);
   return (
     <div className="n-row sm" style={{ gap: 8 }}>
-      <button className="t" style={{ textAlign: "left", minHeight: 44 }} onClick={onOpen}><b>{item.name}{test && <TestTag f={{ is_test: true }} />}</b><span className="n-s n-num">{sub ?? [item.brand, amountText(item), `${kcalText(n.kcal)} kcal`].filter(Boolean).join(" · ")}</span></button>
+      <button className="t" style={{ textAlign: "left", minHeight: 44 }} onClick={onOpen}><b>{item.name}<TestTag f={food} /><Verified f={food} /></b><span className="n-s n-num">{sub ?? [item.brand, amountText(item), `${kcalText(n.kcal)} kcal`].filter(Boolean).join(" · ")}</span></button>
       <button className="n-round sm" aria-label={`Add ${item.name}, ${amountText(item)}`} onClick={onAdd}><I n="plus" /></button>
     </div>
   );
