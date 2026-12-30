@@ -1949,6 +1949,9 @@ async function hydrateTarget(athleteId: string, userId: string, seedIfEmpty: boo
 }
 /** Changes in this athlete's row come in by themselves from now on. */
 function followRow(athleteId: string, userId: string, seedIfEmpty: boolean, raw: RawClient) {
+  // Two syncs at the same time (opening the app and pulling to refresh): the first one already follows, a second time is an error.
+  const live = syncTargets[athleteId];
+  if (live?.channel && live.userId === userId && live.raw === raw) return;
   const channel = raw
     .channel(`app_state:${userId}`)
     .on(

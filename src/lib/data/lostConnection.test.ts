@@ -1,12 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /** One row in a pretend cloud. supabase-js answers a lost connection with `error`, it never throws. */
-const cloud = vi.hoisted(() => ({ row: null as { data: Record<string, unknown> } | null, reads: true, writes: true, wrote: 0 }));
+const cloud = vi.hoisted(() => ({ row: null as { data: Record<string, unknown> } | null, reads: true, writes: true, wrote: 0, strict: false }));
 vi.mock("../supabase", () => {
   const lost = { message: "TypeError: Failed to fetch", code: "" };
   const channel = { on: () => channel, subscribe: () => channel, unsubscribe: () => {} };
+  // Like the real one: the same name gives the same channel, and following it twice is an error.
+  type Ch = { open: boolean; on: () => Ch; subscribe: () => Ch; unsubscribe: () => void };
+  const byName = new Map<string, Ch>(), named = (n: string): Ch => { let c = byName.get(n); if (!c) { const x: Ch = { open: false, on: () => { if (x.open) throw new Error(`cannot add callbacks to ${n} after subscribe()`); return x; }, subscribe: () => { x.open = true; return x; }, unsubscribe: () => { byName.delete(n); } }; byName.set(n, (c = x)); } return c; };
   const client = {
-    channel: () => channel,
+    auth: { getUser: async () => ({ data: { user: { id: "u1" } } }) },
+    channel: (n: string) => (cloud.strict ? named(n) : channel),
     from: () => ({
       select: () => ({ in: async () => (cloud.reads ? { data: [{ user_id: "u1", updated_at: String(cloud.wrote), ...structuredClone(cloud.row) }], error: null } : { data: null, error: lost }), eq: () => ({ maybeSingle: async () => (cloud.reads ? { data: structuredClone(cloud.row), error: null } : { data: null, error: lost }) }) }),
       upsert: async (v: { data: Record<string, unknown> }) => { if (!cloud.writes) return { error: lost }; cloud.wrote++; cloud.row = { data: structuredClone(v.data) }; return { error: null }; },
@@ -19,7 +23,7 @@ let retry: (() => void)[] = [];
 const mem = new Map<string, string>();
 beforeEach(() => {
   vi.resetModules(); mem.clear(); retry = [];
-  Object.assign(cloud, { row: { data: { athlete: { firstName: "LENA" }, bwEntries: [{ date: "2026-01-01", kg: 70 }] } }, reads: true, writes: true, wrote: 0 });
+  Object.assign(cloud, { row: { data: { athlete: { firstName: "LENA" }, bwEntries: [{ date: "2026-01-01", kg: 70 }] } }, reads: true, writes: true, wrote: 0, strict: false });
   Object.assign(globalThis, {
     window: { setTimeout: (f: () => void) => { retry.push(f); return 0; }, addEventListener: () => {} },
     localStorage: { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k), key: () => null, length: 0 },
@@ -58,4 +62,10 @@ describe("a coach saving on a bad connection", () => {
     await d.hydrateAthletes([{ athleteId: "LENA", userId: "u1" }]);
     expect(d.getDashboard("LENA").athlete.age).toBe("27");
   });
+});
+
+it("two syncs at the same time follow the row once", async () => {
+  cloud.strict = true; const d = await import("./athleteData");
+  await Promise.all([d.hydrateFromServer("LENA"), d.hydrateFromServer("LENA")]); await d.hydrateFromServer("LENA");
+  expect(d.getDashboard("LENA").athlete.firstName).toBe("LENA");
 });
