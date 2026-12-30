@@ -327,6 +327,9 @@ export function getClients(coachId?: string, opts?: { includeDisabled?: boolean 
   return opts?.includeDisabled ? scoped : scoped.filter((r) => !r.disabled);
 }
 
+/** Someone this coach works with. Put with another coach in their own list (`onlyHere`) = no longer, also when the real move still has to be done. */
+export const isMine = (c: Pick<ClientRow, "owned" | "shared" | "onlyHere" | "coachId">, me: string) => !!(c.owned || c.shared) && !(c.onlyHere && c.coachId !== me);
+
 // --- competition catalogue (coach-managed, shared to every athlete) ----------
 export function getCompetitions(): Competition[] {
   return getSharedCompetitions().slice().sort((a, b) => a.date.localeCompare(b.date));

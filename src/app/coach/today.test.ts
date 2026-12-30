@@ -191,3 +191,12 @@ describe("new records", () => {
     expect(await records({ ...on("SQUAT", 105), prs: [{ lift: "SQUAT", key: "squat", value: "110", date: "", delta: "+0" }] })).toEqual([]);
   });
 });
+
+it("put with another coach in this coach's own list: no longer theirs, wherever the database still has them", async () => {
+  const { isMine } = await import("./coachData");
+  const who = (o: object) => isMine({ owned: false, shared: false, onlyHere: false, coachId: "noa", ...o }, "noa");
+  expect([who({ owned: true }), who({ shared: true, coachId: "mika" })]).toEqual([true, true]);
+  expect(who({ owned: true, onlyHere: true, coachId: "maxim" })).toBe(false);
+  expect(who({ coachId: "maxim" })).toBe(false);
+  expect(who({ shared: true, onlyHere: true })).toBe(true); // an old mark that says "mine" hides nobody who is shared
+});

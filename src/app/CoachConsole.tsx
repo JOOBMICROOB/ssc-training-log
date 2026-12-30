@@ -40,6 +40,7 @@ import {
   setNutritionists,
   type ClientRow,
   type Coach,
+  isMine,
 } from "./coach/coachData";
 import { showToast } from "./athlete/toast";
 import { openStaffSession, signInCoach, signOutCoach, startCoachSync, startNutritionCoachSync, listCoaches, listNutritionists, sendBroadcastsOnce, type CoachSession, type CoachAthlete } from "../lib/auth/coachAuth";
@@ -333,9 +334,9 @@ function ConsoleShell({ session, rights, onSignOut }: { session: CoachSession; r
   const isHead = rights ? rights.admin : /^noa/i.test(session.name);
   // Program work (build/edit) is limited to athletes this coach OWNS or was SHARED.
   // The Team + Clients boards, by contrast, use allClients (the whole team).
-  const myAthletes = allClients.filter((c) => c.owned || c.shared);
+  const myAthletes = allClients.filter((c) => isMine(c, myCoach));
   // Archived: only under Clients, Archive (and in a backup).
-  const everyone = getClients(undefined, { includeDisabled: true }), disabledMine = everyone.filter((c) => (c.owned || c.shared) && c.disabled);
+  const everyone = getClients(undefined, { includeDisabled: true }), inBackup = everyone.filter((c) => c.owned || c.shared);
   const selected =
     allClients.find((c) => c.athleteId === selectedId) ??
     myAthletes[0] ??
@@ -355,7 +356,7 @@ function ConsoleShell({ session, rights, onSignOut }: { session: CoachSession; r
     if (phone && (heading === "dashboard" || (heading === "competing" && sub === "calendar"))) show("program", "program");
   };
   const backup = async () => {
-    const all = [...myAthletes, ...disabledMine], away = disabledMine.filter((c) => !isLoaded(c.athleteId)); // archived: not read until now
+    const all = inBackup, away = all.filter((c) => c.disabled && !isLoaded(c.athleteId)); // archived: not read until now
     if (away.length) await hydrateAthletesReadonly(away.map((c) => ({ athleteId: c.athleteId, userId: getAthleteUserId(c.athleteId)!, aside: true })));
     const list = all.filter((c) => isLoaded(c.athleteId)), missing = all.length - list.length;
     downloadBackup(list.map((c) => ({ athleteId: c.athleteId, name: c.name })));
