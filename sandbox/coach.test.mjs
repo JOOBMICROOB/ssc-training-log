@@ -36,7 +36,7 @@ describe("the coach's overview", () => {
   });
   it("never reads diary lines for the overview, and does not ask twice", async () => {
     const c = await coach("HEAD"); requests = []; await c.load(); await c.load();
-    expect(requests.length).toBeLessThanOrEqual(10); expect(requests.some((u) => u.includes("nutri_entries"))).toBe(false);
+    expect(requests.length).toBeLessThanOrEqual(11); expect(requests.some((u) => u.includes("nutri_entries"))).toBe(false);
   });
   it("day totals equal the diary lines of that day", async () => {
     const c = await coach("HEAD"), u = id.get("LENA"), d = addDays(today, -3); await c.open(u); await c.lines(u, addDays(d, -3), addDays(d, 3));
@@ -45,16 +45,42 @@ describe("the coach's overview", () => {
   });
 });
 
+describe("saved, then published", () => {
+  it("the athlete only gets it with Publish, the other devices of the coach get the draft", async () => {
+    const c = await coach("HEAD"), u = id.get("LENA"); await c.load(); await c.open(u); const m = { id: randomUUID(), user_id: u, name: "Later", note: "", sort: 9, meals: [], deleted: false, client_at: 0 }, day = c.person(u).guide.checkin?.day === 2 ? 3 : 2;
+    expect(await c.saveMealPlan(m)).toBeNull(); expect(await c.saveGuide(u, { checkin: { ...c.person(u).guide.checkin, day, since: "2020-01-01" } })).toBeNull(); expect(await c.savePlan(plan("LENA", { valid_from: addDays(today, 3) }))).toBeNull();
+    const s = await phone("LENA"), has = () => [s.all("nutri_meal_plans").some((x) => x.id === m.id && !x.deleted), s.get("nutri_settings", u).coach.checkin?.day === day, s.all("nutri_plans").some((x) => x.valid_from === addDays(today, 3) && !x.deleted)];
+    expect(has()).toEqual([false, false, false]);
+    const other = await coach("HEAD"); await other.load(); expect(Object.keys(other.person(u).drafts).sort()).toEqual(Object.keys(c.person(u).drafts).sort()); expect(Object.keys(other.person(u).drafts).length).toBe(3);
+    expect(await other.publish(u)).toBeNull(); await s.pull(); expect(has()).toEqual([true, true, true]); expect(s.get("nutri_settings", u).coach.checkin.since).toBe(today); // no earlier week is late
+    await c.open(u, true); expect(c.person(u).drafts).toEqual({}); s.close();
+    await c.saveMealPlan({ ...m, deleted: true }); await c.savePlan({ ...c.person(u).plans.find((x) => x.valid_from === addDays(today, 3)) ?? plan("LENA"), deleted: true }); expect(await c.publish(u)).toBeNull();
+  });
+  it("changed back, or thrown away, is no draft", async () => {
+    const c = await coach("HEAD"), u = id.get("LENA"); await c.load(); await c.open(u); const was = c.person(u).guide.hydration ?? {}, m = { id: randomUUID(), user_id: u, name: "Never", note: "", sort: 9, meals: [], deleted: false, client_at: 0 };
+    await c.saveGuide(u, { hydration: { general: { from: 9 } } }); await c.saveMealPlan(m); expect(Object.keys(c.person(u).drafts).length).toBe(2);
+    await c.saveGuide(u, { hydration: was }); await c.saveMealPlan({ ...m, deleted: true }); expect(c.person(u).drafts).toEqual({});
+    await c.setCheckin(u, false); expect(await c.discard(u)).toBeNull(); const again = await coach("HEAD"); await again.load(); expect(again.person(u).drafts).toEqual({}); expect(again.person(u).checkinOn).toBe(true);
+  });
+  it("what didn't get through stays a draft and can go again", async () => {
+    const c = await coach("HEAD"), u = id.get("LENA"); await c.load(); await c.open(u); await c.saveGuide(u, { hydration: { general: { from: 7 } } }); await c.setCheckin(u, false);
+    const rpc = c.sb.rpc; c.sb.rpc = (f, a) => (f === "nutri_set_checkin" ? Promise.reject(new Error("Failed to fetch")) : rpc.call(c.sb, f, a));
+    expect(await c.publish(u)).toBeTruthy(); expect(Object.keys(c.person(u).drafts)).toEqual(["checkin_on"]); c.sb.rpc = rpc; await c.discard(u);
+  });
+});
+
 describe("plans", () => {
   it("a new plan reaches the phone and leaves the old one in the history", async () => {
     const c = await coach("HEAD"), u = id.get("LENA"); await c.load(); const before = planOn(c.person(u).plans, today), p = plan("LENA", { valid_from: addDays(today, 1), phase: "prep" });
-    expect(await c.savePlan(p)).toBeNull(); const s = await phone("LENA"), plans = s.all("nutri_plans");
+    expect(await c.savePlan(p)).toBeNull(); expect(await c.publish(p.user_id)).toBeNull(); const s = await phone("LENA"), plans = s.all("nutri_plans");
     expect(planOn(plans, today).id).toBe(before.id); expect(planOn(plans, addDays(today, 1)).id).toBe(p.id);
-    expect(await c.savePlan({ ...p, deleted: true })).toBeNull(); s.close();
+    expect(await c.savePlan({ ...p, deleted: true })).toBeNull(); expect(await c.publish(p.user_id)).toBeNull(); s.close();
   });
-  it("a plan that already ran can't be rewritten", async () => {
+  it("a plan that already ran stays as it was: its new version follows it up from today", async () => {
     const c = await coach("HEAD"), u = id.get("LENA"); await c.load(); const old = [...c.person(u).plans].sort((a, b) => a.valid_from.localeCompare(b.valid_from))[0];
-    expect(await c.savePlan({ ...old, targets: { base: T } })).toMatch(/already ran|starts today/);
+    expect(await c.savePlan({ ...old, targets: { base: T } })).toBeNull(); expect(await c.publish(u)).toBeNull();
+    const s = await phone("LENA"), plans = s.all("nutri_plans").filter((p) => !p.deleted); s.close();
+    expect(plans.find((p) => p.id === old.id).targets).toEqual(old.targets); expect(planOn(plans, today)).toMatchObject({ valid_from: today, targets: { base: T } });
   });
   it("a coach without the right, or of someone else, is refused in plain words", async () => {
     expect(await (await coach("TRAIN")).savePlan(plan("YUNA"))).toBe("Your account may not change this.");

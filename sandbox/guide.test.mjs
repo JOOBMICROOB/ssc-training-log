@@ -19,7 +19,10 @@ beforeAll(async () => {
 }, 60_000);
 afterAll(async () => { server.closeAllConnections(); server.close(); await api.close(); });
 const sign = async (email) => { const sb = createClient(url, "sandbox", { auth: { persistSession: false, autoRefreshToken: false } }), { error } = await sb.auth.signInWithPassword({ email, password: PASSWORD }); if (error) throw error; return sb; };
-const coach = async (code) => { const s = STAFF.find((x) => x.code === code), c = new CoachNutri(await sign(s.email), memoryKv(), { userId: id.get(code), name: s.name }); await c.foods.open(); await c.foods.sync(true); return c; };
+const coach = async (code) => { const s = STAFF.find((x) => x.code === code), c = new CoachNutri(await sign(s.email), memoryKv(), { userId: id.get(code), name: s.name }); await c.foods.open(); await c.foods.sync(true); await c.load();
+  // Here every change is saved and published in one go; drafts have their own tests (coach.test.mjs).
+  for (const k of ["saveMealPlan", "saveGuide", "setCheckin"]) { const save = c[k].bind(c); c[k] = async (x, ...r) => { const u = x.user_id ?? x; await c.open(u); return (await save(x, ...r)) ?? c.publish(u); }; }
+  return c; };
 const phone = async (code) => { const s = new NutriStore(await sign(`${code.toLowerCase()}@ssc.app`), id.get(code), memoryKv()); await s.open(); await s.sync(); return s; };
 const as = (who, sql, args = []) => asUser(api.db, id.get(who), (tx) => tx.query(sql, args)), refused = (p) => expect(p).rejects.toThrow();
 const guide = (s, who) => s.get("nutri_settings", id.get(who))?.coach;

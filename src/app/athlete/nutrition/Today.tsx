@@ -21,7 +21,7 @@ import { GoalSheet, Locked } from "./GoalSheet";
 import { isOwnPlan, shares } from "../../../lib/nutrition/goal";
 
 /** The day: what is left, what was eaten, and one tap to add something. */
-export function Today({ date, setDate, onlyModule }: { date: string; setDate: (d: string) => void; onlyModule: boolean }) {
+export function Today({ date, setDate, onlyModule, onRecipes }: { date: string; setDate: (d: string) => void; onlyModule: boolean; onRecipes: () => void }) {
   const n = useNutri(), { store, today } = n;
   const list = n.byDay.get(date) ?? [], day = n.data.days.get(date), { type, target, plan } = dayFacts(n, date), eaten = useMemo(() => sum(list), [list]);
   const [adding, setAdding] = useState<MealSlot | "ask" | null>(null), [edit, setEdit] = useState<Entry | null>(null), [menu, setMenu] = useState<MealSlot | "day" | null>(null), [cal, setCal] = useState(false), [types, setTypes] = useState(false), [weigh, setWeigh] = useState(false), [more, setMore] = useState(false), [form, setForm] = useState(false), [aim, setAim] = useState(false), [data, setData] = useState(false), part = target ? null : shares(eaten);
@@ -57,7 +57,7 @@ export function Today({ date, setDate, onlyModule }: { date: string; setDate: (d
         </div>
         <div className="nu-macros"><MacroLine tick tone="blue" name="Protein" value={eaten.protein} target={target?.protein ?? null} share={part?.protein} /><MacroLine tone="gold" name="Carbs" value={eaten.carbs} target={target?.carbs ?? null} share={part?.carbs} /><MacroLine tone="violet" name="Fat" value={eaten.fat} target={target?.fat ?? null} share={part?.fat} /></div>
       </button>
-      <div className="n-between" style={{ marginTop: 14, minHeight: 36 }}>
+      <div className="n-between" style={{ marginTop: 10, minHeight: 44 }}>
         <button className="nu-more n-s n-num" onClick={() => setMore(true)}>{target ? `${kcalText(eaten.kcal)} eaten of ${kcalText(target.kcal)}` : "More nutrients"}<I n="go" /></button>
         {!target && !n.goalLocked ? <button className="nu-type" onClick={() => setAim(true)}>Set your goal<I n="go" /></button> : plan && !isOwnPlan(plan) && (type || Object.keys(plan.targets).length > 1) ? <button className="nu-type" onClick={() => setTypes(true)}>{type ? DAY_TYPE_LABEL[type] : "Kind of day"}<I n="down" /></button> : null}
       </div>
@@ -71,6 +71,8 @@ export function Today({ date, setDate, onlyModule }: { date: string; setDate: (d
     <button className="n-btn nu-log" onClick={() => setAdding("ask")}><I n="plus" />Log Food</button>
 
     {mealsOf(n, list).filter((m) => !isSnack(m.id) || list.some((e) => e.meal === m.id)).map((m) => <Meal key={`${date}${m.id}`} m={m} list={list.filter((e) => e.meal === m.id)} date={date} onEdit={setEdit} onMenu={() => setMenu(m)} />)}
+
+    <button className="n-row box nu-torec c-gold" onClick={onRecipes}><Tile n="book" tone="gold" /><span className="t"><b>Recipes</b><span className="n-s">From your coaches, and your own</span></span><I n="go" cls="go" /></button>
 
     {adding && <AddFood date={date} meal={adding === "ask" ? undefined : adding} onClose={() => setAdding(null)} />}
     {edit && <EditEntry e={edit} onClose={() => setEdit(null)} />}

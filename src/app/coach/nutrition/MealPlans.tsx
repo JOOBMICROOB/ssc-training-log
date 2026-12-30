@@ -8,7 +8,7 @@ import { Icon } from "../Icon";
 import { Menu, MenuItem } from "../Menu";
 import { Modal } from "../ProgramModals";
 import { badAmount, ItemsEditor, Sum } from "./ItemsEditor";
-import { From, today as now, useCoach, type View } from "./shared";
+import { From, today as now, useCoach, Waiting, type View } from "./shared";
 
 /** The template: versions of what to eat, with options per meal. The athlete picks what suits and logs it with one tap. */
 export function MealPlansPanel({ v }: { v: View }) {
@@ -18,13 +18,13 @@ export function MealPlansPanel({ v }: { v: View }) {
   const blank = (): MealPlan => ({ id: uid(), user_id: v.userId, name: PLAN_NAMES.find((n) => !list.some((p) => p.name === n)) ?? "", note: "", sort: next, meals: DEFAULT_MEALS.map((m) => ({ id: uid(), name: m.name, slot: m.id, items: [] })), deleted: false, client_at: 0 });
   // A copy gets its own ids: two versions never share a meal.
   const copy = (p: MealPlan): MealPlan => ({ ...structuredClone(p), id: uid(), name: PLAN_NAMES.find((n) => !list.some((x) => x.name === n)) ?? `${p.name} (copy)`.slice(0, 60), sort: next, meals: p.meals.map((m) => ({ ...m, id: uid(), ...(m.options ? { options: m.options.map((o) => ({ ...o, id: uid() })) } : {}) })), client_at: 0 });
-  const remove = async (p: MealPlan) => { if (confirm(`Remove ${p.name}? What the athlete already logged stays in the diary.`)) showToast((await c.saveMealPlan({ ...p, deleted: true })) ?? `${p.name} removed`); };
+  const remove = async (p: MealPlan) => { if (confirm(`Remove ${p.name}? What the athlete already logged stays in the diary.`)) showToast((await c.saveMealPlan({ ...p, deleted: true })) ?? `${p.name} removed, not published yet`); };
   return (
     <section className="cc-panel">
       <div className="cn-h"><h2>Template</h2><From who="coach" /></div>
       {!list.length && <p className="cn-say">{v.person.checkinOn == null ? "Loading…" : v.by ? "No template yet." : "No template yet. Make one version, or more for different days, with one or more options per meal. The athlete finds it under Mealplan and chooses."}</p>}
       {list.map((p) => <div key={p.id} className="cn-plan"><div className="cn-between" style={{ flexWrap: "nowrap" }}><button className="cn-name" aria-expanded={open === p.id} onClick={() => setOpen(open === p.id ? "" : p.id)}><b>{p.name}</b><Sum items={p.meals.flatMap((m) => m.items)} /></button>{!v.by && <Menu button={<Icon name="more" className="sm" />} title={`More for ${p.name}`}>{(close) => <><MenuItem icon="edit" onClick={() => { close(); setEdit(p); }}>Edit</MenuItem><MenuItem icon="copy" hint="As a new version" onClick={() => { close(); setEdit(copy(p)); }}>Duplicate</MenuItem><MenuItem icon="bin" danger onClick={() => { close(); void remove(p); }}>Remove</MenuItem></>}</Menu>}</div>
-        {list.length > 1 && chosen?.id === p.id && <span className="cn-tag cn-chosen">Followed now</span>}
+        <Waiting v={v} item={`meal:${p.id}`} />{list.length > 1 && chosen?.id === p.id && <span className="cn-tag cn-chosen">Followed now</span>}
         {open === p.id && <div className="cn-meals">{p.note && <p className="cn-say">{p.note}</p>}{p.meals.map((m) => optionsOf(m).map((o, i, l) => <div key={o.id}><b>{m.name}{l.length > 1 ? `, option ${i + 1}` : ""}</b><Sum items={o.items} /><p className="cn-say">{o.items.map((x) => `${x.name}, ${amountText(x)}`).join("\n")}</p></div>))}</div>}</div>)}
       {!v.by && <button className="cc-mini cc-mini-solid cn-full" disabled={v.person.checkinOn == null} onClick={() => setEdit(blank())}>{list.length ? "New version" : "Make a template"}</button>}
       {edit && <MealPlanEditor v={v} start={edit} isNew={!list.some((p) => p.id === edit.id)} taken={list.filter((p) => p.id !== edit.id).map((p) => p.name)} onClose={(msg) => { setEdit(null); if (msg) showToast(msg); }} />}

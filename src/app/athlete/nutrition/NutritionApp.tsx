@@ -5,6 +5,7 @@ import { hydrateFromServer } from "../../../lib/data/athleteData";
 import { pageOut, screenIn } from "../motion";
 import { NavBar, type NavItem } from "../NavBar";
 import { wirePullToRefresh } from "../pullToRefresh";
+import { AddFood } from "./AddFood";
 import { Checkin } from "./CheckinPage";
 import { Mealplan } from "./MealPlan";
 import { Welcome } from "./More";
@@ -16,15 +17,16 @@ import { WeightTrends } from "./Weight";
 import "./nutrition.css";
 
 type Page = "today" | "checkin" | "plan" | "weight" | "recipes";
-const NAV: (NavItem & { key: Page })[] = [{ key: "today", icon: "food", label: "Diary", tone: "green" }, { key: "checkin", icon: "care", label: "Check-in", tone: "coral" }, { key: "plan", icon: "note", label: "Mealplan", tone: "blue" }, { key: "weight", icon: "chart", label: "Trends", tone: "violet" }, { key: "recipes", icon: "book", label: "Recipes", tone: "gold" }];
-const place = (p: Page) => NAV.findIndex((n) => n.key === p);
+const NAV: (NavItem & { key: Page | "add" })[] = [{ key: "today", icon: "food", label: "Diary", tone: "green" }, { key: "checkin", icon: "care", label: "Check-in", tone: "coral" }, { key: "add", icon: "plus", label: "", name: "Log food", tone: "green", act: true }, { key: "plan", icon: "note", label: "Mealplan", tone: "blue" }, { key: "weight", icon: "chart", label: "Trends", tone: "violet" }];
+/** Recipes is a page behind the diary: found under the meals, not in the menu. */
+const place = (p: Page) => (p === "recipes" ? 0.5 : NAV.findIndex((n) => n.key === p));
 const KEY = "ssc.nutrition.page";
 const restore = (): Page => { try { const s = JSON.parse(localStorage.getItem(KEY) ?? "null") as { page: Page; date: string } | null; if (s?.date === localIso() && NAV.some((n) => n.key === s.page)) return s.page; } catch { /* first time */ } return "today"; };
 
 /** The Nutrition module: its own pages and menu inside the same phone frame as Training. */
 export default function NutritionApp({ athleteId, userId, onSwitch }: { athleteId: string; userId: string; onSwitch?: () => void }) {
   const own = openOwn(userId), { nutri, undo, clearUndo } = useNutriState(own, athleteId, userId), { store } = own;
-  const [page, setPage] = useState<Page>(restore), [date, setDate] = useState(nutri.today), view = useRef<HTMLDivElement>(null), lastToday = useRef(nutri.today);
+  const [page, setPage] = useState<Page>(restore), [date, setDate] = useState(nutri.today), [adding, setAdding] = useState(false), view = useRef<HTMLDivElement>(null), lastToday = useRef(nutri.today);
   useEffect(() => { void store.sync(); void own.foods.sync(); void own.library.sync(); }, [store]); // coming back to the module
   // What a coach changed is there without refreshing: looked at when the app opens again and when another page is opened (never by asking all the time).
   useEffect(() => { store.fresh(); void own.foods.sync(); void own.library.sync(); }, [page]);
@@ -44,16 +46,18 @@ export default function NutritionApp({ athleteId, userId, onSwitch }: { athleteI
         {!ready ? <div className="n-view" />
           : !started ? <Welcome onStart={() => store.setSettings({ startedAt: new Date().toISOString() })} />
           : <div className="n-view" ref={view} data-scroll="">
-            {page === "today" && <Today date={date} setDate={setDate} onlyModule={!onSwitch} />}
+            {page === "today" && <Today date={date} setDate={setDate} onlyModule={!onSwitch} onRecipes={() => show("recipes")} />}
             {page === "checkin" && <Checkin date={date} setDate={setDate} />}
             {page === "plan" && <Mealplan date={date} />}
             {page === "weight" && <WeightTrends onDay={(d) => { setDate(d); show("today"); }} />}
-            {page === "recipes" && <Recipes date={date} />}
+            {page === "recipes" && <Recipes date={date} onBack={() => show("today")} />}
           </div>}
       </div></div>
         <div className={`n-skel${ready ? " gone" : ""}`} aria-hidden={ready} role="status" aria-label="Loading your diary"><i style={{ height: 48 }} /><i style={{ height: 30, width: "50%" }} /><i style={{ height: 140, borderRadius: 30 }} />{[0, 1, 2].map((k) => <i key={k} style={{ height: 58 }} />)}</div>
       </div>
-      <NavBar label="Nutrition menu" items={NAV} active={page} onPick={(k) => { if (k === "today" && page === "today") setDate(nutri.today); show(k as Page); }} />
+      <NavBar label="Nutrition menu" items={NAV} active={page === "recipes" ? "today" : page} onPick={(k) => { if (k === "add") { if (ready && started) setAdding(true); return; } if (k === "today" && page === "today") setDate(nutri.today); show(k as Page); }} />
+      {/* From the diary for the day that is open there, from anywhere else for today. */}
+      {adding && <AddFood date={page === "today" ? date : nutri.today} onClose={() => setAdding(false)} />}
       <UndoBar u={undo} onGone={clearUndo} />
     </NutriProvider>
   );

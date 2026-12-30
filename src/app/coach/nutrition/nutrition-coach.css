@@ -128,3 +128,8 @@
 .cn-mcols section { scroll-margin-top: 84px; margin-bottom: 18px; } .cn-mcols section > p { max-width: 68ch; } .cn-mpart { margin-top: 22px; max-width: 760px; line-height: 1.55; } .cn-mpart h3 { margin-bottom: 6px; font-size: 17px; } .cn-mpart :is(ol, ul) { margin: 6px 0; padding-left: 22px; } .cn-mpart ol li { list-style: decimal; } .cn-mpart ul li { list-style: disc; } .cn-mpart li { margin: 6px 0; } .cn-mpart b { font-weight: 600; }
 .cn-mtip { margin: 12px 0; padding: 11px 15px; border-radius: 14px; background: var(--c-blue-p); color: var(--c-blue-t); } .cn-mpart img { display: block; width: 100%; height: auto; margin-top: 14px; border: 1.5px solid var(--n-line); border-radius: 16px; } .cn-mpart img.tall { width: 270px; max-width: 100%; border-radius: 24px; }
 @media (max-width: 860px) { .cn-mcols { grid-template-columns: minmax(0, 1fr); } .cn-mcols nav { position: static; } .cc .cn-mcols nav button { min-height: 44px; } }
+
+/* changed by the coach, not with the athlete yet (drafts.ts) */
+.cn-waits { background: var(--n-warnbg); color: var(--n-warn); white-space: nowrap; } .cn-tags { display: inline-flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; } .cn-guide .cn-waits { margin-left: 8px; } .cn-plan > .cn-waits { display: inline-block; margin: 6px 6px 0 0; }
+.cn-unsent small { display: block; font: 400 13px/1.35 var(--n-f); opacity: .8; } .cn-unsent > span { min-width: 0; } .cc .cn-unsent .cn-discard { background: none; color: inherit; box-shadow: none; }
+.cc .cn-unsent .cc-mini { min-height: 44px; }

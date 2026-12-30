@@ -20,7 +20,10 @@ beforeAll(async () => {
 }, 60_000);
 afterAll(async () => { server.closeAllConnections(); server.close(); await api.close(); });
 const sign = async (email) => { const sb = createClient(url, "sandbox", { auth: { persistSession: false, autoRefreshToken: false } }), { error } = await sb.auth.signInWithPassword({ email, password: PASSWORD }); if (error) throw error; return sb; };
-const coach = async (code) => { const s = STAFF.find((x) => x.code === code), c = new CoachNutri(await sign(s.email), memoryKv(), { userId: id.get(code), name: s.name }); await c.foods.open(); await c.foods.sync(true); return c; };
+const coach = async (code) => { const s = STAFF.find((x) => x.code === code), c = new CoachNutri(await sign(s.email), memoryKv(), { userId: id.get(code), name: s.name }); await c.foods.open(); await c.foods.sync(true); await c.load();
+  // Here every change is saved and published in one go; drafts have their own tests (coach.test.mjs).
+  for (const k of ["saveMealPlan", "saveGuide", "setCheckin"]) { const save = c[k].bind(c); c[k] = async (x, ...r) => { const u = x.user_id ?? x; await c.open(u); return (await save(x, ...r)) ?? c.publish(u); }; }
+  return c; };
 const phone = async (code) => { const s = new NutriStore(await sign(`${code.toLowerCase()}@ssc.app`), id.get(code), memoryKv()); await s.open(); await s.sync(); return s; };
 const as = (who, sql, args = []) => asUser(api.db, id.get(who), (tx) => tx.query(sql, args));
 const refused = (p) => expect(p).rejects.toThrow();
@@ -35,7 +38,7 @@ describe("the check-in switch", () => {
     for (const who of ["NOOR", "LENA", "TRAIN", "FOOD"]) await refused(as(who, "select nutri_set_checkin($1, true)", [id.get("NOOR")]));
     const c = await coach("HEAD"); expect(await c.setCheckin(id.get("NOOR"), true)).toBeNull(); await s.pull(); expect(on(s, "NOOR")).toBe(true);
     const again = await coach("HEAD"); await again.open(id.get("NOOR")); expect(again.person(id.get("NOOR")).checkinOn).toBe(true); // it stays
-    expect(await (await coach("TRAIN")).setCheckin(id.get("YUNA"), false)).toBe("Your account may not change this."); s.close();
+    expect(await (await coach("TRAIN")).setCheckin(id.get("YUNA"), true)).toBe("Your account may not change this."); s.close();
   });
   it("an athlete can't turn it on or off, also not straight in the database", async () => {
     await as("OSCAR", "update nutri_settings set checkin_on = false, client_at = client_at + 5");

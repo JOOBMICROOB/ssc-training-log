@@ -39,7 +39,7 @@ const MAX_TRIES = 6;
 type Result<T> = { data: T | null; error: { message: string; code?: string } | null; status?: number };
 type Query = PromiseLike<Result<AnyRow[]>> & Record<"eq" | "gte" | "lte" | "order", (k: string, v: unknown) => Query> & { range: (a: number, b: number) => Query };
 export type Sb = {
-  from: (t: string) => { select: (c: string) => Query; upsert: (v: unknown, o?: unknown) => PromiseLike<Result<null>>; update: (v: unknown) => { eq: (k: string, v: unknown) => PromiseLike<Result<null>> } };
+  from: (t: string) => { select: (c: string) => Query; upsert: (v: unknown, o?: unknown) => PromiseLike<Result<null>>; update: (v: unknown) => { eq: (k: string, v: unknown) => PromiseLike<Result<null>> }; delete: () => { eq: (k: string, v: unknown) => { in: (k: string, v: string[]) => PromiseLike<Result<null>> } } };
   rpc: (f: string, a?: unknown) => PromiseLike<Result<unknown>>;
 };
 type Patch = Record<string, unknown>;

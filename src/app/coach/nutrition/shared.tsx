@@ -3,6 +3,7 @@ import { viewDashboard } from "../../../lib/data/athleteData";
 import { getAthleteUserId, NUTRITIONISTS } from "../coachData";
 import { kgText, localIso, parseNum } from "../../../lib/nutrition/calc";
 import type { CoachNutri, Person } from "../../../lib/nutrition/coach";
+import { withDrafts } from "../../../lib/nutrition/drafts";
 import type { AthleteData } from "../../../lib/nutrition/insights";
 import { trainingSide, type TrainingSide } from "../../../lib/nutrition/training";
 import type { ClientRow } from "../coachData";
@@ -16,7 +17,7 @@ export function useCoach(): CoachNutri {
   useSyncExternalStore(c.library.subscribe, c.library.snapshot);
   return c;
 }
-export type View = { client: ClientRow; userId: string; person: Person; side: TrainingSide; data: AthleteData; /** the nutritionist who coaches this athlete, when that isn't me: I follow along, the database refuses my changes (0029) */ by: string | null };
+export type View = { client: ClientRow; userId: string; /** with my unpublished changes over it: what the panels show and edit */ person: Person; /** what the athlete has now */ live: Person; side: TrainingSide; data: AthleteData; /** the nutritionist who coaches this athlete, when that isn't me: I follow along, the database refuses my changes (0029) */ by: string | null };
 /** The nutritionist, as the athlete's card says it; without a name just the word. */
 export const nutritionistOf = (athleteId?: string) => (athleteId && viewDashboard(athleteId).nutritionist?.name) || (NUTRITIONISTS.length === 1 ? NUTRITIONISTS[0].name : "") || "the nutritionist";
 export const firstName = (name: string) => (name.startsWith("the ") ? name : name.split(" ")[0]);
@@ -24,8 +25,8 @@ export const firstName = (name: string) => (name.startsWith("the ") ? name : nam
 export function viewOf(c: CoachNutri, client: ClientRow): View | null {
   const userId = getAthleteUserId(client.athleteId);
   if (!userId) return null;
-  const person = c.person(userId), side = trainingSide(client.athleteId);
-  return { client, userId, person, side, by: client.nutrition && !c.me.nutritionist ? nutritionistOf(client.athleteId) : null, data: { plans: person.plans, totals: person.totals, days: person.days, notes: person.notes, weights: side.weights, info: side.info, classLimit: side.classLimit, className: side.className, meet: side.meet } };
+  const live = c.person(userId), by = client.nutrition && !c.me.nutritionist ? nutritionistOf(client.athleteId) : null, person = by ? live : withDrafts(live, live.drafts), side = trainingSide(client.athleteId);
+  return { client, userId, person, live, side, by, data: { plans: live.plans, totals: live.totals, days: live.days, notes: live.notes, weights: side.weights, info: side.info, classLimit: side.classLimit, className: side.className, meet: side.meet } };
 }
 export const today = () => localIso();
 export const day = (iso: string, o: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" }) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", o);
@@ -33,6 +34,9 @@ export const longDay = (iso: string) => day(iso, { day: "numeric", month: "long"
 
 /** Where a number comes from: the athlete wrote it, the coach set it, or only coaches see it. */
 export const From = ({ who }: { who: "athlete" | "coach" | "private" }) => <span className={`cn-from ${who}`}>{who === "athlete" ? "Logged by athlete" : who === "coach" ? "Set by coach" : "Coaches only"}</span>;
+
+/** The coach changed it, the athlete doesn't have it yet. */
+export const Waiting = ({ v, item }: { v: View; /** the draft, or the start of its name */ item: string }) => (!v.by && Object.keys(v.live.drafts).some((k) => k.startsWith(item)) ? <span className="cn-tag cn-waits">Not published</span> : null);
 
 export function Tabs<T extends string>({ value, options, onPick, label }: { value: T; options: [T, string][]; onPick: (v: T) => void; label: string }) {
   return <div className="cc-copy-seg cn-tabs" role="group" aria-label={label}>{options.map(([v, t]) => <button key={v} type="button" aria-current={v === value} aria-pressed={v === value} onClick={() => onPick(v)}>{t}</button>)}</div>;

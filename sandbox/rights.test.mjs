@@ -351,6 +351,16 @@ describe("leaving", () => {
   });
 });
 
+describe("drafts of the coach (0032)", () => {
+  const put = (who, of, item = "guide:food") => as(who, "insert into nutri_drafts (user_id, item, data) values ($1, $2, '{}') on conflict (user_id, item) do update set data = excluded.data", [id.get(of), item]);
+  it("only who may change the nutrition writes them, and the athlete never sees one", async () => {
+    await put("HEAD", "LENA"); expect(await count("HEAD", "nutri_drafts", "LENA")).toBe(1); expect(await count("LENA", "nutri_drafts", "LENA")).toBe(0); expect((await as("LENA", "delete from nutri_drafts")).affectedRows).toBe(0);
+    for (const [who, of] of [["LENA", "LENA"], ["TRAIN", "LENA"], ["FOOD", "OSCAR"], ["HEAD", "MILAN"], [null, "LENA"]]) await refused(put(who, of)); // MILAN is with the nutritionist
+    await put("NUTRI", "MILAN"); expect(await count("HEAD", "nutri_drafts", "MILAN")).toBe(0); await refused(put("HEAD", "LENA", "guide:else")); await refused(put("HEAD", "LENA", "anything"));
+    expect((await as("HEAD", "delete from nutri_drafts")).affectedRows).toBe(1); await as("NUTRI", "delete from nutri_drafts");
+  });
+});
+
 describe("the migration itself", () => {
   it("changes nothing for existing accounts and can be run twice", async () => {
     const old = await openDb({ upTo: "0020_lock_roles" });
@@ -380,6 +390,10 @@ describe("the migration itself", () => {
   it("0031 only adds a function, twice is fine", async () => {
     const sql = readFileSync(new URL("../supabase/migrations/0031_verify_food.sql", import.meta.url), "utf8"), n = async () => (await db.query("select count(*)::int as n, max(client_at)::text as m from nutri_foods")).rows[0], had = await n();
     await db.exec(sql); expect(await n()).toEqual(had); expect(sql.replace(/--.*$/gm, "")).not.toMatch(/drop |truncate|delete from|alter table/);
+  });
+  it("0032 only adds a table, twice is fine", async () => {
+    const sql = readFileSync(new URL("../supabase/migrations/0032_nutrition_drafts.sql", import.meta.url), "utf8"), n = async () => (await db.query("select (select count(*) from nutri_plans)::int as p, (select count(*) from nutri_drafts)::int as d, (select count(*) from nutri_settings)::int as s")).rows[0], had = await n();
+    await db.exec(sql); expect(await n()).toEqual(had); expect(sql.replace(/--.*$/gm, "")).not.toMatch(/drop (table|function|column)|truncate|delete from|alter column/);
   });
   it("contains nothing destructive", () => {
     const sql = ["0021_nutrition", "0022_food_barcodes", "0023_checkin_mealplans", "0024_guidelines_recipes", "0025_tracking"].map((f) => readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url), "utf8")).join("\n").replace(/--.*$/gm, "").toLowerCase();

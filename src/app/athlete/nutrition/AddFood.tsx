@@ -70,7 +70,7 @@ export function AddFood({ date, meal: slot, onPick, onClose }: { date?: string; 
         </> : <>
           {date && date <= today && <AddWater date={date} onAdded={() => setAdded((a) => [...a, "water"])} />}
           {before && <button className="nu-copy" onClick={() => put(before.items.map(itemOf))}><I n="copy" /><span>{meal?.name}, same as {before.date === addDays(date!, -1) ? "the day before" : shortDate(before.date)} <span className="n-s n-num">{kcalText(sum(before.items).kcal)} kcal</span></span></button>}
-          <Seg label="Show" value={tab} options={[["recent", "Recent"], ["fav", "Favourites"], ["meals", "Recipes"]]} onPick={setTab} style={{ marginBottom: 8 }} />
+          <Seg label="Show" value={tab} options={[["recent", "Recent"], ["fav", "Favourites"], ["meals", "Recipes"]]} onPick={setTab} style={{ margin: "10px 0 8px" }} />
           {tab === "recent" && (recent.length ? recent.map(row) : <p className="n-lead" style={{ padding: "14px 0" }}>What you eat often shows up here, with the amount you had last time. Search or scan to start.</p>)}
           {tab === "fav" && (favs.length ? favs.map((f) => row(asItem(f))) : <p className="n-lead" style={{ padding: "14px 0" }}>No favourites yet. Open a food and tap the heart.</p>)}
           {tab === "fav" && mine.length > 0 && <><h3 className="n-sub" style={{ margin: "18px 0 2px" }}>Foods of my own</h3>{[...mine].sort((a, b) => a.name.localeCompare(b.name)).map((f) => row(asItem(f)))}</>}

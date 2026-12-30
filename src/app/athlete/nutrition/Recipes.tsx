@@ -12,10 +12,10 @@ import { Empty, I, Num, Seg, Sheet, SheetHead, Tile } from "./ui";
 export const asRecipe = (l: LibraryRecipe): Recipe => ({ id: l.id, user_id: "", kind: "recipe", name: l.name, servings: +l.servings, items: l.items, steps: l.steps, image: l.image, deleted: false, client_at: 0 });
 
 /** Recipes from the coaches to browse, and your own. Saved meals and foods of your own are where they are used: in Log Food. */
-export function Recipes({ date }: { date: string }) {
+export function Recipes({ date, onBack }: { date: string; onBack: () => void }) {
   const [tab, setTab] = useState<"library" | "mine">("library");
   return <>
-    <h1>Recipes</h1>
+    <div className="nu-back"><button className="n-round" aria-label="Back to the diary" onClick={onBack}><I n="back" /></button><h1>Recipes</h1></div>
     <Seg label="Show" value={tab} options={[["library", "Library"], ["mine", "Mine"]]} onPick={setTab} style={{ margin: "16px 0 10px" }} />
     {tab === "library" ? <Library date={date} /> : <Mine date={date} />}
   </>;
@@ -62,7 +62,7 @@ export function RecipeSheet({ r, library, date, meal: first, onEdit, onClose }: 
       {r.steps && <><h3 className="n-sub" style={{ marginTop: 16 }}>How to make it</h3><p className="nu-steps">{r.steps}</p></>}
       <span className="n-label">Add to {dayName(date, n.today).toLowerCase()}</span>
       <div className="nu-chips" style={{ marginTop: 0 }}>{n.meals.map((m) => <button key={m.id} className={m.id === meal ? "on" : ""} aria-pressed={m.id === meal} onClick={() => setMeal(m.id)}>{m.name}</button>)}</div>
-      <button className="n-btn" disabled={!k || !r.items.length} onClick={() => close(add)}>Add to diary</button>
+      <button className="n-btn" style={{ marginTop: 18 }} disabled={!k || !r.items.length} onClick={() => close(add)}>Add to diary</button>
       {library ? <button className="n-quiet" onClick={() => close(() => { n.store.put("nutri_recipes", { ...r, id: uid(), user_id: n.userId, image: photo }); n.say(`${r.name} saved under Mine`); })}>Save to my own recipes, to change it</button>
         : <div className="n-between" style={{ marginTop: 8 }}><button className="n-link" onClick={() => close(onEdit)}>Edit</button><button className="n-link" onClick={() => close(() => { n.store.put("nutri_recipes", { ...r, id: uid(), name: `${r.name} (copy)`.slice(0, 120) }); n.say("Copied"); })}>Duplicate</button><button className="n-link n-bad" onClick={() => close(() => { n.store.put("nutri_recipes", { ...r, deleted: true }); n.say(`${r.name} removed`, () => n.store.put("nutri_recipes", { ...r, deleted: false })); })}>Remove</button></div>}
     </>}</Sheet>

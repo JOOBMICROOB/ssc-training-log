@@ -65,7 +65,7 @@ html[data-mode="dark"] body { background: var(--n-bg); }
 .n-bar-l { display: flex; align-items: center; gap: 14px; }
 .n-logo { height: 28px; width: auto; filter: brightness(0); opacity: .86; cursor: pointer; }
 [data-mode="dark"] .n-logo { filter: none; opacity: 1; }
-.n button.n-blk { font-size: 14px; font-weight: 500; color: var(--n-ink2); padding: 10px 0; text-align: right; }
+.n #dayPickBtn { min-height: 44px; } .n button.n-blk { font-size: 14px; font-weight: 500; color: var(--n-ink2); min-height: 44px; padding: 10px 0; text-align: right; }
 :is(.n, .n-shade) .n-round, .n-shade .n-round { flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--n-soft); display: grid; place-items: center; }
 .n-sec { margin-top: 36px; }
 .n-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
@@ -75,7 +75,7 @@ html[data-mode="dark"] body { background: var(--n-bg); }
 :is(.n, .n-shade) .n-btn.q, .n-shade .n-btn.q { background: var(--n-tint); color: var(--n-on-tint); }
 :is(.n, .n-shade) .n-btn.wait, :is(.n, .n-shade) .n-btn:disabled { background: var(--n-soft); color: var(--n-ink3); cursor: default; }
 :is(.n, .n-shade) .n-btn.ok { background: var(--n-goodbg); color: var(--n-good); }
-:is(.n, .n-shade) .n-link, .n-shade .n-link { color: var(--n-accent); font-weight: 600; padding: 10px 0; }
+:is(.n, .n-shade) .n-link, .n-shade .n-link { color: var(--n-accent); font-weight: 600; min-height: 44px; padding: 10px 0; }
 .n-shade .n-quiet { display: block; width: 100%; padding: 14px; color: var(--n-ink3); font-weight: 500; text-align: center; }
 :is(.n, .n-shade) .n-field, .n-shade .n-field { display: block; width: 100%; min-width: 0; height: 52px; padding: 0 16px; border-radius: 16px; background: var(--n-soft); font-size: 16px; box-sizing: border-box; -webkit-appearance: none; appearance: none; }
 .n textarea.n-field, .n-shade textarea.n-field { height: 96px; padding: 14px 16px; resize: none; line-height: 1.45; }
@@ -187,7 +187,7 @@ html[data-mode="dark"] body { background: var(--n-bg); }
 :is(.n, .n-shade) .n-txt { display: block; padding: 12px 0 12px 34px; font-size: 14px; font-weight: 500; color: var(--n-ink3); text-align: left; }
 .n-ex.skip .t > b { text-decoration: line-through; color: var(--n-ink3); font-weight: 500; }
 .n-seg { display: flex; gap: 4px; padding: 4px; border-radius: 17px; background: var(--n-soft); }
-:is(.n, .n-shade) .n-seg button, .n-shade .n-seg button { flex: 1; min-width: 0; height: 42px; padding: 0 10px; border-radius: 13px; font-weight: 500; color: var(--n-ink2); white-space: nowrap; }
+:is(.n, .n-shade) .n-seg button, .n-shade .n-seg button { flex: 1; min-width: 0; height: 44px; padding: 0 10px; border-radius: 13px; font-weight: 500; color: var(--n-ink2); white-space: nowrap; }
 :is(.n, .n-shade) .n-seg .on, .n-shade .n-seg .on { color: var(--n-on-btn); font-weight: 600; }
 /* the dark patch behind what is chosen, on a layer of its own so that it can glide (motion.ts) */
 .n-seg, .n-days { isolation: isolate; } :is(.n-seg, .n-days) > button { position: relative; } :is(.n, .n-shade) :is(.n-seg, .n-days) > button { transition: transform .28s var(--n-ease), opacity .18s, color .32s; }
@@ -210,7 +210,7 @@ html[data-mode="dark"] body { background: var(--n-bg); }
 .n-date { flex: none; width: 54px; height: 58px; border-radius: 17px; background: var(--n-soft); display: grid; place-content: center; text-align: center; font-size: 13px; line-height: 1.25; color: var(--n-ink3); } .n-date b { font-size: 20px; line-height: 1.1; color: var(--n-ink); }
 .n-meetinfo { margin: 8px 0 0; font-size: 14px; line-height: 1.4; } .n-meetinfo div { display: flex; gap: 10px; margin-top: 4px; } .n-meetinfo dt { flex: none; width: 46px; color: var(--n-ink3); } .n-meetinfo dd { margin: 0; color: var(--n-ink2); }
 .n-thumb { flex: none; width: 62px; height: 62px; border-radius: 18px; overflow: hidden; } :is(.n, .n-shade) .n-thumb { background: var(--n-soft); } .n-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.n-qty { display: flex; align-items: center; } :is(.n, .n-shade) .n-qty button { width: 40px; height: 44px; font-size: 20px; color: var(--n-accent); } .n-qty b { min-width: 18px; text-align: center; font-weight: 600; font-size: 16px; }
+.n-qty { display: flex; align-items: center; } :is(.n, .n-shade) .n-qty button { width: 44px; height: 44px; font-size: 20px; color: var(--n-accent); } .n-qty b { min-width: 18px; text-align: center; font-weight: 600; font-size: 16px; }
 .n-full { position: fixed; inset: 0; z-index: 1200; display: none; flex-direction: column; background: var(--n-bg); overflow-y: auto; padding: 0 0 40px; border-top: var(--sat) solid var(--n-top); animation: n-side .26s var(--n-ease); }
 @keyframes n-side { from { transform: translateX(28px); opacity: 0; } }
 
@@ -285,6 +285,7 @@ html[data-mode="dark"] body { background: var(--n-bg); }
 .n-nav .i { display: contents; } .n-nav button .n-i { width: 22px; height: 22px; } .n-nav button.on { color: var(--ct); }
 .n-nav button span[data-t] { display: grid; justify-items: center; font: 500 12px/1 var(--n-f); letter-spacing: -.01em; white-space: nowrap; } .n-nav button.on span[data-t] { font-weight: 600; }
 .n-nav button span[data-t]::after { content: attr(data-t); height: 0; overflow: hidden; visibility: hidden; font-weight: 600; } /* room for the bold word: nothing moves aside */
+.n-nav button.act { min-width: 48px; width: 48px; height: 48px; margin: 2px 0; padding: 0; border-radius: 50%; background: var(--c-pop, var(--n-btn)); color: var(--c-onpop, var(--n-on-btn)); } .n-nav button.act .n-i { width: 24px; height: 24px; }
 /* the lamp: a bar on the edge of the menu (::before) and its light on the icon (i) */
 .n-nav .lamp { position: absolute; left: 0; top: 0; width: 0; height: 58px; opacity: 0; pointer-events: none; transition: transform .55s var(--n-ease), color .4s, opacity .2s; }
 .n-nav .lamp::before { content: ""; position: absolute; left: -13px; top: 0; width: 26px; height: 3px; border-radius: 0 0 3px 3px; background: currentColor; opacity: .75; }

@@ -2,11 +2,11 @@ import { useState } from "react";
 import { addDays, fineText, kcalText, kgText, uid, weekStart } from "../../../lib/nutrition/calc";
 import { oddSweat, sweat, type Sweat } from "../../../lib/nutrition/sweat";
 import { ACTIVITIES, type WhyKey, type Activity, type Checkin as Answers, type CheckinField, type Endurance, type Note, type SweatTest } from "../../../lib/nutrition/types";
-import { activityName, askedOf, CHECKIN, checkinStatus, GROUPS, inRange, missingWhy, needsWhy, STATUS_TEXT, SUPP, WHY_MAX, whyAsk, whyKey } from "./checkin";
+import { activityName, askedOf, CHECKIN, checkinStatus, GROUPS, inRange, missingWhy, needsWhy, STATUS_TEXT, SUPP, WHY_NOTE, reasonsFor, whyAsk, whyKey, whyParts, whyText } from "./checkin";
 import { authorName } from "./More";
 import { WeeklyCard } from "./Weekly";
 import { dayName, longDate, shortDate, useNutri } from "./state";
-import { I, Num, Seg, Sheet, SheetHead, Tile } from "./ui";
+import { I, Num, Seg, Sheet, SheetHead, Tile, Topics } from "./ui";
 
 const TESTS = 3; // sweat tests shown before "show all"
 const enduranceLine = (e: Endurance) => [e.speed_kmh != null && `${fineText(+e.speed_kmh)} km/h`, e.heart_rate != null && `${Math.round(+e.heart_rate)} bpm`, e.kcal != null && `${kcalText(+e.kcal)} kcal`].filter(Boolean).join(" · ");
@@ -54,10 +54,10 @@ type Draft = Partial<Record<CheckinField, number | null>> & { supp_note?: string
 export function CheckinForm({ date, had, onClose }: { date: string; had: Answers; onClose: () => void }) {
   const n = useNutri(), asked = askedOf(n.guide.checkin?.off), [v, setV] = useState<Draft>({ ...had }), [why, setWhy] = useState<CheckinField | null>(null);
   const set = (f: CheckinField, x: number | null) => setV((o) => ({ ...o, [f]: x }));
-  /** An answer that stands out asks for words right away, once: with words already there it stays quiet. */
+  /** An answer that stands out asks why right away, once: with a reason already there it stays quiet. */
   const ask = (f: CheckinField, x: number | null) => { if (needsWhy(f, x) && !v[whyKey(f)]?.trim()) setWhy(f); };
   const choose = (f: CheckinField, x: number | null) => { set(f, x); ask(f, x); };
-  const Why = ({ f }: { f: CheckinField }) => (needsWhy(f, v[f]) ? <button type="button" className={`nu-why${v[whyKey(f)]?.trim() ? "" : " need"}`} onClick={() => setWhy(f)}><I n={v[whyKey(f)]?.trim() ? "edit" : "note"} sm /><span>{v[whyKey(f)]?.trim() || (missingWhy([f], v, had) ? "Tell why, so you can save" : "Tell why")}</span></button> : null);
+  const Why = ({ f }: { f: CheckinField }) => (needsWhy(f, v[f]) ? <button type="button" className={`nu-why${v[whyKey(f)]?.trim() ? "" : " need"}`} onClick={() => setWhy(f)}><I n={v[whyKey(f)]?.trim() ? "edit" : "note"} sm /><span>{v[whyKey(f)]?.trim() || (missingWhy([f], v, had) ? "Tap why, so you can save" : "Tap why")}</span></button> : null);
   const wrong = asked.find((f) => !inRange(f, v[f])), missing = missingWhy(asked, v, had), changed = [...asked, ...asked.map(whyKey), "supp_note" as const].some((f) => (v[f] ?? null) !== (had[f] ?? null));
   const field = (f: CheckinField) => {
     const c = CHECKIN[f], x = v[f] ?? null;
@@ -86,15 +86,16 @@ export function CheckinForm({ date, had, onClose }: { date: string; had: Answers
 /** Words only stay with an answer that still needs them: after 2 became 4 they are gone. */
 const withWhy = (v: Draft): Draft => { const out: Draft = { ...v }; for (const f of Object.keys(CHECKIN) as CheckinField[]) if (v[whyKey(f)] != null && !needsWhy(f, v[f])) out[whyKey(f)] = null; return out; };
 function WhySheet({ f, value, text, onSave, onClose }: { f: CheckinField; value: number; text: string; onSave: (t: string) => void; onClose: () => void }) {
-  const [t, setT] = useState(text), c = CHECKIN[f], clean = t.replace(/\s+/g, " ").trim();
+  const [had] = useState(() => whyParts(text)), [picked, setPicked] = useState(had.picked), [note, setNote] = useState(had.note), c = CHECKIN[f], out = whyText(picked, note);
   return (
     <Sheet label={`${c.name}: tell why`} onClose={onClose}>{(close) => <>
       <SheetHead title={c.name} sub={c.scale ? `${value} of 5, ${c.scale[value - 1].toLowerCase()}` : `${fineText(value)} hours`} onClose={() => close()} />
-      <form onSubmit={(e) => { e.preventDefault(); if (clean) close(() => onSave(clean)); }}>
-        <label className="n-lead" htmlFor="ck-why" style={{ display: "block", margin: "10px 0 12px" }}>{whyAsk(f)}</label>
-        <textarea id="ck-why" className="n-field" autoFocus maxLength={WHY_MAX} placeholder={f === "sleep_hours" ? "Late training, a short night, stress…" : "Tired, stress, pain, a bad night, or something else"} value={t} onChange={(e) => setT(e.target.value)} />
-        <button className="n-btn" style={{ marginTop: 14 }} disabled={!clean}>Done</button>
-        <p className="n-s" style={{ marginTop: 10, textAlign: "center" }}>In your own words. Only your nutrition coach reads this.</p>
+      <form onSubmit={(e) => { e.preventDefault(); if (out) close(() => onSave(out)); }}>
+        <p className="n-lead" style={{ margin: "10px 0 0" }}>{whyAsk(f)}</p>
+        <Topics names={reasonsFor(f)} picked={picked} onPick={setPicked} label={whyAsk(f)} />
+        <input className="n-field" maxLength={Math.max(WHY_NOTE, had.note.length)} autoComplete="off" aria-label="Want to say more?" placeholder="Want to say more?" value={note} onChange={(e) => setNote(e.target.value)} />
+        <button className="n-btn" style={{ marginTop: 14 }} disabled={!out}>Done</button>
+        <p className="n-s" style={{ marginTop: 10, textAlign: "center" }}>Only your nutrition coach reads this.</p>
       </form>
     </>}</Sheet>
   );

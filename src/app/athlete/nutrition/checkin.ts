@@ -1,3 +1,4 @@
+import { TOPICS } from "../../../lib/program/externals";
 import { fineText, kcalText, kgText } from "../../../lib/nutrition/calc";
 import { ACTIVITIES, type Activity, type Checkin, type CheckinField, type WhyKey } from "../../../lib/nutrition/types";
 
@@ -48,8 +49,19 @@ export const askedOf = (off: CheckinField[] = []) => ASKED.filter((f) => !off.in
 export const HARD_WHEN_HIGH: CheckinField[] = ["stress", "hunger", "cravings"];
 export const SHORT_SLEEP = 6, WHY_MAX = 240;
 export const needsWhy = (f: CheckinField, v: number | null | undefined): boolean => v != null && (f === "sleep_hours" ? v <= SHORT_SLEEP : !!CHECKIN[f].scale && f !== "energy" && (HARD_WHEN_HIGH.includes(f) ? v >= 4 : v <= 2));
+/** The same topics as the weekly check-in of Training: tapped, so it takes a second; words only when the athlete wants to. */
+const REASONS = [...TOPICS.map((t) => t.name), "Hard training", "Something else"];
+const SELF: Partial<Record<CheckinField, string>> = { sleep: "Sleep", sleep_hours: "Sleep", stress: "Stress", hunger: "Food or weight", cravings: "Food or weight" };
+export const reasonsFor = (f: CheckinField) => REASONS.filter((r) => r !== SELF[f]);
+export const WHY_NOTE = 120;
+/** Kept as one line: "Stress, travel: late flight". */
+export const whyText = (picked: string[], note: string): string => { const t = REASONS.filter((r) => picked.includes(r)).join(", ").toLowerCase(), n = note.replace(/\s+/g, " ").trim(); return `${t.charAt(0).toUpperCase()}${t.slice(1)}${t && n ? ": " : ""}${n}`.slice(0, WHY_MAX); };
+export function whyParts(text: string): { picked: string[]; note: string } {
+  const at = text.indexOf(": "), head = (at < 0 ? text : text.slice(0, at)).split(", ").map((x) => REASONS.find((r) => r.toLowerCase() === x.toLowerCase()));
+  return head.every((x): x is string => !!x) ? { picked: head, note: at < 0 ? "" : text.slice(at + 2) } : { picked: [], note: text };
+}
 export const whyKey = (f: CheckinField): WhyKey => `why_${f}`;
-export const whyAsk = (f: CheckinField): string => (f === "sleep_hours" ? `You reported ${SHORT_SLEEP} hours of sleep or less. Could you explain what affected your sleep?` : HARD_WHEN_HIGH.includes(f) ? "You selected a high rating. Could you explain why you feel this way?" : "You selected a low rating. Could you explain why you feel this way?");
+export const whyAsk = (f: CheckinField): string => (f === "sleep_hours" ? `You reported ${SHORT_SLEEP} hours of sleep or less. What affected your sleep?` : HARD_WHEN_HIGH.includes(f) ? "You selected a high rating. What plays a part?" : "You selected a low rating. What plays a part?");
 /** The first answer that still needs words. What was saved before this was asked stays fine as long as it isn't changed. */
 export const missingWhy = (asked: CheckinField[], v: Partial<Record<CheckinField, number | null>> & Partial<Record<WhyKey, string | null>>, had: Checkin): CheckinField | undefined => asked.find((f) => needsWhy(f, v[f]) && !v[whyKey(f)]?.trim() && !(had[f] === v[f] && !had[whyKey(f)]));
 export type CheckinStatus = { state: "done" | "part" | "none" | "off"; filled: number; of: number };

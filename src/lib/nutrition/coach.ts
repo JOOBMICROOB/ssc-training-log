@@ -1,5 +1,6 @@
 import type { Kv } from "./kv";
-import { addDays, localIso } from "./calc";
+import { addDays, localIso, uid } from "./calc";
+import { isLive, publishSteps, type Drafts, type Step } from "./drafts";
 import { sortPlans } from "./mealPlans";
 import { SharedFoods, SharedRecipes } from "./sharedFoods";
 import { fetchAll, type Sb } from "./store";
@@ -17,9 +18,10 @@ export type Person = {
   plans: Plan[]; totals: Map<string, DayTotals>; days: Map<string, DayRow>; notes: Note[];
   settings: SettingsData; entries: Map<string, Entry[]>;
   checkinOn: boolean | null; guide: Guide; sessions: Session[]; mealPlans: MealPlan[]; // read when the athlete is opened; null = not yet
+  drafts: Drafts; // what isn't published yet (drafts.ts); only filled for who may change this athlete
   from: string; // how far back totals and days are complete
 };
-const blank = (from: string): Person => ({ plans: [], totals: new Map(), days: new Map(), notes: [], settings: {}, entries: new Map(), checkinOn: null, guide: {}, sessions: [], mealPlans: [], from });
+const blank = (from: string): Person => ({ plans: [], totals: new Map(), days: new Map(), notes: [], settings: {}, entries: new Map(), checkinOn: null, guide: {}, sessions: [], mealPlans: [], drafts: {}, from });
 export const OVERVIEW_DAYS = 35;
 export const PERSON_DAYS = 182;
 const FRESH_MS = 3 * 60_000, CHUNK = 7; // a week at a time, so the 1000-row limit is never near
@@ -57,18 +59,31 @@ export class CoachNutri {
     return (await Promise.all(jobs)).flat();
   }
 
+  private wrote = 0; // a read that started before a draft was saved must not put the old one back
+  private async readDrafts(userId?: string) {
+    const at = this.wrote;
+    // Without 0032 in the database there are none; saving says so.
+    const rows = await fetchAll<{ user_id: string; item: string; data: unknown }>(() => { const q = this.sb.from("nutri_drafts").select("*"); return userId ? q.eq("user_id", userId) : q; }, "user_id", "item").catch(() => null);
+    return () => {
+      if (!rows || at !== this.wrote) return;
+      for (const [id, p] of this.people) if (!userId || id === userId) p.drafts = {};
+      for (const r of rows) { const p = this.touch(r.user_id, localIso()); p.drafts = { ...p.drafts, [r.item]: r.data }; }
+    };
+  }
+
   /** Everything the overview needs. At most every few minutes, unless asked for. */
   load(force = false): Promise<boolean> {
     if (!force && this.loaded && Date.now() - this.at < FRESH_MS) return Promise.resolve(true);
     return (this.busy ??= (async () => {
       const today = localIso(), from = addDays(today, -OVERVIEW_DAYS);
       try {
-        const [totals, days, plans, notes, settings] = await Promise.all([
+        const [totals, days, plans, notes, settings, drafts] = await Promise.all([
           this.totals(from, addDays(today, 1)),
           fetchAll<DayRow>(() => this.sb.from("nutri_days").select("*").gte("date", from), "date", "user_id"),
           fetchAll<Plan>(() => this.sb.from("nutri_plans").select("*")),
           fetchAll<Note>(() => this.sb.from("nutri_notes").select("*").gte("created_at", new Date(Date.now() - 90 * 864e5).toISOString())),
           fetchAll<Settings>(() => this.sb.from("nutri_settings").select("*")), // who has a weekly check-in, and who sent it
+          this.readDrafts(),
         ]);
         const seen = new Set([...totals, ...days, ...plans, ...notes, ...settings].map((r) => r.user_id));
         for (const id of this.people.keys()) seen.add(id);
@@ -81,6 +96,7 @@ export class CoachNutri {
           p.notes = [...p.notes.filter((x) => !ids.has(x.id)), ...recent].filter((x) => !x.deleted);
         }
         for (const s of settings) this.take(this.touch(s.user_id, from), s);
+        drafts();
         for (const t of totals) this.touch(t.user_id, from).totals.set(t.date, t);
         for (const d of days) this.touch(d.user_id, from).days.set(d.date, d);
         this.weeks.clear();
@@ -97,20 +113,21 @@ export class CoachNutri {
     this.opened.set(userId, Date.now());
     const today = localIso(), from = addDays(today, -PERSON_DAYS);
     try {
-      const [totals, days, notes, settings, sessions, mealPlans] = await Promise.all([
+      const [totals, days, notes, settings, sessions, mealPlans, drafts] = await Promise.all([
         this.totals(from, addDays(today, 1), userId),
         fetchAll<DayRow>(() => this.sb.from("nutri_days").select("*").eq("user_id", userId).gte("date", from), "date", "user_id"),
         fetchAll<Note>(() => this.sb.from("nutri_notes").select("*").eq("user_id", userId)),
         this.sb.from("nutri_settings").select("*").eq("user_id", userId),
         fetchAll<Session>(() => this.sb.from("nutri_sessions").select("*").eq("user_id", userId).gte("date", from)),
         fetchAll<MealPlan>(() => this.sb.from("nutri_meal_plans").select("*").eq("user_id", userId)),
+        this.readDrafts(userId),
       ]);
       if (settings.error) throw new Error(settings.error.message);
       const p = this.touch(userId, from);
       p.totals = new Map(totals.map((t) => [t.date, t])); p.days = new Map(days.map((d) => [d.date, d]));
       p.notes = notes.filter((x) => !x.deleted); p.from = from;
       this.take(p, settings.data?.[0] as unknown as Settings | undefined);
-      p.sessions = sessions.filter((x) => !x.deleted); p.mealPlans = sortPlans(mealPlans.filter((x) => !x.deleted));
+      p.sessions = sessions.filter((x) => !x.deleted); p.mealPlans = sortPlans(mealPlans.filter((x) => !x.deleted)); drafts();
       this.emit();
       return true;
     } catch { this.opened.delete(userId); this.emit(); return false; }
@@ -133,26 +150,56 @@ export class CoachNutri {
   private async save(table: string, row: Record<string, unknown>): Promise<string | null> {
     try { const { error } = await this.sb.from(table).upsert(row, { onConflict: "id" }); return error ? friendly(error.message) : null; } catch (e) { return friendly((e as Error).message ?? ""); }
   }
-  async savePlan(p: Plan): Promise<string | null> {
+  /* ------------------------------------------------------------- draft, publish --- */
+  private async draft(userId: string, item: string, data: unknown): Promise<string | null> {
+    const p = this.touch(userId, localIso());
+    if (isLive(p, item, data)) return this.undraft(userId, [item]);
+    try { const { error } = await this.sb.from("nutri_drafts").upsert({ user_id: userId, item, data, author: this.me.userId, updated_at: new Date().toISOString() }, { onConflict: "user_id,item" }); if (error) return /nutri_drafts/.test(error.message) && !/policy/.test(error.message) ? "This needs migration 0032 in the database first." : friendly(error.message); } catch (e) { return friendly((e as Error).message ?? ""); }
+    this.wrote++; p.drafts = { ...p.drafts, [item]: data }; this.emit();
+    return null;
+  }
+  private async undraft(userId: string, items: string[]): Promise<string | null> {
+    const p = this.touch(userId, localIso()), there = items.filter((k) => k in p.drafts);
+    if (!there.length) return null;
+    try { const { error } = await this.sb.from("nutri_drafts").delete().eq("user_id", userId).in("item", there); if (error) return friendly(error.message); } catch (e) { return friendly((e as Error).message ?? ""); }
+    this.wrote++; p.drafts = Object.fromEntries(Object.entries(p.drafts).filter(([k]) => !there.includes(k))); this.emit();
+    return null;
+  }
+  savePlan = (p: Plan) => this.draft(p.user_id, `plan:${p.id}`, p);
+  saveMealPlan = (m: MealPlan) => this.draft(m.user_id, `meal:${m.id}`, m);
+  /** Only the parts in `part` change; the rest of the guidelines stays as it is. */
+  async saveGuide(userId: string, part: Guide): Promise<string | null> { for (const [k, v] of Object.entries(part)) { const bad = await this.draft(userId, `guide:${k}`, v); if (bad) return bad; } return null; }
+  setCheckin = (userId: string, on: boolean) => this.draft(userId, "checkin_on", on);
+  discard = (userId: string) => this.undraft(userId, Object.keys(this.person(userId).drafts));
+  /** Everything that waits goes to the athlete. What went through is no draft any more, so after a lost connection the rest can go again. */
+  async publish(userId: string): Promise<string | null> {
+    const p = this.person(userId), send = (s: Step) => (s.is === "plan" ? this.pushPlan(s.row) : s.is === "meal" ? this.pushMealPlan(s.row) : s.is === "guide" ? this.pushGuide(userId, s.part) : s.is === "checkin" ? this.pushCheckin(userId, s.on) : Promise.resolve(null));
+    const steps = publishSteps(p, p.drafts, localIso(), uid);
+    for (const [i, s] of steps.entries()) {
+      const bad = (await send(s)) ?? (steps.slice(i + 1).some((x) => x.item === s.item) ? null : await this.undraft(userId, [s.item]));
+      if (bad) return bad;
+    }
+    return null;
+  }
+  private async pushPlan(p: Plan): Promise<string | null> {
     const row = { ...p, client_at: Date.now() }; delete row.updated_at;
     const bad = await this.save("nutri_plans", row);
     if (!bad) { const who = this.touch(p.user_id, localIso()); who.plans = [...who.plans.filter((x) => x.id !== p.id), ...(p.deleted ? [] : [row])]; this.emit(); }
     return bad;
   }
-  async saveMealPlan(m: MealPlan): Promise<string | null> {
+  private async pushMealPlan(m: MealPlan): Promise<string | null> {
     const row = { ...m, client_at: Date.now() }; delete row.updated_at;
     const bad = await this.save("nutri_meal_plans", row);
     if (!bad) { const who = this.touch(m.user_id, localIso()); who.mealPlans = sortPlans([...who.mealPlans.filter((x) => x.id !== m.id), ...(m.deleted ? [] : [row])]); this.emit(); }
     return bad;
   }
   /** Only a coach can turn the daily check-in on or off; the database makes sure of it. */
-  async setCheckin(userId: string, on: boolean): Promise<string | null> {
+  private async pushCheckin(userId: string, on: boolean): Promise<string | null> {
     try { const { error } = await this.sb.rpc("nutri_set_checkin", { target: userId, val: on }); if (error) return friendly(error.message); } catch (e) { return friendly((e as Error).message ?? ""); }
     this.touch(userId, localIso()).checkinOn = on; this.emit();
     return null;
   }
-  /** Only the parts in `part` change; the rest of the guidelines stays as it is. */
-  async saveGuide(userId: string, part: Guide): Promise<string | null> {
+  private async pushGuide(userId: string, part: Guide): Promise<string | null> {
     try { const { error } = await this.sb.rpc("nutri_set_coach", { target: userId, val: part }); if (error) return friendly(error.message); } catch (e) { return friendly((e as Error).message ?? ""); }
     const p = this.touch(userId, localIso()); p.guide = { ...p.guide, ...part }; this.emit();
     return null;

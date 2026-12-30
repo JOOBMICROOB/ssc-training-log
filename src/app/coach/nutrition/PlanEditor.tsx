@@ -5,7 +5,7 @@ import { maintenance, report } from "../../../lib/nutrition/insights";
 import { DAY_TYPE_LABEL, PHASES, type DayType, type Phase, type Plan, type PlanTargets, type Targets } from "../../../lib/nutrition/types";
 import { avg7, classOutlook } from "../../../lib/nutrition/weight";
 import { Modal } from "../ProgramModals";
-import { NumIn, Tabs, day, today as now, useCoach, type View } from "./shared";
+import { NumIn, Tabs, today as now, useCoach, type View } from "./shared";
 
 const WD: [number, string][] = [[1, "Mo"], [2, "Tu"], [3, "We"], [4, "Th"], [5, "Fr"], [6, "Sa"], [0, "Su"]];
 const ORDER: DayType[] = ["training", "rest", "heavy", "meet"];
@@ -28,8 +28,8 @@ export function startingPoint(v: View, phase: Phase, today: string): { t: Target
 }
 
 export function PlanEditor({ v, edit, onClose }: { v: View; edit?: Plan; onClose: (saved?: string) => void }) {
-  const c = useCoach(), today = now(), from = edit ?? planOn(withOwnGoals(v.data.plans, v.person.settings), today), w = avg7(v.data.weights, today) ?? v.data.weights[v.data.weights.length - 1]?.kg ?? null;
-  const [start, setStart] = useState(edit?.valid_from ?? today), [phase, setPhase] = useState<Phase>(from?.phase ?? "maintain"), [label, setLabel] = useState(edit?.label ?? "");
+  const c = useCoach(), today = now(), plans = v.person.plans, from = edit ?? planOn(withOwnGoals(plans, v.person.settings), today), w = avg7(v.data.weights, today) ?? v.data.weights[v.data.weights.length - 1]?.kg ?? null;
+  const [start, setStart] = useState(edit && edit.valid_from > today ? edit.valid_from : today), [phase, setPhase] = useState<Phase>(from?.phase ?? "maintain"), [label, setLabel] = useState(edit?.label ?? "");
   const [split, setSplit] = useState<DayType[]>(() => ORDER.filter((k) => from?.targets[k]));
   const [t, setT] = useState<Partial<Record<DayType | "base", Targets>>>(() => structuredClone(from?.targets ?? {}));
   const [own, setOwn] = useState(!!from?.schedule?.training), [train, setTrain] = useState<number[]>(from?.schedule?.training ?? [1, 3, 5]), [heavy, setHeavy] = useState<number[]>(from?.schedule?.heavy ?? []);
@@ -76,17 +76,17 @@ export function PlanEditor({ v, edit, onClose }: { v: View; edit?: Plan; onClose
   const save = async () => {
     setBusy(true); setErr("");
     // One plan per start day: saving again on the same day replaces it.
-    const same = v.data.plans.find((p) => p.valid_from === start && p.id !== edit?.id), id = edit?.id ?? same?.id ?? uid();
+    const same = plans.find((p) => p.valid_from === start && p.id !== edit?.id), id = edit?.id ?? same?.id ?? uid();
     const bad = await c.savePlan({ id, user_id: v.userId, valid_from: start, phase, label: label.trim(), targets, schedule, goal: { ...(goalKg != null ? { kg: goalKg } : {}), ...(by && goalKg != null ? { by } : {}) }, message: message.trim(), deleted: false, client_at: 0 });
     if (!bad && edit && same) await c.savePlan({ ...same, deleted: true });
     setBusy(false);
-    if (bad) setErr(bad); else onClose(start <= today ? "The plan is live" : `The plan starts ${day(start, { weekday: "long", day: "numeric", month: "long" })}`);
+    if (bad) setErr(bad); else onClose("Saved, not published yet");
   };
   const toggle = (list: number[], n: number) => (list.includes(n) ? list.filter((x) => x !== n) : [...list, n]);
   const Days = ({ list, onList, label: l }: { list: number[]; onList: (n: number[]) => void; label: string }) => <div className="cn-week" role="group" aria-label={l}>{WD.map(([n, s]) => <button key={n} type="button" aria-pressed={list.includes(n)} onClick={() => onList(toggle(list, n))}>{s}</button>)}</div>;
   const monday = addDays(weekStart(today, 1), 7);
   return (
-    <Modal title={edit ? "Change this plan" : v.data.plans.length ? "New plan" : "First plan"} sub={`${v.client.name}${w ? `, ${kgText(w)} kg on average` : ""}. What ran before stays in the history with its own targets.`} onClose={() => onClose()}>
+    <Modal title={edit ? "Change this plan" : plans.length ? "New plan" : "First plan"} sub={`${v.client.name}${w ? `, ${kgText(w)} kg on average` : ""}. What ran before stays in the history with its own targets.`} onClose={() => onClose()}>
       <div className="cn-form">
         <div className={`cn-cols${full ? "" : " two"}`}>
           {full && <div className="cn-num"><label htmlFor="cn-start">Starts</label><input id="cn-start" type="date" className="cc-db-search" value={start} min={today} onChange={(e) => e.target.value && setStart(e.target.value)} /><small>{start === today ? "Today" : <button type="button" className="cn-link" onClick={() => setStart(today)}>Today</button>}{" · "}{start === monday ? "Monday" : <button type="button" className="cn-link" onClick={() => setStart(monday)}>Next Monday</button>}</small></div>}

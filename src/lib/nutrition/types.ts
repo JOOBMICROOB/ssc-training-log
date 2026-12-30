@@ -1,6 +1,8 @@
 /** Shapes of the Nutrition module. Field names equal the columns of 0021_nutrition.sql. */
 
 /** Per `basis` of a food: 100 g / 100 ml, or one serving of a recipe. */
+import type { Topic } from "../program/externals";
+
 export type Nutrients = {
   kcal: number; protein: number; carbs: number; fat: number;
   sat_fat?: number; sugars?: number; fiber?: number; salt?: number;
@@ -109,7 +111,7 @@ export type SettingsData = {
   mealPlan?: string; // the version of the template the athlete follows now
   options?: Record<string, string>; // meal of the template → the option picked for it
   favorites?: string[]; // food ids
-  weeks?: Record<string, { at: string; note?: string }>; // the weekly check-ins that were sent, by the day they were due (weekly.ts)
+  weeks?: Record<string, { at: string; note?: string; topics?: Topic[] }>; // the weekly check-ins that were sent, by the day they were due (weekly.ts)
   startedAt?: string; // when the athlete read what is stored and who sees it
 };
 export type Settings = Row & { user_id: string; data: SettingsData; checkin_on?: boolean; coach?: Guide }; // checkin_on and coach: only the coach can change them

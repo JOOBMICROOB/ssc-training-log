@@ -66,7 +66,8 @@ async function coachPictures({ go, run, shot }) {
   await run(`btn(/^Edit hydration/).click();await wait(700);vis('.cn-show input',top())[1].click();await wait(200)`); await shot("coach-richtlijnen");
   await run(`await shut();btn(/^Edit supplements/).click();await wait(600);btn(/^Dosage range$/,top()).click();await wait(200);const i=vis('.supp.range input',top());set(i[0],'3');set(i[1],'5');await wait(200)`); await shot("coach-supplementen");
   await run(`await shut();const m=part(/^Template/);vis('.cn-plan button',m).find(x=>/^More/.test(x.getAttribute('aria-label')||x.title||'')).click();await wait(300);btn(/^Edit$/,vis('[role=menu]').at(-1)).click();await wait(900)`); await shot("coach-sjabloon");
-  await run(`await shut();btn(/^New plan$/).click();await wait(700);btn(/^(Save|Start|Publish)/,top()).click();await wait(1500);btn(/^Change$/).click();await wait(800)`); await shot("coach-plan");
+  await run(`await shut();btn(/^New plan$/).click();await wait(700);btn(/^(Save|Start|Publish)/,top()).click();await wait(1500)`); await shot("coach-publiceren");
+  await run(`btn(/^Change$/).click();await wait(800)`); await shot("coach-plan");
 }
 async function athletePictures({ go, run, shot }) {
   const popups = `for(let k=0;k<6;k++){for(const x of [...document.querySelectorAll('.n-shade:not([data-nu-sheet])')])if(getComputedStyle(x).display!=='none'){const l=[...x.querySelectorAll('button')].find(q=>/^(later|not now|close|liever niet|oké)/i.test(q.textContent.trim()))||x.querySelector('[data-close],.n-round');l?l.click():x.remove()}await wait(200)}`;
@@ -82,7 +83,7 @@ async function athletePictures({ go, run, shot }) {
   await run(`btn(/^Guidelines$/).click();await wait(500);const e=[...document.querySelectorAll('*')].find(x=>x.children.length===0&&/^Minimum fiber intake/.test(x.textContent));e.scrollIntoView({block:'start'});vis('.n-stage')[0]&&(vis('.n-view')[0].closest('.n')||document.scrollingElement);await wait(500)`); await shot("atleet-richtlijnen");
   await run(`btn(/^Trends$/).click();await wait(900);btn(/^From start$/).click();await wait(1600)`); await shot("atleet-gewicht");
   await run(`btn(/^Food and water$/).click();await wait(1200)`); await shot("atleet-trends");
-  await run(`btn(/^Recipes$/).click();await wait(1000)`); await shot("atleet-recepten");
+  await run(`btn(/^Diary$/).click();await wait(800);vis('.nu-torec')[0].click();await wait(1000)`); await shot("atleet-recepten");
 }
 
 /* ------------------------------------------------------------------- pdf --- */

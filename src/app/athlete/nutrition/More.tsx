@@ -16,10 +16,10 @@ export const authorName = (athleteId: string) => { const s = getSession(); retur
 
 const EXPORT = ["nutri_entries", "nutri_days", "nutri_sessions", "nutri_recipes", "nutri_foods", "nutri_plans", "nutri_meal_plans", "nutri_notes", "nutri_settings"] as const;
 const List = ({ items }: { items: string[] }) => <ul className="nu-list">{items.map((x) => <li key={x}>{x}</li>)}</ul>;
-/** Only the Nutrition side. A copy or deleting takes a page that says what it means first; deleting also a word to type. */
+/** Only the Nutrition side. A copy takes a page that says what it means first. Deleting is no button here (Noa): it would take the coach's plans and notes along; who wants it asks, and nutri_delete_my_data does it. */
 export function DataSheet({ onClose }: { onClose: () => void }) {
-  const n = useNutri(), [step, setStep] = useState<"" | "copy" | "delete" | "sure">(""), [read, setRead] = useState(false), [word, setWord] = useState(""), [busy, setBusy] = useState(false);
-  const go = (s: typeof step) => { setRead(false); setWord(""); setStep(s); };
+  const n = useNutri(), [step, setStep] = useState<"" | "copy">(""), [read, setRead] = useState(false), [busy, setBusy] = useState(false);
+  const go = (s: typeof step) => { setRead(false); setStep(s); };
   const download = async () => {
     setBusy(true);
     const ok = await n.store.ensureFrom("2020-01-01"), all = { made: new Date().toISOString(), athlete: n.athleteId, ...Object.fromEntries(EXPORT.map((t) => [t.replace("nutri_", ""), n.store.all(t)])) };
@@ -35,23 +35,10 @@ export function DataSheet({ onClose }: { onClose: () => void }) {
       <p className="n-s">It has personal information in it, so keep it to yourself. Your training and your weight belong to Training and are not in it.</p>
       <label className="nu-tick"><input type="checkbox" checked={read} onChange={(e) => setRead(e.target.checked)} />I understand what is in this file</label>
       <button className="n-btn" disabled={!read || busy} onClick={() => void download().then(() => close())}>{busy ? "Making the file…" : "Download the file"}</button>{back}
-    </> : step === "delete" ? <>
-      <SheetHead title="Delete my Nutrition data" onClose={() => close()} />
-      <p className="n-lead">Are you sure you want to proceed? This action permanently affects your Nutrition data. This disappears, for you and for your coach:</p>
-      <List items={["Your whole diary, water and check-ins", "Endurance sessions and sweat tests", "Your recipes, saved meals and own foods", "Targets, templates and guidelines from your coach", "All notes between you and your coach"]} />
-      <p className="n-s">Your training and your weigh-ins stay. Only want to stop logging? Then you don't have to delete anything.</p>
-      <label className="nu-tick"><input type="checkbox" checked={read} onChange={(e) => setRead(e.target.checked)} />I have read what will be deleted</label>
-      <button className="n-btn q" disabled={!read} onClick={() => go("sure")}>Continue</button>{back}
-    </> : step === "sure" ? <>
-      <SheetHead title="This can't be undone" onClose={() => close()} />
-      <p className="n-lead">Nobody can bring your Nutrition data back afterwards, also not your coach. Type DELETE to confirm.</p>
-      <form onSubmit={(e) => { e.preventDefault(); if (word.trim().toUpperCase() !== "DELETE" || busy) return; setBusy(true); void n.store.deleteEverything().then((ok) => { setBusy(false); if (ok) close(() => n.say("Your Nutrition data is deleted")); else n.say("That didn't work. Check your connection and try again."); }); }}>
-        <label className="n-label" htmlFor="del-word">Type DELETE</label><input id="del-word" className="n-field" autoComplete="off" autoCapitalize="characters" spellCheck={false} value={word} onChange={(e) => setWord(e.target.value)} />
-        <button className="n-btn nu-del" style={{ marginTop: 16 }} disabled={word.trim().toUpperCase() !== "DELETE" || busy}>{busy ? "Deleting…" : "Delete for good"}</button></form>{back}
     </> : <>
       <SheetHead title="My Data & Privacy" sub="Nutrition" onClose={() => close()} />
-      <p className="n-lead">Your diary, water, check-ins, recipes and notes are stored for you and your nutrition coach. Your strength coach only sees your average sleep, stress and recovery, never your food. Nothing goes to anyone else, and nothing is used for advertising.</p>
-      <div className="n-opts"><button onClick={() => go("copy")}>Download my Nutrition data<I n="go" /></button><button className="n-bad" onClick={() => go("delete")}>Delete my Nutrition data<I n="go" /></button></div>
+      <p className="n-lead">Your diary, water, check-ins, recipes and notes are stored for you and your nutrition coach. Your strength coach only sees your average sleep, stress and recovery, never your food. Nothing goes to anyone else, and nothing is used for advertising. Want something removed? Ask your coach.</p>
+      <div className="n-opts"><button onClick={() => go("copy")}>Download my Nutrition data<I n="go" /></button></div>
       <p className="n-s">{n.store.state === "offline" ? `No connection. ${n.store.waiting ? `${n.store.waiting} change${n.store.waiting === 1 ? "" : "s"} on this phone will be sent later.` : "Everything you did is saved."}` : n.store.waiting ? "Saving…" : "Everything is saved."}</p>
     </>}</Sheet>
   );

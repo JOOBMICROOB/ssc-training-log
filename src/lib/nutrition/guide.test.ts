@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { askedOf, ASKED, CHECKIN, checkinStatus, missingWhy, needsWhy } from "../../app/athlete/nutrition/checkin";
+import { askedOf, ASKED, CHECKIN, checkinStatus, missingWhy, needsWhy, reasonsFor, whyParts, whyText } from "../../app/athlete/nutrition/checkin";
 import { appPoint, appRect } from "../../app/athlete/upright";
 import { cleanItems, doseReady, doseText, folded, GUIDE, guideAmount, oddAmount, rangeOf, shownRows } from "./guide";
 import type { CheckinField, Supplement } from "./types";
@@ -46,6 +46,13 @@ describe("an answer that stands out", () => {
     expect(missingWhy(ASKED, { mood: 2 }, {})).toBe("mood"); expect(missingWhy(ASKED, { mood: 2, why_mood: " " }, {})).toBe("mood"); expect(missingWhy(ASKED, { mood: 2, why_mood: "Tired" }, {})).toBeUndefined();
     expect(missingWhy(ASKED, { mood: 2 }, { mood: 2 })).toBeUndefined(); expect(missingWhy(ASKED, { mood: 1 }, { mood: 2 })).toBe("mood"); expect(missingWhy(ASKED, { mood: 2, why_mood: "" }, { mood: 2, why_mood: "Tired" })).toBe("mood");
   });
+});
+describe("the reason, tapped in boxes", () => {
+  it("is one line, and comes back as boxes and words", () => {
+    for (const [p, n, t] of [[["Travel", "Stress"], " late  flight ", "Stress, travel: late flight"], [["Something else"], "", "Something else"], [[], "Bad night", "Bad night"], [[], " ", ""]] as [string[], string, string][]) expect(whyText(p, n)).toBe(t);
+    expect(whyParts("Stress, travel: late: flight")).toEqual({ picked: ["Stress", "Travel"], note: "late: flight" }); expect(whyParts("Tired, long day")).toEqual({ picked: [], note: "Tired, long day" }); expect(whyParts("")).toEqual({ picked: [], note: "" });
+  });
+  it("never offers the question itself as its reason", () => { expect(reasonsFor("sleep")).not.toContain("Sleep"); expect(reasonsFor("stress")).not.toContain("Stress"); expect(reasonsFor("mood")).toContain("Stress"); });
 });
 describe("the status of the check-in", () => {
   const all = Object.fromEntries(ASKED.map((f) => [f, 3]));

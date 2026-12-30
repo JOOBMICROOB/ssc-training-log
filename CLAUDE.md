@@ -149,7 +149,7 @@ athletes are Dutch.
 - A module next to Training, for athletes (`src/app/athlete/nutrition/`) and coaches
   (`src/app/coach/nutrition/`), both lazy chunks; logic in `src/lib/nutrition/` (no UI, tested).
   Rights: `app_profiles.training` / `tracking` / `nutrition_coach` / `admin`, enforced by RLS
-  (migrations 0021–0025, 0029, 0031). Without them in the database the app shows nothing of it.
+  (migrations 0021–0025, 0029, 0031, 0032). Without them in the database the app shows nothing of it.
 - `tracking` = the athlete has the module; only the head coach switches it (Access page). `nutrition` is
   something else: the athlete is with the nutritionist (0018). Never use the one for the other.
 - Who changes an athlete's nutrition (0029, `nutri_can_change`): a strength coach with the Nutrition right, until the athlete is given to the nutritionist
@@ -177,8 +177,13 @@ athletes are Dutch.
   measures the screen uses `appPoint` / `appRect`; CSS uses `--app-h`, `--sat`, `--sab`, not `env()`/`dvh`.
 - The nutritionist's two lists (local since 30 Dec 2026, points and choices in `docs/nutrition/LIJSTEN-DEC.md`): search in Dutch through `foodWords.ts` (`matches`, `searchFoods`); a new product with a Dutch
   name = one line there. "Save and Verify" = `nutri_verify_food` (0031): the same row, no copy. Guidelines: every block has `hide`, minimum / maximum rows have `is` (`GUIDE`); old fields go through `folded`.
-- Check-in: an answer that stands out needs words (`needsWhy`, stored as `why_…` in the day's own check-in; stress, hunger and cravings on the high side). Weekly nutrition check-in: `weekly.ts`, the day in
-  `coach.checkin.day`, what was sent in the athlete's `settings.weeks`. It is NOT the weekly check-in of Training (Externals) and never touches it.
+- Saved is not published: what a coach changes for an athlete (targets, templates, guidelines, check-ins) is a draft in `nutri_drafts` (0032, the athlete can't read it), one row per thing, until Publish
+  (`drafts.ts`, pure and tested; `publish` in `coach.ts`; `PublishBar`). In the console `v.person` = with my drafts, `v.live` / `v.data` = what the athlete has: numbers and flags always use the live one. A new kind of change needs an `item` there.
+  Messages, products and recipes are live at once. One push per Publish.
+- Check-in: an answer that stands out asks what plays a part, in the boxes of the weekly check-in of Training (`needsWhy`, `whyText` / `whyParts`, stored as one line in `why_…`; stress, hunger and cravings on the
+  high side). "Nutrition check-in" (once a week): `weekly.ts`, the day in `coach.checkin.day`, what was sent in the athlete's `settings.weeks`. It is NOT the weekly check-in of Training (Externals) and never touches it.
+- Menu: Diary, Check-in, plus (= Log Food, `act` in `NavBar`), Mealplan, Trends; Recipes is a page behind the diary, opened under the meals. Deleting all data is no button (Noa); who asks for it gets it by hand.
+- Spacing in the athlete app: sides 22, cards 16 apart, a new group 24 (Nutrition) or 24 / 36 (Training), everything you tap at least 44 high (only the seven days of the strip are narrower).
 - Weight across a gap: `trendSeries` marks those days `est`, always drawn dotted; never a weigh-in, never outside the first and last one.
 - Sheets and the phone's keyboard: `keyboard.ts` (`html.kb`); every sheet with a field gets it through `Sheet`.
 - The Dutch manual for coaches is `src/app/coach/nutrition/manual.ts` (page + PDF in `public/manual/`). A change in Nutrition that a coach or athlete sees: change the text there and run `npm run manual`.

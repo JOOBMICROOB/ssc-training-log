@@ -183,3 +183,8 @@ export function MacroLine({ name, value, target, unit = "g", tone, tick, share }
   const pct = target ? Math.min(100, (value / target) * 100) : share ?? 0;
   return <div className={`nu-macro${tone ? ` c-${tone}` : ""}`} data-macro={name}><span><span className="nm">{name}{tick && pct >= 100 && <I n="check" sm />}</span><b className="n-num">{Math.round(value)}{target != null && <small> / {Math.round(target)} {unit}</small>}{target == null && <small> {unit}{share != null && `, ${share}%`}</small>}</b></span><span className="n-track"><i style={{ width: `${pct}%` }} /></span></div>;
 }
+
+/** Boxes to tap, more than one is fine: the look of the weekly check-in of Training. */
+export function Topics({ names, picked, onPick, label }: { names: string[]; picked: string[]; onPick: (l: string[]) => void; label: string }) {
+  return <div className="nx-topics" role="group" aria-label={label}>{names.map((t) => { const on = picked.includes(t); return <button key={t} type="button" className={on ? "on" : ""} aria-pressed={on} onClick={() => onPick(on ? picked.filter((x) => x !== t) : [...picked, t])}>{t}</button>; })}</div>;
+}

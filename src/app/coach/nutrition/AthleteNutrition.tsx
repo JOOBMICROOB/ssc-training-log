@@ -17,7 +17,8 @@ import { GuidePanel } from "./GuidePanel";
 import { MealPlansPanel } from "./MealPlans";
 import { PlanEditor } from "./PlanEditor";
 import { setAthleteNutrition } from "../../../lib/auth/coachAuth";
-import { firstName, From, nutritionistOf, Tabs, day, longDay, today as now, useCoach, viewOf, type View } from "./shared";
+import { draftNames } from "../../../lib/nutrition/drafts";
+import { firstName, From, nutritionistOf, Tabs, day, longDay, today as now, useCoach, viewOf, Waiting, type View } from "./shared";
 
 type Span = "week" | "4weeks" | "block";
 type What = "kcal" | "protein" | "carbs" | "fat" | "water";
@@ -39,8 +40,23 @@ export function AthleteNutrition({ client, onChanged }: { client: ClientRow; onC
         <div className="cn-main"><Intake v={it} /><CheckinPanel v={it} /><WeightPanel v={it} /></div>
         <div className="cn-side">{!c.me.nutritionist && <Lead v={it} onChanged={onChanged} />}<WeekNotes v={it} /><PlanPanel v={it} /><GuidePanel v={it} /><MealPlansPanel v={it} /><NotesPanel v={it} /></div>
       </div>
+      {!it.by && Object.keys(it.live.drafts).length > 0 && <PublishBar key={it.userId} v={it} />}
     </div>
   );
+}
+
+/** What the athlete doesn't have yet, like the unsent weeks of a training program. */
+function PublishBar({ v }: { v: View }) {
+  const c = useCoach(), [busy, setBusy] = useState(false), names = draftNames(v.live.drafts), first = v.client.name.split(" ")[0];
+  const publish = async () => {
+    const targets = names.includes("Daily targets");
+    setBusy(true); const bad = await c.publish(v.userId); setBusy(false);
+    if (bad) { showToast(`Not everything is published. ${bad}`); return; }
+    showToast(`Published. It's in ${first}'s app now.`);
+    void notifyAthlete(v.client.athleteId, "Your nutrition plan is updated", targets ? "Open Nutrition to see your new targets." : "Open Nutrition to see what's new.");
+  };
+  const discard = async () => { if (!confirm(`Throw away the changes that aren't published (${names.join(", ")})?\n\n${first} keeps what is in the app now.`)) return; setBusy(true); const bad = await c.discard(v.userId); setBusy(false); showToast(bad ?? "Changes thrown away"); };
+  return <div className="cc-unsent cn-unsent" role="status"><span>{first} doesn't see this yet<small>{names.join(", ")}</small></span><button className="cc-mini cn-discard" disabled={busy} onClick={() => void discard()}>Discard</button><button className="cc-mini" disabled={busy} onClick={() => void publish()}>{busy ? "Publishing…" : "Publish"}</button></div>;
 }
 
 /* ----------------------------------------------- who coaches the nutrition --- */
@@ -150,19 +166,20 @@ function PlanTable({ p }: { p: Plan }) {
   return <table className="cn-table n-num"><thead><tr><th /><th><Key t="kcal" />kcal</th><th><Key t="protein" />Prot</th><th><Key t="carbs" />Carbs</th><th><Key t="fat" />Fat</th></tr></thead><tbody>{types.map((k) => <Row key={k} name={DAY_TYPE_LABEL[k].replace(" day", "")} t={p.targets[k]!} />)}{types.length < 2 && <Row name={types.length ? "Other" : "Every day"} t={p.targets.base} />}</tbody></table>;
 }
 function PlanPanel({ v }: { v: View }) {
-  const c = useCoach(), today = now(), plan = planOn(v.data.plans, today), next = nextPlan(v.data.plans, today), old = v.data.plans.filter((p) => p !== plan && p.valid_from < (plan?.valid_from ?? today)).sort((a, b) => b.valid_from.localeCompare(a.valid_from)), [edit, setEdit] = useState<Plan | "new" | null>(null), [all, setAll] = useState(false);
+  const c = useCoach(), today = now(), plans = v.person.plans, plan = planOn(plans, today), next = nextPlan(plans, today), running = planOn(v.data.plans, today), old = plans.filter((p) => p !== plan && !(running && p.id === running.id) && p.valid_from < (plan?.valid_from ?? today)).sort((a, b) => b.valid_from.localeCompare(a.valid_from)), [edit, setEdit] = useState<Plan | "new" | null>(null), [all, setAll] = useState(false);
   const own = plan ? null : planOn(withOwnGoals([], v.person.settings), today);
-  const fresh = (p: Plan) => p.valid_from >= today;
+  const draft = (p: Plan) => `plan:${p.id}` in v.live.drafts && !v.by, fresh = (p: Plan) => p.valid_from >= today || draft(p);
   const remove = async (p: Plan) => { if (!confirm("Remove this plan? The one before it stays in place.")) return; const bad = await c.savePlan({ ...p, deleted: true }); showToast(bad ?? "Plan removed"); };
-  const Card = ({ p, title }: { p: Plan; title: string }) => <div className="cn-plan"><div className="cn-between"><b>{title}</b><span className="cn-tag">{phaseLabel(p.phase)}</span></div><p className="cc-cell-s">{p.label ? `${p.label}, from` : "From"} {longDay(p.valid_from)}{p.goal?.kg ? `, goal ${kgText(+p.goal.kg)} kg${p.goal.by ? ` by ${day(p.goal.by)}` : ""}` : ""}</p><PlanTable p={p} />{p.targets.base.water > 0 && <p className="cc-cell-s n-num">Water {litres(+p.targets.base.water)}</p>}{p.message && <p className="cn-say">{p.message}</p>}{fresh(p) && !v.by && <div className="cn-acts"><button className="cc-xbtn" onClick={() => setEdit(p)}>Change</button><button className="cc-xbtn" onClick={() => void remove(p)}>Remove</button></div>}</div>;
+  const Card = ({ p, title, idle }: { p: Plan; title: string; /** what the athlete has while a change waits */ idle?: boolean }) => <div className="cn-plan"><div className="cn-between"><b>{title}</b><span className="cn-tags">{!idle && draft(p) && <Waiting v={v} item={`plan:${p.id}`} />}<span className="cn-tag">{phaseLabel(p.phase)}</span></span></div><p className="cc-cell-s">{p.label ? `${p.label}, from` : "From"} {longDay(p.valid_from)}{p.goal?.kg ? `, goal ${kgText(+p.goal.kg)} kg${p.goal.by ? ` by ${day(p.goal.by)}` : ""}` : ""}</p><PlanTable p={p} />{p.targets.base.water > 0 && <p className="cc-cell-s n-num">Water {litres(+p.targets.base.water)}</p>}{p.message && <p className="cn-say">{p.message}</p>}{!idle && fresh(p) && !v.by && <div className="cn-acts"><button className="cc-xbtn" onClick={() => setEdit(p)}>Change</button><button className="cc-xbtn" onClick={() => void remove(p)}>Remove</button></div>}</div>;
   return (
     <section className="cc-panel">
       <div className="cn-h"><h2>Daily targets</h2><From who="coach" /></div>
-      {plan ? <Card p={plan} title="Now" /> : own ? <><p className="cn-say">No plan yet. {v.client.name.split(" ")[0]} set this goal for themselves; {v.by ? "a first plan" : "your first plan"} takes its place.</p><PlanTable p={own} /></> : <p className="cn-say">No plan yet. The athlete can log, {v.by || c.me.nutritionist ? "and gets targets with the first plan." : "and set a goal of their own until you make one."}</p>}
+      {running && plan && draft(plan) && <Card p={running} title="Now" idle />}
+      {plan ? <Card p={plan} title={draft(plan) ? "Once published" : "Now"} /> : own ? <><p className="cn-say">No plan yet. {v.client.name.split(" ")[0]} set this goal for themselves; {v.by ? "a first plan" : "your first plan"} takes its place.</p><PlanTable p={own} /></> : <p className="cn-say">No plan yet. The athlete can log, {v.by || c.me.nutritionist ? "and gets targets with the first plan." : "and set a goal of their own until you make one."}</p>}
       {next && <Card p={next} title="Next" />}
-      {!v.by && <button className="cc-mini cc-mini-solid cn-full" onClick={() => setEdit("new")}>{v.data.plans.length ? "New plan" : c.me.nutritionist ? "Make the first plan" : "Recommend calories and macros"}</button>}
+      {!v.by && <button className="cc-mini cc-mini-solid cn-full" onClick={() => setEdit("new")}>{plans.length ? "New plan" : c.me.nutritionist ? "Make the first plan" : "Recommend calories and macros"}</button>}
       {old.length > 0 && <><button className="cn-link" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Hide earlier plans" : `Earlier plans (${old.length})`}</button>{all && old.map((p) => <Card key={p.id} p={p} title={longDay(p.valid_from)} />)}</>}
-      {edit && <PlanEditor v={v} edit={edit === "new" ? undefined : edit} onClose={(msg) => { setEdit(null); if (msg) { showToast(msg); void notifyAthlete(v.client.athleteId, "Your nutrition plan is updated", "Open Nutrition to see your new targets."); } }} />}
+      {edit && <PlanEditor v={v} edit={edit === "new" ? undefined : edit} onClose={(msg) => { setEdit(null); if (msg) showToast(msg); }} />}
     </section>
   );
 }
