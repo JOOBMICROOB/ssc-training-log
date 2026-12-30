@@ -279,6 +279,8 @@ html[data-mode="dark"] body { background: var(--n-bg); }
 .n-nav.small .row { transform: scale(.86); transition-duration: .18s; }
 .n-nav .row:has(button:nth-of-type(5)) { padding: 5px 7px; } .n-nav button:nth-of-type(n):where(:has(~ button:nth-of-type(5)), :nth-of-type(5)) { min-width: 46px; padding: 0 3px; }
 .n-stage .n-view { padding-bottom: calc(var(--nav-h) + var(--nav-b) + 32px); scroll-padding-bottom: calc(var(--nav-h) + var(--nav-b) + 12px); }
+/* Buttons fixed at the end of a page (finish a session, send an order) stand above the menu, never behind it; the page then ends at those buttons. */
+.n-stage .n-dock { padding-bottom: calc(var(--nav-h) + var(--nav-b) + 12px); } .n-stage .n-view:has(+ .n-dock) { padding-bottom: 32px; scroll-padding-bottom: 12px; }
 .n-nav button { position: relative; min-width: 58px; height: 52px; padding: 0 clamp(4px, 2.1vw, 12px); display: grid; justify-items: center; align-content: center; gap: 4px; border: 0; background: none; color: var(--n-ink3); cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .n-nav .i { display: contents; } .n-nav button .n-i { width: 22px; height: 22px; } .n-nav button.on { color: var(--ct); }
 .n-nav button span[data-t] { display: grid; justify-items: center; font: 500 12px/1 var(--n-f); letter-spacing: -.01em; white-space: nowrap; } .n-nav button.on span[data-t] { font-weight: 600; }
