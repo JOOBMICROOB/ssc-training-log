@@ -86,7 +86,7 @@ athletes are Dutch.
   `data-mode` / `data-accent` on `<html>`), colours in `look.css`, `color.css`, `accents.css`. Blue is the
   default and is marked as such.
 - Bottom menu: one component for Training and Nutrition (`NavBar.tsx`); Training has Home, Training, Progress, Weight (block notes open from the block's name
-  at the top and from the tile on Home); its distance to the bottom edge is `--nav-b`.
+  at the top and from the tile on Home); a pill that floats over the page (`--nav-h` high, `--nav-b` above the edge): `.n-stage .n-view` keeps room for it at the end.
 - Motion lives in `motion.ts`: call `pageOut` right before another page is shown and `screenIn` after it; rows of choices
   (`.n-seg`, `.n-days`) glide by themselves. Behind every popup the page is slightly blurred (`::before` of `.n-shade` / `.cc-modal-scrim`). Only transform / opacity, nothing with reduced motion.
 - The coach console has the same motion: one observer in `src/app/coach/coachMotion.ts` + `coach-motion.css` (pages, weeks, chosen buttons, windows).

@@ -4,7 +4,7 @@
    soft grey = you can fill it in, plain = information, green = logged, amber = less. */
 @import url('https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap');
 
-:root { --sat: env(safe-area-inset-top); --sab: env(safe-area-inset-bottom); --nav-b: max(6px, calc(var(--sab) - 12px)); } /* --nav-b: under the bottom menu, just clear of the home bar */
+:root { --sat: env(safe-area-inset-top); --sab: env(safe-area-inset-bottom); --nav-b: max(12px, calc(var(--sab) - 10px)); --nav-h: 62px; } /* --nav-b: under the bottom menu, just clear of the home bar; --nav-h: its height */
 :root, [data-mode="light"] {
   --n-f: Figtree, system-ui, -apple-system, sans-serif;
   --n-bg: #fff; --n-sheet: #fff; --n-soft: #F3F6F9; --n-line: #E8ECF0; --n-raise: #fff;
@@ -12,6 +12,7 @@
   --n-accent: #356A9E; --n-tint: #E6EFF7; --n-on-tint: #254E77; --n-mid: #9CC2E4;
   --n-btn: #16202B; --n-on-btn: #fff;
   --n-good: #23764F; --n-goodbg: #E5F3EC; --n-warn: #8A560B; --n-warnbg: #FBF1E1; --n-bad: #A94343; --n-badbg: #FAEAEA;
+  --n-pill: linear-gradient(rgba(255, 255, 255, .92), rgba(246, 249, 252, .84)); --n-pilledge: rgba(22, 32, 43, .1); --n-pillshade: rgba(22, 32, 43, .14);
   --n-top: #16202B; --n-toast: #16202B; --n-veil: rgba(12, 18, 26, .38); --n-lift: rgba(22, 32, 43, .22);
   --n-ease: cubic-bezier(.22, 1, .36, 1);
 }
@@ -23,6 +24,7 @@
   --n-accent: #76B6F7; --n-tint: #1A3147; --n-on-tint: #B5D8FE; --n-mid: #4378AD;
   --n-btn: #62AEFB; --n-on-btn: #071523;
   --n-good: #7FD0A6; --n-goodbg: #17342A; --n-warn: #E9BC72; --n-warnbg: #392D18; --n-bad: #EF9C9C; --n-badbg: #402428;
+  --n-pill: linear-gradient(20deg, rgba(52, 65, 79, .86), rgba(24, 32, 41, .86) 70%); --n-pilledge: rgba(255, 255, 255, .17); --n-pillshade: rgba(0, 0, 0, .42);
   --n-top: var(--n-bg); --n-toast: #2A3643; --n-veil: rgba(3, 6, 10, .52); --n-lift: rgba(0, 0, 0, .5);
 }
 html[data-mode="dark"] { color-scheme: dark; } html[data-mode="light"] { color-scheme: light; }
@@ -270,17 +272,19 @@ html[data-mode="dark"] body { background: var(--n-bg); }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .26s; }
 
 /* ---------- bottom menu: NavBar.tsx ---------- */
-.n-nav { flex: none; position: relative; z-index: 4; margin-top: -8px; padding: 5px 8px var(--nav-b); } /* 8px over the page: what comes free when it shrinks */
-.n-nav::before { content: ""; position: absolute; inset: 0; border-top: 1px solid var(--n-line); background: var(--n-bg); }
-.n-nav .row { position: relative; display: flex; justify-content: space-around; transform-origin: 50% 100%; }
-.n-nav::before, .n-nav .row { transition: transform .34s var(--n-ease); }
-.n-nav.small::before { transform: translateY(8px); } .n-nav.small .row { transform: scale(.86); } /* the lamp stays on the edge: 14% of 57px is those 8px */
+/* A pill that floats over the page: the page runs on under it and fades out towards the edge. */
+.n-nav { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; padding: 0 14px var(--nav-b); pointer-events: none; }
+.n-nav::before { content: ""; position: absolute; inset: -18px 0 0; background: linear-gradient(transparent, color-mix(in srgb, var(--n-bg) 88%, transparent) 62%, var(--n-bg)); }
+.n-nav .row { position: relative; display: flex; justify-content: space-around; max-width: 420px; height: var(--nav-h); box-sizing: border-box; margin: 0 auto; padding: 5px 10px; border-radius: 99px; background: var(--n-pill); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); box-shadow: inset 0 0 0 1px var(--n-pilledge), 0 8px 24px var(--n-pillshade); transform-origin: 50% 100%; pointer-events: auto; transition: transform .34s var(--n-ease); }
+.n-nav.small .row { transform: scale(.86); }
+.n-nav .row:has(button:nth-of-type(5)) { padding: 5px 7px; } .n-nav button:nth-of-type(n):where(:has(~ button:nth-of-type(5)), :nth-of-type(5)) { min-width: 46px; padding: 0 3px; }
+.n-stage .n-view { padding-bottom: calc(var(--nav-h) + var(--nav-b) + 32px); scroll-padding-bottom: calc(var(--nav-h) + var(--nav-b) + 12px); }
 .n-nav button { position: relative; min-width: 58px; height: 52px; padding: 0 clamp(4px, 2.1vw, 12px); display: grid; justify-items: center; align-content: center; gap: 4px; border: 0; background: none; color: var(--n-ink3); cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .n-nav .i { display: contents; } .n-nav button .n-i { width: 22px; height: 22px; } .n-nav button.on { color: var(--ct); }
 .n-nav button span[data-t] { display: grid; justify-items: center; font: 500 12px/1 var(--n-f); letter-spacing: -.01em; white-space: nowrap; } .n-nav button.on span[data-t] { font-weight: 600; }
 .n-nav button span[data-t]::after { content: attr(data-t); height: 0; overflow: hidden; visibility: hidden; font-weight: 600; } /* room for the bold word: nothing moves aside */
 /* the lamp: a bar on the edge of the menu (::before) and its light on the icon (i) */
-.n-nav .lamp { position: absolute; left: 0; top: -6px; width: 0; height: 58px; opacity: 0; pointer-events: none; transition: transform .55s var(--n-ease), color .4s, opacity .2s; }
+.n-nav .lamp { position: absolute; left: 0; top: 0; width: 0; height: 58px; opacity: 0; pointer-events: none; transition: transform .55s var(--n-ease), color .4s, opacity .2s; }
 .n-nav .lamp::before { content: ""; position: absolute; left: -13px; top: 0; width: 26px; height: 3px; border-radius: 0 0 3px 3px; background: currentColor; opacity: .75; }
 .n-nav .lamp i { position: absolute; left: -32px; top: 3px; width: 64px; height: 48px; opacity: .2; filter: blur(4px); transform-origin: 50% 0; }
 .n-nav .lamp i::before { content: ""; position: absolute; inset: 0; clip-path: polygon(30% 0, 70% 0, 96% 100%, 4% 100%); background: linear-gradient(currentColor, transparent 88%); } /* the blur around it makes the edges soft */
@@ -301,7 +305,7 @@ html[data-mode="dark"] body { background: var(--n-bg); }
 .n-toast.on { opacity: 1; transform: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .n *, .n-shade, .n-shade::before, .n-shade *, .n-nav *, .n-nav::before, .n-hero::before, .n-hero .ph, .n-skel *, .n-toast { animation: none !important; transition: none !important; }
+  .n *, .n-shade, .n-shade::before, .n-shade *, .n-nav *, .n-hero::before, .n-hero .ph, .n-skel *, .n-toast { animation: none !important; transition: none !important; }
 }
 
 /* The weekly check-in: what plays outside training (externalsSheet.ts). Same look as Nutrition's daily one */
