@@ -1,5 +1,5 @@
 import { staffPhoto } from "../../../lib/data/staffPhotos";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { CoachSession } from "../../../lib/auth/coachAuth";
 import type { StaffRights } from "../../../lib/nutrition/access";
 import { CoachNutri } from "../../../lib/nutrition/coach";
@@ -24,7 +24,8 @@ import "../../athlete/color.css";
 import "../../athlete/nutrition/nutrition.css";
 import "./nutrition-coach.css";
 
-type Page = "overview" | "athlete" | "foods" | "recipes" | "access";
+const Manual = lazy(() => import("./ManualPage"));
+type Page = "overview" | "athlete" | "foods" | "recipes" | "access" | "manual";
 let kept: { userId: string; it: CoachNutri } | null = null; // switching modules keeps what was read
 type Side = "food" | "program" | "progress"; // what the nutritionist looks at of an athlete
 const KEY = "ssc.coach.nutriPage";
@@ -48,7 +49,7 @@ export default function NutritionModule({ session, rights, clients, selectedId, 
         <nav className="cc-seg cc-center">{pages.map(([p, t]) => <button key={p} className="cc-tab" aria-current={page === p} onClick={() => setPage(p)}>{t}</button>)}</nav>
         {selected && <Menu className="cc-athlete-chip" title="Switch athlete" button={<><Avatar src={selected.avatar} name={selected.name} size={34} /><span className="cc-chip-name">{selected.name}</span><Icon name="down" className="sm" /></>}>{(close) => <>{mine.length > 8 && <input className="cc-db-search" placeholder="Search athletes…" value={q} onChange={(e) => setQ(e.target.value)} />}<div className="cc-athlete-menu-list">{mine.filter((x) => x.name.toLowerCase().includes(q.toLowerCase())).map((x) => <button key={x.athleteId} className={`cc-athlete-menu-item${x.athleteId === selected.athleteId ? " cc-current" : ""}`} onClick={() => { onSelect(x.athleteId); setQ(""); close(); if (page === "overview" || page === "access" || page === "recipes") setPage("athlete"); }}><Avatar src={x.avatar} name={x.name} size={26} /><span>{x.name}</span></button>)}</div></>}</Menu>}
         <button className={`cc-round cc-refresh${busy ? " cc-refreshing" : ""}`} aria-label={busy ? "Refreshing" : "Refresh"} title="Read the latest from the cloud" disabled={busy} onClick={() => void refresh()}><Icon name="redo" /></button>
-        <Menu className="cc-athlete-chip cc-account" title={`${session.name}, account`} button={<Avatar src={photo} name={session.name} size={44} />}>{(close) => <><div className="cc-menu-who">{session.name}</div>{onPhoto && <MenuItem icon="brush" onClick={() => { close(); onPhoto(); }}>Change my photo</MenuItem>}<MenuItem icon="moon" onClick={() => { close(); openAppearance(); }}>Appearance</MenuItem><MenuItem icon="out" onClick={() => { close(); signOut(); }}>Sign out</MenuItem></>}</Menu>
+        <Menu className="cc-athlete-chip cc-account" title={`${session.name}, account`} button={<Avatar src={photo} name={session.name} size={44} />}>{(close) => <><div className="cc-menu-who">{session.name}</div>{onPhoto && <MenuItem icon="brush" onClick={() => { close(); onPhoto(); }}>Change my photo</MenuItem>}<MenuItem icon="book" onClick={() => { close(); setPage("manual"); }}>User manual (Dutch)</MenuItem><MenuItem icon="moon" onClick={() => { close(); openAppearance(); }}>Appearance</MenuItem><MenuItem icon="out" onClick={() => { close(); signOut(); }}>Sign out</MenuItem></>}</Menu>
       </header>
       <NetBar />
       {page === "overview" && <Overview clients={eats} others={mine.filter((x) => !x.tracking)} onOpen={(id) => { onSelect(id); setPage("athlete"); }} />}
@@ -57,6 +58,7 @@ export default function NutritionModule({ session, rights, clients, selectedId, 
       {page === "foods" && <FoodDatabase clients={eats} />}
       {page === "recipes" && <RecipeLibrary />}
       {page === "access" && rights.admin && <Access me={session.userId} onChanged={() => void onSync()} />}
+      {page === "manual" && <Suspense fallback={<div className="cc-page"><p className="cc-cell-s">Loading…</p></div>}><Manual /></Suspense>}
       <PhoneNav
         items={[
           { label: "Overview", icon: "list", on: page === "overview", go: () => setPage("overview") },
@@ -64,7 +66,7 @@ export default function NutritionModule({ session, rights, clients, selectedId, 
           { label: "Foods", icon: "scan", on: page === "foods", go: () => setPage("foods") },
           { label: "Recipes", icon: "book", on: page === "recipes", go: () => setPage("recipes") },
         ]}
-        moreOn={page === "access"}
+        moreOn={page === "access" || page === "manual"}
         more={(close) => <>
           <MoreWho name={session.name} photo={photo} />
           {rights.admin && <MoreItem icon="lock" on={page === "access"} hint="Who has Training, Nutrition or both" onClick={() => { close(); setPage("access"); }}>Access</MoreItem>}
@@ -72,6 +74,7 @@ export default function NutritionModule({ session, rights, clients, selectedId, 
           <hr />
           {onPhoto && <MoreItem icon="brush" onClick={() => { close(); onPhoto(); }}>Change my photo</MoreItem>}
           {canInstall() && <MoreItem icon="home" onClick={() => { close(); setInstalling(true); }}>Put this on my home screen</MoreItem>}
+          <MoreItem icon="book" on={page === "manual"} hint="With a PDF to download" onClick={() => { close(); setPage("manual"); }}>User manual (Dutch)</MoreItem>
           <MoreItem icon="moon" onClick={() => { close(); openAppearance(); }} hint="Light, dark or along with your phone">Appearance</MoreItem>
           <MoreItem icon="out" onClick={() => { close(); signOut(); }}>Sign out</MoreItem>
         </>}

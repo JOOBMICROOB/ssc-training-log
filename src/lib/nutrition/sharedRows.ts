@@ -4,12 +4,12 @@ import { fetchAll, type Sb } from "./store";
 /**
  * A list everyone reads (products, library recipes), kept on the device: searching is instant
  * and works without internet, and a phone asks the cloud only for what changed, at most every
- * few hours. Photos are left out and read one at a time.
+ * quarter of an hour (only what changed, so almost always nothing). Photos are left out and read one at a time.
  */
 type Row = { id: string; archived: boolean; image: string | null; updated_at?: string };
 type Query = ReturnType<ReturnType<Sb["from"]>["select"]>;
 type Saved<T> = { rows: T[]; cursor: string; at: number };
-const EVERY_MS = 3 * 3600_000;
+const EVERY_MS = 15 * 60_000;
 
 export class SharedRows<T extends Row> {
   private rows = new Map<string, T>();
@@ -34,7 +34,7 @@ export class SharedRows<T extends Row> {
   every(): T[] { return [...this.rows.values()]; }
   get(id: string) { return this.rows.get(id); }
 
-  /** Read what changed; at most every few hours unless forced. False = no connection. */
+  /** Read what changed; at most every quarter of an hour unless forced. False = no connection. */
   sync(force = false): Promise<boolean> {
     if (!force && Date.now() - this.at < EVERY_MS) return Promise.resolve(true);
     return (this.busy ??= (async () => {

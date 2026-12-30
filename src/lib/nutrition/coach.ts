@@ -3,7 +3,7 @@ import { addDays, localIso } from "./calc";
 import { sortPlans } from "./mealPlans";
 import { SharedFoods, SharedRecipes } from "./sharedFoods";
 import { fetchAll, type Sb } from "./store";
-import type { DayRow, DayTotals, Entry, Food, Guide, LibraryRecipe, MealPlan, Note, Plan, Session, SettingsData } from "./types";
+import type { DayRow, DayTotals, Entry, Food, Guide, LibraryRecipe, MealPlan, Note, Plan, Session, Settings, SettingsData } from "./types";
 
 /**
  * The coach's side of Nutrition. Reads little and keeps it in memory (never on the
@@ -46,6 +46,8 @@ export class CoachNutri {
   person(userId: string): Person { return this.people.get(userId) ?? blank(localIso()); }
   private touch(userId: string, from: string): Person { let p = this.people.get(userId); if (!p) this.people.set(userId, (p = blank(from))); return p; }
 
+  private take(p: Person, s: Settings | undefined) { p.settings = s?.data ?? {}; p.checkinOn = !!s?.checkin_on; p.guide = s?.coach ?? {}; }
+
   private async totals(from: string, to: string, user?: string): Promise<DayTotals[]> {
     const step = user ? 400 : CHUNK, jobs: Promise<DayTotals[]>[] = [];
     for (let a = from; a <= to; a = addDays(a, step)) {
@@ -61,13 +63,14 @@ export class CoachNutri {
     return (this.busy ??= (async () => {
       const today = localIso(), from = addDays(today, -OVERVIEW_DAYS);
       try {
-        const [totals, days, plans, notes] = await Promise.all([
+        const [totals, days, plans, notes, settings] = await Promise.all([
           this.totals(from, addDays(today, 1)),
           fetchAll<DayRow>(() => this.sb.from("nutri_days").select("*").gte("date", from), "date", "user_id"),
           fetchAll<Plan>(() => this.sb.from("nutri_plans").select("*")),
           fetchAll<Note>(() => this.sb.from("nutri_notes").select("*").gte("created_at", new Date(Date.now() - 90 * 864e5).toISOString())),
+          fetchAll<Settings>(() => this.sb.from("nutri_settings").select("*")), // who has a weekly check-in, and who sent it
         ]);
-        const seen = new Set([...totals, ...days, ...plans, ...notes].map((r) => r.user_id));
+        const seen = new Set([...totals, ...days, ...plans, ...notes, ...settings].map((r) => r.user_id));
         for (const id of this.people.keys()) seen.add(id);
         for (const id of seen) {
           const p = this.touch(id, from);
@@ -77,6 +80,7 @@ export class CoachNutri {
           const recent = notes.filter((x) => x.user_id === id), ids = new Set(recent.map((x) => x.id));
           p.notes = [...p.notes.filter((x) => !ids.has(x.id)), ...recent].filter((x) => !x.deleted);
         }
+        for (const s of settings) this.take(this.touch(s.user_id, from), s);
         for (const t of totals) this.touch(t.user_id, from).totals.set(t.date, t);
         for (const d of days) this.touch(d.user_id, from).days.set(d.date, d);
         this.weeks.clear();
@@ -105,7 +109,7 @@ export class CoachNutri {
       const p = this.touch(userId, from);
       p.totals = new Map(totals.map((t) => [t.date, t])); p.days = new Map(days.map((d) => [d.date, d]));
       p.notes = notes.filter((x) => !x.deleted); p.from = from;
-      p.settings = (settings.data?.[0]?.data as SettingsData | undefined) ?? {}; p.checkinOn = !!settings.data?.[0]?.checkin_on; p.guide = (settings.data?.[0]?.coach as Guide | undefined) ?? {};
+      this.take(p, settings.data?.[0] as unknown as Settings | undefined);
       p.sessions = sessions.filter((x) => !x.deleted); p.mealPlans = sortPlans(mealPlans.filter((x) => !x.deleted));
       this.emit();
       return true;
@@ -186,6 +190,14 @@ export class CoachNutri {
     if (!bad) this.foods.keep({ ...(row as unknown as Food), image: null });
     return bad;
   }
+  /** What an athlete typed in becomes a verified product of our own: the same product with the same id, so it is never there twice (0031). */
+  async verifyFood(f: Omit<Food, "client_at" | "updated_at" | "owner" | "image"> & { image?: string | null }): Promise<string | null> {
+    const row: Record<string, unknown> = { ...f, is_test: false, archived: false };
+    if (f.image === undefined) delete row.image;
+    try { const { error } = await this.sb.rpc("nutri_verify_food", { target: f.id, val: row }); if (error) return /nutri_verify_food/.test(error.message) ? "This needs migration 0031 in the database first." : friendly(error.message); } catch (e) { return friendly((e as Error).message ?? ""); }
+    this.foods.keep({ ...(row as unknown as Food), owner: null, image: null, client_at: Date.now() });
+    return null;
+  }
   /** Many products at once; tells how many were saved and what went wrong. */
   async importFoods(list: Omit<Food, "client_at" | "updated_at" | "owner">[], step: (done: number) => void = () => {}): Promise<{ saved: number; problem: string | null }> {
     let saved = 0;
@@ -203,7 +215,7 @@ export class CoachNutri {
     if (!userIds.length) return [];
     try {
       const rows = await fetchAll<Food>(() => (this.sb.from("nutri_foods").select("*") as unknown as { in: (k: string, v: string[]) => ReturnType<ReturnType<Sb["from"]>["select"]> }).in("owner", userIds), "updated_at", "id");
-      return rows.filter((f) => !f.archived && !(f.barcode && this.foods.byBarcode(f.barcode)));
+      return rows.filter((f) => !f.archived && !this.foods.get(f.id) && !(f.barcode && this.foods.byBarcode(f.barcode)));
     } catch { return []; }
   }
 }

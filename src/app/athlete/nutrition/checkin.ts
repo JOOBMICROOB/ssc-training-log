@@ -1,16 +1,16 @@
 import { fineText, kcalText, kgText } from "../../../lib/nutrition/calc";
-import { ACTIVITIES, type Activity, type Checkin, type CheckinField } from "../../../lib/nutrition/types";
+import { ACTIVITIES, type Activity, type Checkin, type CheckinField, type WhyKey } from "../../../lib/nutrition/types";
 
 /** The questions of the daily check-in. `scale` = five answers, stored as 1 to 5. */
-type Field = { name: string; short?: string; scale?: readonly string[]; pick?: "list" | "row"; unit?: string; min?: number; max?: number; optional?: string; whole?: boolean };
+type Field = { name: string; short?: string; scale?: readonly string[]; pick?: "list" | "row"; unit?: string; min?: number; max?: number; whole?: boolean };
 const LEVEL = ["Very low", "Low", "Moderate", "High", "Very high"] as const, QUALITY = ["Very poor", "Poor", "Average", "Good", "Very good"] as const, MOOD = ["Very poor", "Poor", "Neutral", "Good", "Very good"] as const;
 export const SUPP = ["No", "Partly", "Yes"] as const; // stored as 1 to 3
 
 export const CHECKIN: Record<CheckinField, Field> = {
   evening_kg: { name: "Evening body weight", short: "Evening weight", unit: "kg", min: 30, max: 300 },
   supp: { name: "Supplements" },
-  strength: { name: "Strength performance feeling", short: "Strength feeling", scale: QUALITY, pick: "row", optional: "optional" },
-  endurance: { name: "Endurance performance feeling", short: "Endurance feeling", scale: QUALITY, pick: "row", optional: "optional" },
+  strength: { name: "Strength performance feeling", short: "Strength feeling", scale: QUALITY, pick: "row" },
+  endurance: { name: "Endurance performance feeling", short: "Endurance feeling", scale: QUALITY, pick: "row" },
   steps: { name: "Daily steps", short: "Steps", max: 100000, whole: true },
   cardio_min: { name: "Cardio duration", short: "Extra cardio", unit: "min", max: 1440 },
   cardio_kcal: { name: "Estimated energy expenditure", short: "Extra cardio, kcal", unit: "kcal", max: 10000, whole: true },
@@ -22,15 +22,17 @@ export const CHECKIN: Record<CheckinField, Field> = {
   hunger: { name: "Hunger", scale: LEVEL, pick: "list" },
   cravings: { name: "Cravings", scale: LEVEL, pick: "list" },
   mood: { name: "Mood", scale: MOOD, pick: "list" },
+  wellbeing: { name: "How you feel", scale: QUALITY, pick: "row" },
   // No longer asked; answers from before still show.
-  energy: { name: "Energy", scale: LEVEL }, wellbeing: { name: "How you feel", scale: QUALITY }, resting_hr: { name: "Resting heart rate", unit: "bpm" }, bp_sys: { name: "Blood pressure, upper", unit: "mmHg" }, bp_dia: { name: "Blood pressure, lower", unit: "mmHg" },
+  energy: { name: "Energy", scale: LEVEL }, resting_hr: { name: "Resting heart rate", unit: "bpm" }, bp_sys: { name: "Blood pressure, upper", unit: "mmHg" }, bp_dia: { name: "Blood pressure, lower", unit: "mmHg" },
 };
 export const GROUPS: { title: string; sub?: string; fields: CheckinField[] }[] = [
+  { title: "Overall", fields: ["wellbeing"] },
   { title: "Body", fields: ["evening_kg"] },
   { title: "Supplements", fields: ["supp"] },
   { title: "Training", fields: ["strength", "endurance"] },
   { title: "Sleep and recovery", fields: ["sleep_hours", "hrv", "sleep", "recovery"] },
-  { title: "How you feel", fields: ["stress", "hunger", "cravings", "mood"] },
+  { title: "Mind and appetite", fields: ["stress", "hunger", "cravings", "mood"] },
   { title: "Steps", fields: ["steps"] },
   { title: "Additional cardio", sub: "Only what you did on top of your plan.", fields: ["cardio_min", "cardio_kcal"] },
 ];
@@ -39,6 +41,17 @@ export const ASKED = GROUPS.flatMap((g) => g.fields);
 const EXTRA: CheckinField[] = ["strength", "endurance", "cardio_min", "cardio_kcal"];
 /** The questions this athlete gets: the coach can leave some out. */
 export const askedOf = (off: CheckinField[] = []) => ASKED.filter((f) => !off.includes(f));
+/**
+ * An answer that stands out asks for a few words: 1 or 2 of 5, or six hours of sleep or less. For stress, hunger and cravings a
+ * high number is the hard side (1 = very low stress), so there it is 4 or 5.
+ */
+export const HARD_WHEN_HIGH: CheckinField[] = ["stress", "hunger", "cravings"];
+export const SHORT_SLEEP = 6, WHY_MAX = 240;
+export const needsWhy = (f: CheckinField, v: number | null | undefined): boolean => v != null && (f === "sleep_hours" ? v <= SHORT_SLEEP : !!CHECKIN[f].scale && f !== "energy" && (HARD_WHEN_HIGH.includes(f) ? v >= 4 : v <= 2));
+export const whyKey = (f: CheckinField): WhyKey => `why_${f}`;
+export const whyAsk = (f: CheckinField): string => (f === "sleep_hours" ? `You reported ${SHORT_SLEEP} hours of sleep or less. Could you explain what affected your sleep?` : HARD_WHEN_HIGH.includes(f) ? "You selected a high rating. Could you explain why you feel this way?" : "You selected a low rating. Could you explain why you feel this way?");
+/** The first answer that still needs words. What was saved before this was asked stays fine as long as it isn't changed. */
+export const missingWhy = (asked: CheckinField[], v: Partial<Record<CheckinField, number | null>> & Partial<Record<WhyKey, string | null>>, had: Checkin): CheckinField | undefined => asked.find((f) => needsWhy(f, v[f]) && !v[whyKey(f)]?.trim() && !(had[f] === v[f] && !had[whyKey(f)]));
 export type CheckinStatus = { state: "done" | "part" | "none" | "off"; filled: number; of: number };
 export const STATUS_TEXT: Record<CheckinStatus["state"], string> = { done: "Completed", part: "Incomplete", none: "Not Completed", off: "Unavailable" };
 /** How far the check-in of a day is, counted over the questions this athlete gets. */

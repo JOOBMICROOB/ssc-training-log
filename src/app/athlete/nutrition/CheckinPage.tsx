@@ -1,11 +1,10 @@
 import { useState } from "react";
-import { signOut } from "../../../lib/auth/authClient";
-import { openAppearance } from "../appearance";
 import { addDays, fineText, kcalText, kgText, uid, weekStart } from "../../../lib/nutrition/calc";
 import { oddSweat, sweat, type Sweat } from "../../../lib/nutrition/sweat";
-import { ACTIVITIES, type Activity, type Checkin as Answers, type CheckinField, type Endurance, type Note, type SweatTest } from "../../../lib/nutrition/types";
-import { activityName, askedOf, CHECKIN, checkinStatus, GROUPS, inRange, STATUS_TEXT, SUPP } from "./checkin";
-import { authorName, DataSheet } from "./More";
+import { ACTIVITIES, type WhyKey, type Activity, type Checkin as Answers, type CheckinField, type Endurance, type Note, type SweatTest } from "../../../lib/nutrition/types";
+import { activityName, askedOf, CHECKIN, checkinStatus, GROUPS, inRange, missingWhy, needsWhy, STATUS_TEXT, SUPP, WHY_MAX, whyAsk, whyKey } from "./checkin";
+import { authorName } from "./More";
+import { WeeklyCard } from "./Weekly";
 import { dayName, longDate, shortDate, useNutri } from "./state";
 import { I, Num, Seg, Sheet, SheetHead, Tile } from "./ui";
 
@@ -13,9 +12,9 @@ const TESTS = 3; // sweat tests shown before "show all"
 const enduranceLine = (e: Endurance) => [e.speed_kmh != null && `${fineText(+e.speed_kmh)} km/h`, e.heart_rate != null && `${Math.round(+e.heart_rate)} bpm`, e.kcal != null && `${kcalText(+e.kcal)} kcal`].filter(Boolean).join(" · ");
 
 /** How the day went, and what the coach should know about the week to come. */
-export function Checkin({ date: picked, setDate, onlyModule }: { date: string; setDate: (d: string) => void; onlyModule: boolean }) {
+export function Checkin({ date: picked, setDate }: { date: string; setDate: (d: string) => void }) {
   const n = useNutri(), date = picked > n.today ? n.today : picked, answers = n.data.days.get(date)?.checkin ?? {}, st = checkinStatus(n.checkinOn, answers, n.guide.checkin?.off), done = st.state === "done";
-  const [form, setForm] = useState(false), [run, setRun] = useState<Endurance | "new" | null>(null), [test, setTest] = useState<SweatTest | "new" | null>(null), [all, setAll] = useState(false), [data, setData] = useState(false);
+  const [form, setForm] = useState(false), [run, setRun] = useState<Endurance | "new" | null>(null), [test, setTest] = useState<SweatTest | "new" | null>(null), [all, setAll] = useState(false);
   const live = n.store.all("nutri_sessions").filter((s) => !s.deleted).sort((a, b) => b.date.localeCompare(a.date) || b.sort - a.sort);
   const runs = live.filter((s): s is Endurance => s.kind === "endurance" && s.date === date).reverse(), tests = live.filter((s): s is SweatTest => s.kind === "sweat");
   return <>
@@ -23,6 +22,7 @@ export function Checkin({ date: picked, setDate, onlyModule }: { date: string; s
       {n.checkinOn && <div style={{ display: "flex", gap: 8 }}><button className="n-round" aria-label="Day before" onClick={() => setDate(addDays(date, -1))}><I n="back" /></button><button className="n-round" aria-label="Day after" disabled={date >= n.today} style={{ opacity: date >= n.today ? 0.35 : 1 }} onClick={() => setDate(addDays(date, 1))}><I n="go" /></button></div>}</div>
 
     {!n.checkinOn ? <section className="nu-off"><Tile n="lock" tone="blue" /><span className="t"><b>Check-ins are off right now</b><span className="n-s">Only your coach can turn them on. You don't have to do anything: once they are on, you fill them in here.</span></span></section> : <>
+      <WeeklyCard />
       {st.state !== "off" && <section className="nu-meal c-coral" aria-label="Daily check-in">
         <button className="n-row" style={{ padding: "4px 0" }} onClick={() => setForm(true)}><Tile n={done ? "check" : "care"} tone={done ? "green" : "coral"} /><span className="t"><b>Daily check-in</b><span className="n-s">{STATUS_TEXT[st.state]}{st.filled > 0 ? `, ${st.filled} of ${st.of} filled in` : ""}</span></span><I n="go" cls="go" /></button>
         {st.state === "part" && <span className="n-prog nu-done" role="img" aria-label={`${st.filled} of ${st.of} filled in`}><i style={{ width: `${(st.filled / st.of) * 100}%` }} /></span>}
@@ -42,39 +42,61 @@ export function Checkin({ date: picked, setDate, onlyModule }: { date: string; s
 
     <WeekNote />
 
-    <div className="nu-foot"><button className="n-link" onClick={() => setData(true)}>My data and privacy</button><button className="n-link" onClick={() => openAppearance()}>Appearance</button>{onlyModule && <button className="n-link" onClick={() => { if (confirm("Log out of the app?")) void signOut(); }}>Log out</button>}</div>
 
     {form && <CheckinForm date={date} had={answers} onClose={() => setForm(false)} />}
     {run && <EnduranceSheet date={date} had={run === "new" ? null : run} onClose={() => setRun(null)} />}
     {test && <SweatSheet date={date} had={test === "new" ? null : test} onClose={() => setTest(null)} />}
-    {data && <DataSheet onClose={() => setData(false)} />}
   </>;
 }
 
 /* ------------------------------------------------------------- the daily questions --- */
-type Draft = Partial<Record<CheckinField, number | null>> & { supp_note?: string | null };
+type Draft = Partial<Record<CheckinField, number | null>> & { supp_note?: string | null } & Partial<Record<WhyKey, string | null>>;
 export function CheckinForm({ date, had, onClose }: { date: string; had: Answers; onClose: () => void }) {
-  const n = useNutri(), asked = askedOf(n.guide.checkin?.off), [v, setV] = useState<Draft>({ ...had }), set = (f: CheckinField, x: number | null) => setV((o) => ({ ...o, [f]: x }));
-  const wrong = asked.find((f) => !inRange(f, v[f])), changed = [...asked, "supp_note" as const].some((f) => (v[f] ?? null) !== (had[f] ?? null));
+  const n = useNutri(), asked = askedOf(n.guide.checkin?.off), [v, setV] = useState<Draft>({ ...had }), [why, setWhy] = useState<CheckinField | null>(null);
+  const set = (f: CheckinField, x: number | null) => setV((o) => ({ ...o, [f]: x }));
+  /** An answer that stands out asks for words right away, once: with words already there it stays quiet. */
+  const ask = (f: CheckinField, x: number | null) => { if (needsWhy(f, x) && !v[whyKey(f)]?.trim()) setWhy(f); };
+  const choose = (f: CheckinField, x: number | null) => { set(f, x); ask(f, x); };
+  const Why = ({ f }: { f: CheckinField }) => (needsWhy(f, v[f]) ? <button type="button" className={`nu-why${v[whyKey(f)]?.trim() ? "" : " need"}`} onClick={() => setWhy(f)}><I n={v[whyKey(f)]?.trim() ? "edit" : "note"} sm /><span>{v[whyKey(f)]?.trim() || (missingWhy([f], v, had) ? "Tell why, so you can save" : "Tell why")}</span></button> : null);
+  const wrong = asked.find((f) => !inRange(f, v[f])), missing = missingWhy(asked, v, had), changed = [...asked, ...asked.map(whyKey), "supp_note" as const].some((f) => (v[f] ?? null) !== (had[f] ?? null));
   const field = (f: CheckinField) => {
     const c = CHECKIN[f], x = v[f] ?? null;
     if (f === "supp") return <div key={f}><span className="n-label">Did you follow your supplement routine?</span><div className="nu-five three">{[3, 2, 1].map((k) => <button key={k} type="button" className={x === k ? "on" : ""} aria-pressed={x === k} onClick={() => set(f, x === k ? null : k)}>{SUPP[k - 1]}</button>)}</div>
-      <label className="n-label" htmlFor="ck-supp">Missed or changed something? <span className="n-s">optional</span></label><input id="ck-supp" className="n-field" maxLength={500} autoComplete="off" placeholder="Forgot the creatine" value={v.supp_note ?? ""} onChange={(e) => setV((o) => ({ ...o, supp_note: e.target.value || null }))} /></div>;
-    if (c.pick === "row") return <div key={f} role="group" aria-label={c.name}><span className="n-label">{c.name}{c.optional && <span className="n-s"> {c.optional}</span>}</span><div className="nu-five n-num">{c.scale!.map((t, i) => <button key={t} type="button" className={x === i + 1 ? "on" : ""} aria-pressed={x === i + 1} aria-label={`${i + 1}, ${t}`} onClick={() => set(f, x === i + 1 ? null : i + 1)}>{i + 1}</button>)}</div><div className="nu-ends n-s">{x ? <span className="is">{c.scale![x - 1]}</span> : <><span>{c.scale![0]}</span><span>{c.scale![4]}</span></>}</div></div>;
-    if (c.pick === "list") return <label key={f} className="nu-num"><span className="n-label">{c.name}</span><select className="n-field nu-sel" value={x ?? ""} onChange={(e) => set(f, e.target.value ? +e.target.value : null)}><option value="">Choose</option>{c.scale!.map((t, i) => <option key={t} value={i + 1}>{t}</option>)}</select></label>;
+      <label className="n-label" htmlFor="ck-supp">Missed or changed something?</label><input id="ck-supp" className="n-field" maxLength={500} autoComplete="off" placeholder="Forgot the creatine" value={v.supp_note ?? ""} onChange={(e) => setV((o) => ({ ...o, supp_note: e.target.value || null }))} /></div>;
+    if (c.pick === "row") return <div key={f} role="group" aria-label={c.name}><span className="n-label">{c.name}</span><div className="nu-five n-num">{c.scale!.map((t, i) => <button key={t} type="button" className={x === i + 1 ? "on" : ""} aria-pressed={x === i + 1} aria-label={`${i + 1}, ${t}`} onClick={() => choose(f, x === i + 1 ? null : i + 1)}>{i + 1}</button>)}</div><div className="nu-ends n-s">{x ? <span className="is">{c.scale![x - 1]}</span> : <><span>{c.scale![0]}</span><span>{c.scale![4]}</span></>}</div><Why f={f} /></div>;
+    if (c.pick === "list") return <div key={f}><label className="nu-num"><span className="n-label">{c.name}</span><select className="n-field nu-sel" value={x ?? ""} onChange={(e) => choose(f, e.target.value ? +e.target.value : null)}><option value="">Choose</option>{c.scale!.map((t, i) => <option key={t} value={i + 1}>{i + 1}. {t}</option>)}</select></label><Why f={f} /></div>;
+    if (f === "sleep_hours") return <div key={f} style={needsWhy(f, x) ? { gridColumn: "1 / -1" } : undefined}><Num label={c.name} unit={c.unit} value={x} bad={!inRange(f, x)} onValue={(k) => set(f, k)} onDone={() => { if (inRange(f, x)) ask(f, x); }} /><Why f={f} /></div>;
     return <Num key={f} label={c.name} unit={c.unit} value={x} bad={!inRange(f, x)} onValue={(k) => set(f, k == null ? null : c.whole ? Math.round(k) : k)} />;
   };
   return (
     <Sheet full label="Daily check-in" onClose={onClose}>{(close) => { const leave = () => { if (!changed || confirm("Close without saving?")) close(); }; return <>
       <div className="nu-top"><h2>Daily check-in</h2><button className="n-round" aria-label="Close" onClick={leave}><I n="x" /></button></div>
-      <form className="nu-form" onSubmit={(e) => { e.preventDefault(); if (wrong) return; const { ...checkin } = v; close(() => { n.store.setDay(date, { checkin }); n.say("Check-in saved"); }); }}>
+      <form className="nu-form" onSubmit={(e) => { e.preventDefault(); if (wrong) return; if (missing) { setWhy(missing); return; } close(() => { n.store.setDay(date, { checkin: withWhy(v) }); n.say("Check-in saved"); }); }}>
         <div className="n-view">
           <p className="n-s">{dayName(date, n.today)}, {longDate(date)}. Skip what doesn't apply. Your strength coach only sees your average sleep, stress and recovery.</p>
           {GROUPS.map((g) => ({ ...g, fields: g.fields.filter((f) => asked.includes(f)) })).filter((g) => g.fields.length).map((g) => <section key={g.title} className="nu-group"><h3 className="n-sub">{g.title}</h3>{g.sub && <p className="n-s">{g.sub}</p>}{g.fields.length > 1 && !g.fields.some((f) => CHECKIN[f].pick === "row") ? <div className="nu-grid">{g.fields.map(field)}</div> : g.title === "Sleep and recovery" ? <><div className="nu-grid">{g.fields.filter((f) => !CHECKIN[f].pick).map(field)}</div>{g.fields.filter((f) => CHECKIN[f].pick).map(field)}</> : g.fields.map(field)}</section>)}
         </div>
         <div className="nu-dock">{wrong && <p className="nu-warn" role="alert" style={{ margin: "0 0 10px" }}>{CHECKIN[wrong].name}: this number can't be right.</p>}<button className="n-btn" disabled={!!wrong || !changed}>Save check-in</button></div>
       </form>
+      {why && <WhySheet f={why} value={v[why]!} text={v[whyKey(why)] ?? ""} onSave={(t) => setV((o) => ({ ...o, [whyKey(why)]: t }))} onClose={() => setWhy(null)} />}
     </>; }}</Sheet>
+  );
+}
+
+/** Words only stay with an answer that still needs them: after 2 became 4 they are gone. */
+const withWhy = (v: Draft): Draft => { const out: Draft = { ...v }; for (const f of Object.keys(CHECKIN) as CheckinField[]) if (v[whyKey(f)] != null && !needsWhy(f, v[f])) out[whyKey(f)] = null; return out; };
+function WhySheet({ f, value, text, onSave, onClose }: { f: CheckinField; value: number; text: string; onSave: (t: string) => void; onClose: () => void }) {
+  const [t, setT] = useState(text), c = CHECKIN[f], clean = t.replace(/\s+/g, " ").trim();
+  return (
+    <Sheet label={`${c.name}: tell why`} onClose={onClose}>{(close) => <>
+      <SheetHead title={c.name} sub={c.scale ? `${value} of 5, ${c.scale[value - 1].toLowerCase()}` : `${fineText(value)} hours`} onClose={() => close()} />
+      <form onSubmit={(e) => { e.preventDefault(); if (clean) close(() => onSave(clean)); }}>
+        <label className="n-lead" htmlFor="ck-why" style={{ display: "block", margin: "10px 0 12px" }}>{whyAsk(f)}</label>
+        <textarea id="ck-why" className="n-field" autoFocus maxLength={WHY_MAX} placeholder={f === "sleep_hours" ? "Late training, a short night, stress…" : "Tired, stress, pain, a bad night, or something else"} value={t} onChange={(e) => setT(e.target.value)} />
+        <button className="n-btn" style={{ marginTop: 14 }} disabled={!clean}>Done</button>
+        <p className="n-s" style={{ marginTop: 10, textAlign: "center" }}>In your own words. Only your nutrition coach reads this.</p>
+      </form>
+    </>}</Sheet>
   );
 }
 
@@ -89,7 +111,7 @@ function EnduranceSheet({ date, had, onClose }: { date: string; had: Endurance |
       <SheetHead title={had ? "Edit session" : "Endurance session"} sub={`${dayName(had?.date ?? date, n.today)}, ${longDate(had?.date ?? date)}`} onClose={() => close()} />
       <form onSubmit={(e) => { e.preventDefault(); if (ok) close(save); }}>
         <label className="nu-num"><span className="n-label">Activity type</span><select className="n-field nu-sel" value={activity} onChange={(e) => setActivity(e.target.value as Activity)}>{ACTIVITIES.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
-        <div className="nu-grid"><Num label="Duration" unit="min" value={min} bad={bad.min} onValue={setMin} /><Num optional label="Average speed" unit="km/h" value={speed} bad={bad.speed} onValue={setSpeed} /><Num optional label="Avg heart rate" unit="bpm" value={hr} bad={bad.hr} onValue={setHr} /><Num optional label="Energy, est." unit="kcal" value={kcal} bad={bad.kcal} onValue={setKcal} /></div>
+        <div className="nu-grid"><Num label="Duration" unit="min" value={min} bad={bad.min} onValue={setMin} /><Num label="Average speed" unit="km/h" value={speed} bad={bad.speed} onValue={setSpeed} /><Num label="Avg heart rate" unit="bpm" value={hr} bad={bad.hr} onValue={setHr} /><Num label="Energy, est." unit="kcal" value={kcal} bad={bad.kcal} onValue={setKcal} /></div>
         <button className="n-btn" style={{ marginTop: 18 }} disabled={!ok}>Save</button>
       </form>
       {had && <button className="n-quiet n-bad" onClick={() => close(() => { n.store.put("nutri_sessions", { ...had, deleted: true }); n.say("Session removed", () => n.store.put("nutri_sessions", { ...had, deleted: false })); })}>Remove this session</button>}

@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { addDays, kcalText, kgText, litres, planOn, range, signed } from "../../../lib/nutrition/calc";
 import { flags, logState, report, targetOn, type Flag, type Report } from "../../../lib/nutrition/insights";
+import { weeklyOf } from "../../../lib/nutrition/weekly";
 import { avg7, weeklyRate } from "../../../lib/nutrition/weight";
 import { phaseLabel, type Plan } from "../../../lib/nutrition/types";
 import { meetCountdown } from "../../../lib/data/meets";
@@ -11,7 +12,7 @@ import type { ClientRow } from "../coachData";
 import { firstName, Tabs, day, today as now, useCoach, viewOf, type View } from "./shared";
 
 type Row = View & { plan: Plan | null; flags: Flag[]; r: Report; dots: ("full" | "part" | "none")[]; weight: number | null; pct: number | null };
-type Show = "all" | "look" | "meet";
+type Show = "all" | "look";
 /** Who needs a look first. Logging before numbers: an average of two days says nothing. */
 export function Overview({ clients, others = [], onOpen }: { clients: ClientRow[]; /** followed by the nutritionist, without the module */ others?: ClientRow[]; onOpen: (athleteId: string) => void }) {
   const c = useCoach(), today = now(), [days, setDays] = useState<"7" | "28">("7"), [show, setShow] = useState<Show>("all"), v = c.snapshot();
@@ -19,10 +20,10 @@ export function Overview({ clients, others = [], onOpen }: { clients: ClientRow[
     const it = viewOf(c, cl);
     if (!it) return null;
     const w = avg7(it.data.weights, today), rate = weeklyRate(it.data.weights, today);
-    return { ...it, plan: planOn(it.data.plans, today), flags: [...c.asks(it.userId).slice(-1).map((n) => ({ id: "coach", weight: 92, text: `Note from ${n.author_name.split(" ")[0]}` })), ...flags(it.data, today)], r: report(it.data, addDays(today, -+days), addDays(today, -1), today), dots: range(addDays(today, -7), addDays(today, -1)).map((d) => logState(it.data.totals.get(d), targetOn(it.data, d))), weight: w, pct: rate != null && w ? (rate / w) * 100 : null };
+    return { ...it, plan: planOn(it.data.plans, today), flags: [...c.asks(it.userId).slice(-1).map((n) => ({ id: "coach", weight: 92, text: `Note from ${n.author_name.split(" ")[0]}` })), ...(it.person.checkinOn && weeklyOf(it.person.guide.checkin, it.person.settings.weeks, today)?.state === "overdue" ? [{ id: "weekly", weight: 58, text: "Weekly check-in overdue" }] : []), ...flags(it.data, today)], r: report(it.data, addDays(today, -+days), addDays(today, -1), today), dots: range(addDays(today, -7), addDays(today, -1)).map((d) => logState(it.data.totals.get(d), targetOn(it.data, d))), weight: w, pct: rate != null && w ? (rate / w) * 100 : null };
   }).filter((x): x is Row => !!x).sort((a, b) => (b.flags[0]?.weight ?? 0) - (a.flags[0]?.weight ?? 0) || a.client.name.localeCompare(b.client.name)), [c, v, clients, days, today]);
-  const look = rows.filter((r) => (r.flags[0]?.weight ?? 0) >= 50), meets = rows.filter((r) => r.data.meet).sort((a, b) => a.data.meet!.date.localeCompare(b.data.meet!.date)), unread = rows.reduce((s, r) => s + r.person.notes.filter((n) => n.from_athlete && !n.seen_at).length, 0);
-  const list = show === "look" ? look : show === "meet" ? meets : rows;
+  const look = rows.filter((r) => (r.flags[0]?.weight ?? 0) >= 50), unread = rows.reduce((s, r) => s + r.person.notes.filter((n) => n.from_athlete && !n.seen_at).length, 0);
+  const list = show === "look" ? look : rows;
   const logged = rows.filter((r) => r.dots.filter((d) => d === "full").length >= 5).length;
   return (
     <div className="cc-page">
@@ -33,7 +34,7 @@ export function Overview({ clients, others = [], onOpen }: { clients: ClientRow[
         </div>
       </div>
       <div className="cc-filters">
-        <div className="cc-chips">{([["all", `Everyone`], ["look", `Need a look (${look.length})`], ["meet", `Towards a meet (${meets.length})`]] as [Show, string][]).map(([k, t]) => <button key={k} className="cc-chip" aria-current={show === k} onClick={() => setShow(k)}>{t}</button>)}</div>
+        <div className="cc-chips">{([["all", `Everyone`], ["look", `Need a look (${look.length})`]] as [Show, string][]).map(([k, t]) => <button key={k} className="cc-chip" aria-current={show === k} onClick={() => setShow(k)}>{t}</button>)}</div>
         <Tabs label="Averages over" value={days} options={[["7", "Last 7 days"], ["28", "Last 4 weeks"]]} onPick={setDays} />
       </div>
       {c.failed && <p className="cn-warn" role="alert">The nutrition data couldn't be read. Check your connection and press refresh.</p>}
@@ -50,7 +51,7 @@ export function Overview({ clients, others = [], onOpen }: { clients: ClientRow[
             <div>{r.flags.length ? r.flags.slice(0, 2).map((f) => <span key={f.id} className={`cn-flag${f.weight >= 95 ? " hot" : f.weight >= 50 ? " mid" : ""}`}>{f.text}</span>) : <span className="cn-flag fine"><Icon name="check" className="sm" />Going well</span>}{r.flags.length > 2 && <span className="cc-cell-s">and {r.flags.length - 2} more</span>}</div>
           </div>
         ))}
-        {!list.length && <p className="cc-sub" style={{ marginTop: 22 }}>{show === "look" ? "Nobody needs a look right now." : "Nobody with Nutrition is in for a meet."}</p>}
+        {!list.length && <p className="cc-sub" style={{ marginTop: 22 }}>Nobody needs a look right now.</p>}
       </>}
       {others.length > 0 && <section className="cn-others"><h2>Training only</h2><p className="cc-cell-s">They don't log food in the app yet. The head coach turns that on under Access.</p><div className="cc-chips">{others.map((x) => <button key={x.athleteId} className="cc-chip" onClick={() => onOpen(x.athleteId)}>{x.name}</button>)}</div></section>}
     </div>

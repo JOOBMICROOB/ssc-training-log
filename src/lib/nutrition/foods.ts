@@ -1,5 +1,6 @@
 import { macroKcal, parseNum, uid } from "./calc";
 import { eanProblem, normalizeEan } from "./ean";
+import { fits, partsOf, plain } from "./foodWords";
 import type { Food } from "./types";
 
 /** The food database: checking a product, finding doubles, CSV in and out. */
@@ -48,7 +49,6 @@ export function foodWarnings(f: FoodDraft): string[] {
   return out;
 }
 
-const plain = (s: string) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^a-z0-9%]+/g, " ").trim();
 export const foodKey = (f: Pick<Food, "name" | "brand">) => `${plain(f.name).split(" ").sort().join(" ")}|${plain(f.brand)}`;
 /** One product, many barcodes: a can, a large bottle and a Christmas edition are the same product. */
 export const codesOf = (f: Pick<Food, "barcode" | "other_barcodes">) => [...(f.barcode ? [f.barcode] : []), ...(f.other_barcodes ?? [])];
@@ -67,16 +67,19 @@ export function findDouble(f: Pick<Food, "id" | "name" | "brand" | "barcode" | "
   return named ? { food: named, by: "name" } : null;
 }
 
-/** Best match first: every typed word has to be there; the start of the name wins. */
+/** Best match first: every typed word has to be there, or its English name (foodWords.ts); the start of the name wins. */
 export function searchFoods(list: Food[], q: string, boost: Map<string, number> = new Map(), limit = 40): Food[] {
-  const words = plain(q).split(" ").filter(Boolean);
+  const words = plain(q).split(" ").filter(Boolean), parts = partsOf(q);
   if (!words.length) return [];
   const scored: [number, Food][] = [];
   for (const f of list) {
     if (f.archived) continue;
     const name = plain(f.name), all = `${name} ${plain(f.brand)}`;
-    if (!words.every((w) => all.includes(w))) continue;
-    scored.push([(name === words.join(" ") ? 60 : 0) + (name.startsWith(words[0]) ? 40 : 0) + (words.every((w) => ` ${all}`.includes(` ${w}`)) ? 20 : 0) + Math.min(30, (boost.get(f.id) ?? 0) * 6) + (f.owner ? 5 : 0) - name.length / 20, f]);
+    const how = parts.map((p) => fits(all, p));
+    if (how.includes(0)) continue;
+    // By its English name: "kwark" starts with Quark, just like "quark" does.
+    const first = how[0] === 1 ? parts[0].english.some((e) => ` ${name} `.startsWith(` ${e.join(" ")}`)) : name.startsWith(words[0]), same = how.includes(1) ? parts.length === 1 && parts[0].english.some((e) => name === e.join(" ")) : name === words.join(" ");
+    scored.push([(same ? 60 : 0) + (first ? 40 : 0) + (parts.every((p, i) => how[i] === 1 || p.typed.every((w) => ` ${all}`.includes(` ${w}`))) ? 20 : 0) + Math.min(30, (boost.get(f.id) ?? 0) * 6) + (f.owner ? 5 : 0) - name.length / 20, f]);
   }
   return scored.sort((a, b) => b[0] - a[0] || a[1].name.localeCompare(b[1].name)).slice(0, limit).map(([, f]) => f);
 }

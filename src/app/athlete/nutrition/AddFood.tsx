@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { addDays, foodItem, kcalText, recipeItem, sum } from "../../../lib/nutrition/calc";
+import { matches } from "../../../lib/nutrition/foodWords";
 import { searchFoods } from "../../../lib/nutrition/foods";
 import { foodCounts, itemKey, itemOf, lastMeal, recentItems } from "../../../lib/nutrition/suggest";
 import type { Food, Item, MealSlot, Recipe } from "../../../lib/nutrition/types";
@@ -23,14 +24,15 @@ export function AddFood({ date, meal: slot, onPick, onClose }: { date?: string; 
   const input = useRef<HTMLInputElement>(null);
   const slots = [...n.meals.filter((m) => !isSnack(m.id)), ...n.meals.filter((m) => isSnack(m.id)), ...(slot && !n.meals.some((m) => m.id === slot.id) ? [slot] : [])]; // a moment of the plan keeps its own place
   const meal = slots.find((m) => m.id === mealId), before = useMemo(() => (date && mealId && !entries.some((e) => e.date === date && e.meal === mealId) ? lastMeal(entries, mealId, date) : null), [entries, date, mealId]);
+  const look = mealLook(mealId);
   const counts = useMemo(() => foodCounts(entries, today), [entries]);
   const recent = useMemo(() => recentItems(entries, mealId, today), [entries, mealId]);
   const last = useMemo(() => new Map(recentItems(entries, mealId, today, 400).map((i) => [itemKey(i), i])), [entries, mealId]);
-  const mine = store.all("nutri_foods").filter((f) => !f.archived), all = useMemo(() => [...mine, ...foods.list()], [foods.snapshot(), store.snapshot()]);
+  const mine = store.all("nutri_foods").filter((f) => !f.archived && !foods.get(f.id)), all = useMemo(() => [...mine, ...foods.list()], [foods.snapshot(), store.snapshot()]);
   const own = store.all("nutri_recipes").filter((r) => !r.deleted).sort((a, b) => a.name.localeCompare(b.name));
   const library = n.library.list().map(asRecipe).sort((a, b) => a.name.localeCompare(b.name));
   const asItem = (f: Food) => ({ ...foodItem(f), ...(last.get(f.id) ? { amount: last.get(f.id)!.amount } : {}) }); // the amount of last time, today's label
-  const hits = q.trim() ? searchFoods(all, q, counts) : [], recipeHits = q.trim() ? [...own, ...library].filter((r) => r.name.toLowerCase().includes(q.trim().toLowerCase())) : [];
+  const hits = q.trim() ? searchFoods(all, q, counts) : [], recipeHits = q.trim() ? [...own, ...library].filter((r) => matches(r.name, q)) : [];
   const favs = (settings.favorites ?? []).map((id) => foods.get(id) ?? store.get("nutri_foods", id)).filter((f): f is Food => !!f && !f.archived);
 
   const put = (items: Item[], to = mealId) => {
@@ -53,7 +55,7 @@ export function AddFood({ date, meal: slot, onPick, onClose }: { date?: string; 
   return (
     <Sheet full label="Add food" onClose={onClose}>{(close) => <>
       <div className="nu-top"><h2>{onPick ? "Add an ingredient" : `Log food${date && date !== today ? `, ${dayName(date, today).toLowerCase()}` : ""}`}</h2><button className="n-round" aria-label="Close" onClick={() => close()}><I n="x" /></button></div>
-      {!onPick && <div className="nu-chips nu-scrollx nu-which" role="group" aria-label="Which meal is it for">{slots.map((m) => <button key={m.id} type="button" className={m.id === mealId ? "on" : ""} aria-pressed={m.id === mealId} onClick={() => setMeal(m.id)}>{m.name}</button>)}</div>}
+      {!onPick && <label className={`nu-which c-${look[1]}`}><Tile n={look[0]} tone={look[1]} /><select className="n-field nu-sel" aria-label="Which meal is it for" value={mealId} onChange={(e) => setMeal(e.target.value)}>{!mealId && <option value="">Choose the meal</option>}{slots.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>}
       <div className="nu-search">
         <input ref={input} className="n-field" type="search" enterKeyHint="search" autoComplete="off" placeholder="Search product or brand" aria-label="Search product or brand" value={q} onChange={(e) => { setQ(e.target.value); setMiss(""); }} />
         <button className="n-round" aria-label="Scan a barcode" onClick={() => setScan(true)}><I n="scan" /></button>
@@ -104,14 +106,14 @@ function WhichMeal({ slots, what, onPick, onClose }: { slots: MealSlot[]; what: 
 
 function QuickAdd({ onSave, onClose }: { onSave: (it: Item) => void; onClose: () => void }) {
   const [name, setName] = useState(""), [v, setV] = useState<Record<"kcal" | "protein" | "carbs" | "fat", number | null>>({ kcal: null, protein: null, carbs: null, fat: null });
-  const f = (k: keyof typeof v, label: string, unit: string, opt = true) => <Num label={label} unit={unit} optional={opt} value={v[k]} onValue={(x) => setV((o) => ({ ...o, [k]: x }))} />;
+  const f = (k: keyof typeof v, label: string, unit: string) => <Num label={label} unit={unit} value={v[k]} onValue={(x) => setV((o) => ({ ...o, [k]: x }))} />;
   const ok = v.kcal != null && v.kcal > 0 && v.kcal <= 10000;
   return (
     <Sheet label="Only calories" onClose={onClose}>{(close) => <>
       <SheetHead title="Only calories" sub="For a meal out or a rough estimate. An estimate beats an empty day." onClose={() => close()} />
       <form onSubmit={(e) => { e.preventDefault(); if (ok) close(() => onSave({ food_id: null, recipe_id: null, name: name.trim() || "Estimate", brand: "", amount: 1, unit: "serving", basis: 1, serving_size: null, serving_label: "", nutrients: { kcal: v.kcal!, protein: v.protein ?? 0, carbs: v.carbs ?? 0, fat: v.fat ?? 0 } })); }}>
-        <label className="n-label" htmlFor="qa-name">What was it <span className="n-s">optional</span></label><input id="qa-name" className="n-field" placeholder="Dinner out" value={name} maxLength={120} autoComplete="off" onChange={(e) => setName(e.target.value)} />
-        <div className="nu-grid">{f("kcal", "Calories", "kcal", false)}{f("protein", "Protein", "g")}{f("carbs", "Carbs", "g")}{f("fat", "Fat", "g")}</div>
+        <label className="n-label" htmlFor="qa-name">What was it</label><input id="qa-name" className="n-field" placeholder="Dinner out" value={name} maxLength={120} autoComplete="off" onChange={(e) => setName(e.target.value)} />
+        <div className="nu-grid">{f("kcal", "Calories", "kcal")}{f("protein", "Protein", "g")}{f("carbs", "Carbs", "g")}{f("fat", "Fat", "g")}</div>
         <button className="n-btn" style={{ marginTop: 18 }} disabled={!ok}>Add</button>
       </form>
     </>}</Sheet>

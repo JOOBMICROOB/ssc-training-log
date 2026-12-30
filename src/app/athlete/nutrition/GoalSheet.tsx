@@ -45,7 +45,7 @@ export function GoalSheet({ onClose }: { onClose: () => void }) {
         </div>
         {why && kcal != null && kcal >= 100 && <p className="n-cue warn" role="status" style={{ margin: "14px 0 0" }}>{why}</p>}
         {goal && w && goal.kcal / w < 25 && <p className="n-cue" style={{ margin: "14px 0 0" }}>That is {kgText(goal.kcal / w, 0)} kcal per kg, which is low for someone who trains. Watch your energy and recovery, and tell your coach.</p>}
-        <div style={{ marginTop: 18 }}><Num label="Water" optional unit="ml" placeholder="2500" value={water} bad={badWater} onValue={setWater} /></div>
+        <div style={{ marginTop: 18 }}><Num label="Water" unit="ml" placeholder="2500" value={water} bad={badWater} onValue={setWater} /></div>
         {water ? <p className="n-s n-num" style={{ marginTop: 6 }}>{litres(water)} a day</p> : null}
         <button className="n-btn" style={{ marginTop: 18 }} disabled={(!goal && !waterOnly) || badWater}>{had ? "Save" : "Set my goal"}</button>
       </form>

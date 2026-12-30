@@ -5,7 +5,7 @@ import { eanCheckDigit, eanProblem, normalizeEan } from "./ean";
 import { codesOf, emptyFood, findDouble, foodErrors, foodWarnings, parseCsv, readFoods, searchFoods, writeFoods } from "./foods";
 import { flags, logState, maintenance, report, weekText, type AthleteData } from "./insights";
 import type { DayTotals, Entry, Food, Plan } from "./types";
-import { avg7, blocksOf, changeOver, firstPeriod, periodDays, periodsFor, periodText, trendSeries, classLimit, className, classOutlook, monthlyAverages, weeklyAverages, weeklyRate } from "./weight";
+import { avg7, blocksOf, changeOver, firstPeriod, periodDays, periodsFor, periodText, trendPaths, trendSeries, classLimit, className, classOutlook, monthlyAverages, weeklyAverages, weeklyRate } from "./weight";
 
 const food = (over: Partial<Food> = {}): Food => ({ ...emptyFood(), id: uid(), owner: null, client_at: 1, name: "Oats", brand: "B", kcal: 372, protein: 13.5, carbs: 58.7, fat: 7, fiber: 10, serving_size: 50, serving_label: "bowl", ...over });
 const TODAY = "2026-12-28"; // a Monday
@@ -207,6 +207,15 @@ describe("periods of the bodyweight graph", () => {
     expect(periodText("week", w, on("2027-01-06"))).toBe("No weigh-ins this week yet.");
     expect(periodText("block", w, on("2026-12-20"))).toContain("kg since this block started on 30 November");
     expect(periodText("block", w, on("2026-12-29"))).toBe("");
+  });
+  it("goes on across a period without weigh-ins, marked as estimated and never as a weigh-in", () => {
+    const some = [{ date: "2026-10-01", kg: 80 }, { date: "2026-10-31", kg: 86 }], p = trendSeries(some, "2026-09-28", "2026-11-12", "2026-11-12"), of = (d: string) => p.find((x) => x.date === d)!;
+    expect(of("2026-09-30")).toEqual({ date: "2026-09-30", trend: null, kg: null }); // before the first one: nothing
+    expect(p.filter((x) => x.kg != null).length).toBe(2); expect(p.some((x) => x.trend === 0)).toBe(false);
+    expect(of("2026-10-07").est).toBeUndefined(); expect(of("2026-10-08")).toMatchObject({ est: true, kg: null }); expect(of("2026-10-19").trend).toBeCloseTo(83, 5); expect(of("2026-10-31")).toEqual({ date: "2026-10-31", trend: 86, kg: 86 });
+    expect(of("2026-11-06").trend).toBe(86); expect(of("2026-11-07").trend).toBeNull(); // after the last one: nothing
+    expect(trendSeries(some, "2026-10-15", "2026-10-20", "2026-11-12").every((x) => x.est && x.trend != null)).toBe(true); // the gap began before this period
+    const { d, est } = trendPaths(p, (i, v) => `${i} ${v.toFixed(1)}`); expect(d.match(/M/g)?.length).toBe(2); expect(est.match(/M/g)?.length).toBe(1); expect(est.startsWith("M9 80.0")).toBe(true); expect(est.endsWith("L33 86.0")).toBe(true);
   });
   it("shows years of weigh-ins up to today", () => {
     const old = [{ date: "2023-01-01", kg: 80 }, { date: "2026-12-29", kg: 82 }], p = trendSeries(old, "2023-01-01", "2026-12-29");

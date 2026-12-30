@@ -7,6 +7,7 @@ import { dayFacts, dayName, useNutri } from "./state";
 import { I, Num, Sheet, SheetHead, Tile } from "./ui";
 import { waterIn, waterPart, type Water } from "./waterLevel";
 
+const QUICK = [-250, 250, 500];
 const GLASS = 250, HARD = 7; // m/s² on top of gravity: a real shake or a brisk walk, not a phone in the hand
 /** iPhones only tell a page that they move after the athlete said yes, and only when asked from a tap. */
 const askMotion = () => (window.DeviceMotionEvent as unknown as { requestPermission?: () => Promise<string> } | undefined)?.requestPermission;
@@ -44,15 +45,18 @@ export function WaterButton({ date }: { date: string }) {
     window.addEventListener("devicemotion", on); return () => window.removeEventListener("devicemotion", on);
   }, []);
   const add = () => { water.current?.stir(); set(now() + GLASS); if (!asked && motionOn()) { asked = true; void askMotion()?.().catch(() => {}); } };
+  const hold = useHold(() => { n.say(""); setSheet(true); });
+  const tap = () => { add(); try { if (!localStorage.getItem(HINT)) { localStorage.setItem(HINT, "1"); n.say("Hold the water card for more options"); } } catch { /* only a hint */ } };
   return <>
-    <div ref={box} className="nu-wbtn c-cyan" role="group" aria-label="Water">
+    <div ref={box} className={`nu-wbtn c-cyan${hold.down ? " down" : ""}`} role="group" aria-label="Water" {...hold.on}>
       <svg className="lvl" aria-hidden="true"><path ref={shape} /></svg>
-      <button type="button" className="t n-num" aria-label={`Add ${GLASS} ml of water, now ${litres(ml)}${goal ? ` of ${litres(goal)}` : ""}`} onClick={add}><b>{goal > 0 ? <>{litres(ml).replace(" L", "")}<small> / {litres(goal)}</small></> : litres(ml)}</b><span className="n-s">{reached ? <><I n="check" sm />Target reached</> : <><I n="plus" sm />{GLASS} ml</>}</span></button>
-      <HoldDots onHold={() => setSheet(true)} onTap={() => n.say("Press and hold the dots for the water options")} />
+      <button type="button" className="t n-num" aria-label={`Add ${GLASS} ml of water, now ${litres(ml)}${goal ? ` of ${litres(goal)}` : ""}. Press and hold for the options`} onClick={tap}><b>{goal > 0 ? <>{litres(ml).replace(" L", "")}<small> / {litres(goal)}</small></> : litres(ml)}</b><span className="n-s">{reached ? <><I n="check" sm />Target reached</> : <><I n="plus" sm />{GLASS} ml</>}</span></button>
+      <button type="button" className="nu-sr" onClick={() => setSheet(true)}>Water options</button>
     </div>
     {sheet && <WaterSheet date={date} onClose={() => setSheet(false)} />}
   </>;
 }
+const HINT = "ssc.water.hold";
 
 /** Letting go after a hold gives a click on whatever is under the finger by then: the edge of the sheet that just opened, which would close it. */
 function swallowRelease() {
@@ -60,16 +64,16 @@ function swallowRelease() {
   document.addEventListener("click", click, true);
   for (const t of ["pointerup", "pointercancel"]) window.addEventListener(t, up, { capture: true, once: true });
 }
-/** The three dots open after holding them for a moment, so a tap for a glass that lands just beside it does nothing. A keyboard opens them at once. */
-function HoldDots({ onHold, onTap }: { onHold: () => void; onTap: () => void }) {
-  const timer = useRef(0), from = useRef<[number, number] | null>(null), held = useRef(false), [down, setDown] = useState(false);
+/** Holding for a moment, anywhere on the card. A finger that moves is scrolling, and a tap stays a tap. */
+function useHold(open: () => void) {
+  const timer = useRef(0), from = useRef<[number, number] | null>(null), [down, setDown] = useState(false);
   const stop = () => { clearTimeout(timer.current); from.current = null; setDown(false); };
   useEffect(() => () => clearTimeout(timer.current), []);
-  return <button type="button" className={`ed${down ? " down" : ""}`} aria-label="Water options, press and hold" aria-haspopup="dialog" title="Press and hold"
-    onPointerDown={(e) => { if (e.button) return; held.current = false; from.current = [e.clientX, e.clientY]; setDown(true); clearTimeout(timer.current); timer.current = window.setTimeout(() => { held.current = true; stop(); swallowRelease(); onHold(); }, 450); }}
-    onPointerMove={(e) => { const f = from.current; if (f && Math.hypot(e.clientX - f[0], e.clientY - f[1]) > 10) { held.current = true; stop(); } }}
-    onPointerUp={stop} onPointerCancel={stop} onPointerLeave={stop} onContextMenu={(e) => e.preventDefault()}
-    onClick={(e) => { if (e.detail === 0) onHold(); else if (!held.current) onTap(); }}><I n="more" /></button>;
+  return { down, on: {
+    onPointerDown: (e: React.PointerEvent) => { if (e.button || !e.isPrimary) return; from.current = [e.clientX, e.clientY]; setDown(true); clearTimeout(timer.current); timer.current = window.setTimeout(() => { stop(); swallowRelease(); open(); }, 480); },
+    onPointerMove: (e: React.PointerEvent) => { const f = from.current; if (f && Math.hypot(e.clientX - f[0], e.clientY - f[1]) > 8) stop(); },
+    onPointerUp: stop, onPointerCancel: stop, onPointerLeave: stop, onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+  } };
 }
 
 /** Water while logging food: an amount on top of what is there, on the same day and in the same number. */
@@ -87,14 +91,19 @@ export function AddWater({ date, onAdded }: { date: string; onAdded: () => void 
   </>;
 }
 
+/** The water of the day: three buttons that count at once, and the total to type in. */
 export function WaterSheet({ date, onClose }: { date: string; onClose: () => void }) {
-  const n = useNutri(), { ml, goal, set } = useWater(date), [v, setV] = useState<number | null>(ml), [moves, setMoves] = useState(motionOn), [aim, setAim] = useState(false);
+  const n = useNutri(), { ml, goal, reached, now, set } = useWater(date), [v, setV] = useState<number | null>(ml), [moves, setMoves] = useState(motionOn), [aim, setAim] = useState(false);
+  useEffect(() => setV(ml), [ml]);
   if (aim) return <GoalSheet onClose={onClose} />;
+  const left = goal - ml;
   return (
     <Sheet label="Water" onClose={onClose}>{(close) => <>
-      <SheetHead title="Water" sub={goal ? `Target ${litres(goal)}` : undefined} onClose={() => close()} />
-      <form onSubmit={(e) => { e.preventDefault(); close(() => set(v ?? 0)); }}><div style={{ marginTop: 14 }}><Num big label={`Water, ${dayName(date, n.today).toLowerCase()}`} unit="ml" value={v} onValue={setV} /></div>
-        <div className="nu-chips">{[-250, 330, 500].map((x) => <button key={x} type="button" disabled={(v ?? 0) + x < 0} onClick={() => setV((v ?? 0) + x)}>{x < 0 ? "−" : "+"} {Math.abs(x)} ml</button>)}</div><button className="n-btn">Save</button></form>
+      <SheetHead title="Water" sub={dayName(date, n.today)} onClose={() => close()} />
+      <div className="nu-wnow c-cyan n-num" role="status"><b>{litres(ml)}</b><span className="n-s">{!goal ? "today, no target" : reached ? <><I n="check" sm />Target of {litres(goal)} reached</> : `${litres(left)} to go, target ${litres(goal)}`}</span>
+        <span className="n-track" role="img" aria-label={goal ? `${Math.min(100, Math.round((ml / goal) * 100))}% of the target` : litres(ml)}><i style={{ width: `${waterPart(ml, goal) * 100}%` }} /></span></div>
+      <div className="nu-wquick n-num">{QUICK.map((x) => <button key={x} type="button" disabled={x < 0 && ml <= 0} onClick={() => set(now() + x)}>{x < 0 ? "−" : "+"}{Math.abs(x)} ml</button>)}</div>
+      <form className="nu-wset" onSubmit={(e) => { e.preventDefault(); close(() => set(v ?? 0)); }}><Num label="Total of the day" unit="ml" value={v} onValue={setV} /><button className="n-btn" disabled={(v ?? 0) === ml || (v ?? 0) > 20000}>Save</button></form>
       {n.goalLocked ? <Locked what="water goal" /> : <button type="button" className="n-quiet" onClick={() => setAim(true)}>{goal ? "Change my water goal" : "Set a water goal"}</button>}
       {askMotion() && navigator.maxTouchPoints > 0 && (!heard || choice() != null) && <button type="button" className="n-quiet" aria-pressed={moves} onClick={() => { const on = !moves; setMoves(on); try { localStorage.setItem(MOTION, on ? "1" : "0"); } catch { /* only a nicety */ } if (on) { asked = true; void askMotion()!().then((r) => { if (r !== "granted") setMoves(false); }).catch(() => setMoves(false)); } }}>{moves ? "Water moves with your phone: on" : "Let the water move with your phone"}</button>}
     </>}</Sheet>

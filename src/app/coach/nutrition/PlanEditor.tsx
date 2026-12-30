@@ -102,7 +102,7 @@ export function PlanEditor({ v, edit, onClose }: { v: View; edit?: Plan; onClose
             <NumIn label="Protein" unit="g" value={x?.protein ?? null} onValue={(n) => set(k, { protein: n ?? NaN })} hint={hint(x, "protein", w)} />
             <NumIn label="Fat" unit="g" value={x?.fat ?? null} onValue={(n) => set(k, { fat: n ?? NaN })} hint={hint(x, "fat", w)} />
             <NumIn label="Carbs" unit="g" value={x?.carbs ?? null} onValue={(n) => set(k, { carbs: n ?? NaN })} hint={hint(x, "carbs", w) ?? "The rest"} />
-            <NumIn label="Water" unit="ml" value={x?.water || null} onValue={(n) => set(k, { water: n ?? 0 })} /></div>; })}
+            {!edit && <NumIn label="Water" unit="ml" value={x?.water || null} onValue={(n) => set(k, { water: n ?? 0 })} />}</div>; })}
         </div>
         {varies && <div className="cn-between"><div className="cc-chips" style={{ margin: 0 }}>{(["heavy", "meet"] as DayType[]).map((k) => <button key={k} type="button" className="cc-chip" aria-current={split.includes(k)} aria-pressed={split.includes(k)} onClick={() => extra(k)}>{split.includes(k) ? "" : "+ "}{DAY_TYPE_LABEL[k]}</button>)}</div>{mean != null && <span className="cc-cell-s n-num">{kcalText(mean)} kcal a day over the first week</span>}</div>}
         {varies && <div className="cn-sched"><label className="cn-check"><input type="checkbox" checked={!own} onChange={(e) => setOwn(!e.target.checked)} />Training days follow the training program</label>{own && <Days label="Training days" list={train} onList={setTrain} />}{split.includes("heavy") && <><span className="cc-cell-s">Heavy days</span><Days label="Heavy days" list={heavy} onList={setHeavy} /></>}</div>}

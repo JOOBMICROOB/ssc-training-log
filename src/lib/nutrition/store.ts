@@ -1,6 +1,6 @@
 import type { Kv } from "./kv";
 import { addDays, localIso } from "./calc";
-import type { CheckinField, DayRow, Entry, Food, MealPlan, Note, Plan, Recipe, Session, Settings, SettingsData } from "./types";
+import type { CheckinField, DayRow, Entry, Food, MealPlan, Note, Plan, Recipe, Session, Settings, SettingsData, WhyKey } from "./types";
 
 /**
  * The athlete's own nutrition data: on the phone first, in the cloud right after.
@@ -134,9 +134,11 @@ export class NutriStore {
   }
   setSettings(patch: Partial<SettingsData>) { this.patch("nutri_settings", { user_id: this.userId, data: {} }, { data: patch }); }
   /** Water, day type or check-in answers of one day; `null` clears an answer. */
-  setDay(date: string, patch: { water_ml?: number; day_type?: DayRow["day_type"]; checkin?: Partial<Record<CheckinField, number | null>> & { supp_note?: string | null } }) {
+  setDay(date: string, patch: { water_ml?: number; day_type?: DayRow["day_type"]; checkin?: Partial<Record<CheckinField, number | null>> & { supp_note?: string | null } & Partial<Record<WhyKey, string | null>> }) {
     this.patch("nutri_days", { user_id: this.userId, date, water_ml: 0, day_type: null, checkin: {} }, patch);
   }
+  /** Another page was opened: look whether the coach changed something, at most every twenty seconds. */
+  fresh() { if (!this.closed && Date.now() - this.last > 20_000) void this.sync(); }
   private saveBox() { void this.kv.set(`${this.userId}:outbox`, [...this.outbox.values()]).catch(() => {}); }
 
   // --- the cloud -------------------------------------------------------------

@@ -55,7 +55,7 @@ export function useNutriState(own: Own, athleteId: string, userId: string): { nu
   useEffect(() => setCovered(athleteId, covers), [athleteId, covers.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   const mealPlans = useMemo(() => sortPlans(store.all("nutri_meal_plans").filter((p) => !p.deleted)).map((p) => freshPlan(p, (id) => foods.get(id))), [store, foods, v, fv]);
   const nutri = useMemo((): Nutri => {
-    const say = (text: string, undo?: () => void) => setUndo({ text, undo, id: Date.now() + Math.random() });
+    const say = (text: string, undo?: () => void) => setUndo(text ? { text, undo, id: Date.now() + Math.random() } : null); // "" takes it away
     const mealPlan = activePlan(mealPlans, base.settings.mealPlan);
     const remove = (list: Entry[], text?: string) => {
       store.putAll("nutri_entries", list.map((e) => ({ ...e, deleted: true })));

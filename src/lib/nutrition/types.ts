@@ -43,7 +43,9 @@ export type CheckinField =
   | "evening_kg" | "supp" | "strength" | "endurance" | "steps" | "cardio_min" | "cardio_kcal" | "sleep_hours" | "sleep" | "hrv" | "recovery" | "stress" | "hunger" | "cravings" | "mood"
   | "energy" | "wellbeing" | "resting_hr" | "bp_sys" | "bp_dia"; // asked before; old answers still show
 /** The answers of a day. `supp_note` is the only one in words: which supplements were missed. */
-export type Checkin = Partial<Record<CheckinField, number>> & { supp_note?: string };
+/** `why_…` = the athlete's own words with an answer that stands out (needsWhy in checkin.ts). */
+export type WhyKey = `why_${CheckinField}`;
+export type Checkin = Partial<Record<CheckinField, number>> & { supp_note?: string } & Partial<Record<WhyKey, string>>;
 export type DayRow = Row & { user_id: string; date: string; water_ml: number; day_type: DayType | null; checkin: Checkin };
 
 export type Activity = "running" | "cycling" | "swimming" | "walking" | "rowing" | "other";
@@ -70,10 +72,10 @@ export type LibraryRecipe = Row & { id: string; name: string; category: string; 
 export const RECIPE_KINDS = ["Breakfast", "Lunch", "Dinner", "Snack", "Pre-workout", "Post-workout"];
 
 /** One guideline of the coach: an amount or a range, when, and in words. */
-export type GuideItem = { from?: number; to?: number; per?: string; timing?: string; note?: string };
-export type Supplement = { id: string; name: string; dose: number | null; unit: string; timing: string; frequency: string; note: string };
+export type GuideItem = { from?: number; to?: number; per?: string; timing?: string; note?: string; /** the coach keeps it, the athlete doesn't see it */ hide?: boolean };
+export type Supplement = { id: string; name: string; dose: number | null; /** a dose from … to …, only when the coach chose a range for this one */ range?: boolean; dose_to?: number | null; unit: string; timing: string; frequency: string; note: string };
 /** What the coach set for one athlete, on the athlete's settings row (0024). The athlete can only read it. */
-export type Guide = { rpe?: Record<string, GuideItem>; hydration?: Record<string, GuideItem>; food?: Record<string, GuideItem>; supplements?: Supplement[]; checkin?: { off?: CheckinField[] } };
+export type Guide = { rpe?: Record<string, GuideItem>; hydration?: Record<string, GuideItem>; food?: Record<string, GuideItem>; supplements?: Supplement[]; checkin?: { off?: CheckinField[]; /** weekday of the weekly check-in, 0 = Sunday, and since when it is that day */ day?: number | null; since?: string } };
 
 export type Phase = "maintain" | "gain" | "lose" | "recomp" | "prep" | "offseason";
 export const PHASES: [Phase, string][] = [
@@ -107,6 +109,7 @@ export type SettingsData = {
   mealPlan?: string; // the version of the template the athlete follows now
   options?: Record<string, string>; // meal of the template → the option picked for it
   favorites?: string[]; // food ids
+  weeks?: Record<string, { at: string; note?: string }>; // the weekly check-ins that were sent, by the day they were due (weekly.ts)
   startedAt?: string; // when the athlete read what is stored and who sees it
 };
 export type Settings = Row & { user_id: string; data: SettingsData; checkin_on?: boolean; coach?: Guide }; // checkin_on and coach: only the coach can change them

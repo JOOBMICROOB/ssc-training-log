@@ -17,10 +17,37 @@ export function avg7(w: Weigh[], date: string): number | null {
   const from = addDays(date, -6), xs = w.filter((x) => x.date >= from && x.date <= date).map((x) => x.kg);
   return xs.length ? mean(xs) : null;
 }
-export type TrendPoint = { date: string; trend: number | null; kg: number | null };
+/** `est` = nobody stood on the scale around this day: the line between the averages before and after it. */
+export type TrendPoint = { date: string; trend: number | null; kg: number | null; est?: true };
+export const GAP = 7; // days without a weigh-in after which there is no 7-day average left
 export function trendSeries(w: Weigh[], from: string, to: string, today = to): TrendPoint[] {
-  const by = new Map(w.map((x) => [x.date, x.kg]));
-  return range(from, to, 5000).map((date) => ({ date, trend: date > today ? null : avg7(w, date), kg: by.get(date) ?? null })); // the days still to come stay empty
+  const by = new Map(w.map((x) => [x.date, x.kg])), between = acrossGaps(w);
+  return range(from, to, 5000).map((date): TrendPoint => {
+    if (date > today) return { date, trend: null, kg: null };
+    const trend = avg7(w, date), est = trend == null ? between(date) : null;
+    return { date, trend: trend ?? est, kg: by.get(date) ?? null, ...(est != null ? { est: true as const } : {}) };
+  }); // the days still to come stay empty
+}
+
+/** The average of a day in a period without weigh-ins: a straight line from the last average before it to the first one after it.
+ *  Before the first and after the last weigh-in there is nothing to go on, so nothing is made up there. */
+function acrossGaps(w: Weigh[]): (date: string) => number | null {
+  const days = sorted(w), gaps: { from: string; to: string; a: number; b: number }[] = [];
+  days.forEach((x, i) => { const next = days[i + 1]; if (next && daysBetween(x.date, next.date) > GAP) { const from = addDays(x.date, GAP - 1); gaps.push({ from, to: next.date, a: avg7(w, from)!, b: avg7(w, next.date)! }); } });
+  return (date) => { const g = gaps.find((x) => date > x.from && date < x.to); return g ? g.a + ((g.b - g.a) * daysBetween(g.from, date)) / daysBetween(g.from, g.to) : null; };
+}
+
+/** The measured part of the trend and the estimated part, as two paths that touch. */
+export function trendPaths(points: { trend: number | null; est?: boolean }[], at: (i: number, v: number) => string): { d: string; est: string } {
+  let d = "", est = "", pen: "d" | "est" | "" = "", last = "";
+  points.forEach((p, i) => {
+    if (p.trend == null) { pen = ""; last = ""; return; }
+    const here = at(i, p.trend), kind = p.est ? "est" : "d";
+    if (kind === "est") est += pen === "est" ? `L${here}` : `M${last || here}L${here}`;
+    else { if (pen === "est") est += `L${here}`; d += `${pen === "d" ? "L" : "M"}${here}`; }
+    pen = kind; last = here;
+  });
+  return { d, est };
 }
 
 /* ------------------------------------------------------------------- periods --- */

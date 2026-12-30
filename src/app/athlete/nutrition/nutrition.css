@@ -94,7 +94,7 @@
 .nu-off { display: flex; align-items: flex-start; gap: 14px; margin-top: 14px; padding: 16px; border-radius: 22px; background: var(--c-blue-p); } .nu-off b { display: block; font-weight: 600; } .nu-off .n-s { display: block; margin-top: 3px; color: var(--c-blue-t); }
 .n-prog.nu-done { display: block; margin: 10px 0 2px; } .n-prog.nu-done i { display: block; }
 .n textarea.nu-weeknote { height: 124px; }
-.nu-foot { display: flex; justify-content: center; gap: 26px; margin-top: 18px; } .n .nu-foot .n-link { color: var(--n-ink3); font-weight: 500; }
+
 .nu-had { display: inline-flex; align-items: center; gap: 5px; color: var(--c-green-t); font-size: 14px; font-weight: 600; } .nu-had .n-i { stroke-width: 3; }
 .n button.nu-main { width: 100%; text-align: left; color: inherit; } .n .nu-hero button.nu-more { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; color: rgba(255, 255, 255, .82); } .nu-more .n-i { width: 14px; height: 14px; }
 .nu-nut { padding: 11px 0; } .nu-nut + .nu-nut { border-top: 1px solid var(--n-line); } .nu-nut b { font-weight: 600; white-space: nowrap; } .nu-nut small { font-size: 13px; font-weight: 400; color: var(--n-ink3); } .nu-nut .n-track { display: block; margin: 7px 0 4px; } .nu-nut .n-track i { background: var(--c); }
@@ -107,8 +107,7 @@
 .nu-meal .n-head { margin: 0; gap: 4px; } .nu-meal .n-head .c-ic { margin-right: 8px; } .nu-meal .sm > span { white-space: nowrap; } .nu-meal .n-head h2.wrap { white-space: normal; line-height: 1.25; }
 .nu-meal .nu-fold > div > :first-child { margin-top: 4px; }
 
-/* snacks: the same as a meal, a size smaller */
-.nu-meal.snack { padding: 6px 14px; } .nu-meal.snack .c-ic { width: 36px; height: 36px; border-radius: 12px; margin-left: 4px; } .nu-meal.snack .c-ic .n-i { width: 19px; height: 19px; } .nu-meal.snack .n-head h2 { font-size: 16px; }
+
 
 /* the check-in of today, and weight and water under the numbers */
 .nu-check { gap: 12px; margin-bottom: 14px; } .n .nu-check { min-height: 60px; padding: 8px 14px; border-radius: 20px; } .nu-check .c-ic { width: 38px; height: 38px; border-radius: 13px; } .nu-check .t b { font-size: 15px; }
@@ -120,7 +119,7 @@
 .nu-wbtn { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: stretch; min-width: 0; min-height: 64px; border-radius: 17px; background: var(--cp); color: var(--ct); transition: transform .28s var(--n-ease); } .nu-wbtn:has(.t:active) { transform: scale(.97); }
 .nu-wbtn .lvl { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; fill: color-mix(in srgb, var(--c) 32%, transparent); pointer-events: none; }
 .n .nu-quick .nu-wbtn .t { flex: 1; display: block; min-width: 0; padding: 9px 0 9px clamp(10px, 3.6vw, 14px); border-radius: 17px; background: none; color: inherit; } .nu-wbtn .t:active { transform: none; } .nu-wbtn b { white-space: nowrap; } .nu-wbtn small { font-size: 13px; font-weight: 500; } .nu-wbtn .n-s { display: flex; align-items: center; gap: 4px; margin-top: 2px; white-space: nowrap; } .nu-wbtn .n-s .n-i { width: 14px; height: 14px; stroke-width: 3; }
-.n .nu-quick .nu-wbtn .ed { flex: none; display: grid; place-items: center; width: 44px; min-height: 0; margin-left: -4px; padding: 0; background: none; color: inherit; } .nu-wbtn .ed .n-i { width: 18px; height: 18px; }
+
 
 /* mealplan */
 .nu-options { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; } :is(.n, .n-shade) .nu-options button { min-height: 40px; padding: 0 13px; border-radius: 13px; background: var(--n-soft); font-size: 14.5px; font-weight: 500; } :is(.n, .n-shade) .nu-options .on { background: var(--cp, var(--n-tint)); color: var(--ct, var(--n-on-tint)); font-weight: 600; }
@@ -143,8 +142,36 @@
 .nu-locked { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 16px 0 0; min-height: 44px; }
 /* Log Food, the meal it is for, water options by holding, a locked weigh-in */
 .n .nu-log { margin-top: 14px; min-height: 58px; font-size: 17px; } .nu-log .n-i { width: 21px; height: 21px; stroke-width: 2.6; }
-.nu-quick + .nu-meal, .nu-log + .nu-meal { margin-top: 18px; } .nu-nothing { padding: 4px 0 8px; } .nu-which { flex: none; margin: 0 0 12px; }
+.nu-quick + .nu-meal, .nu-log + .nu-meal { margin-top: 18px; } .nu-nothing { padding: 4px 0 8px; }
 .nu-pickmeal { margin-top: 8px; } .nu-pickmeal .c-ic { width: 38px; height: 38px; border-radius: 12px; } .nu-pickmeal .n-row { min-height: 54px; }
-.nu-wbtn .ed { touch-action: pan-y; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; } .nu-wbtn .ed .n-i { transition: transform .45s var(--n-ease); } .nu-wbtn .ed.down .n-i { transform: scale(1.55); }
+
 .nu-weighed { margin: 0; } .nu-weighed .t b { font-size: 19px; } .nu-weighed .nu-state { display: inline-flex; align-items: center; gap: 5px; background: var(--c-green-p); color: var(--c-green-t); } .nu-weighed .nu-state .n-i { width: 14px; height: 14px; }
 .nu-weigh form { display: flex; gap: 10px; } .nu-weigh form .nu-num { flex: 1; } .nu-weigh form .n-btn { width: 96px; min-height: 52px; } .nu-weigh .n-btn.q { margin-top: 10px; }
+
+/* Meals in the diary: all closed cards are the same size, whatever is in them */
+.nu-meal.nu-slot { padding: 10px 14px; } .nu-slot .n-head { min-height: 48px; } .nu-slot .n-head .ti { padding: 0; } .nu-slot .n-head h2 { line-height: 24px; } .nu-slot .n-head .n-s { display: block; line-height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Log Food: which meal */
+.nu-which { flex: none; display: flex; align-items: center; gap: 12px; margin: 0 22px 12px; } .nu-which .nu-sel { flex: 1; font-weight: 600; } .nu-which .c-ic { flex: none; }
+.nu-info { display: flex; gap: 9px; margin: 14px 0 4px; padding: 11px 14px; border-radius: 15px; background: var(--c-blue-p); color: var(--c-blue-t); font-size: 14px; line-height: 1.4; } .nu-info .n-i { margin-top: 3px; stroke-width: 2.6; }
+.nu-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } .n .nu-quick .nu-wbtn .nu-sr { min-height: 0; padding: 0; } .n .nu-quick .nu-wbtn .nu-sr:focus-visible { inset: 6px; width: auto; height: auto; clip-path: none; justify-content: center; background: var(--cp); }
+/* Water: hold the card, quick amounts, the total */
+.nu-wbtn { touch-action: pan-y; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; } .nu-wbtn.down { transform: scale(.965); transition-duration: .45s; } .n .nu-quick .nu-wbtn .t { padding-right: 10px; }
+.nu-wnow { margin: 14px 0; padding: 16px 18px; border-radius: 20px; background: var(--cp); color: var(--ct); } .nu-wnow b { display: block; font-size: 32px; line-height: 1.15; font-weight: 700; } .nu-wnow .n-s { display: flex; align-items: center; gap: 5px; color: inherit; } .nu-wnow .n-track { display: block; height: 10px; margin-top: 12px; border-radius: 5px; background: color-mix(in srgb, var(--c) 22%, transparent); } .nu-wnow .n-track i { background: var(--c); border-radius: 5px; transition: width .5s var(--n-ease); }
+.nu-wquick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .n-shade .nu-wquick button { min-height: 48px; border-radius: 15px; background: var(--n-soft); font-weight: 600; white-space: nowrap; } .n-shade .nu-wquick button:disabled { opacity: .4; }
+.nu-wset { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: end; margin-top: 4px; } .n-shade .nu-wset .n-btn { min-height: 52px; width: auto; padding: 0 24px; border-radius: 16px; }
+/* Privacy */
+.nu-list { margin: 12px 0; padding-left: 20px; } .nu-list li { margin: 5px 0; list-style: disc; } .nu-tick { display: flex; align-items: center; gap: 12px; min-height: 48px; margin: 12px 0; font-weight: 500; } .n-shade .nu-tick input { flex: none; width: 22px; height: 22px; accent-color: var(--n-accent); appearance: auto; -webkit-appearance: auto; } .n-shade .n-btn.nu-del:not(:disabled) { background: var(--n-bad); color: var(--n-bg); }
+/* Check-in: why, and the week */
+:is(.n, .n-shade) .nu-why { display: flex; align-items: flex-start; gap: 8px; width: 100%; min-height: 44px; margin-top: 8px; padding: 11px 13px; border-radius: 14px; background: var(--n-soft); text-align: left; font-size: 14px; line-height: 1.4; } .nu-why > span:last-child { min-width: 0; overflow-wrap: anywhere; } .nu-why .n-i { margin-top: 2px; } :is(.n, .n-shade) .nu-why.need { background: var(--c-gold-p); color: var(--c-gold-t); font-weight: 600; }
+.nu-weekly .nu-state { white-space: nowrap; } .nu-weekly.done .nu-state { background: var(--c-green-p); color: var(--c-green-t); } .nu-weekly.today .nu-state { background: var(--c-gold-p); color: var(--c-gold-t); } .nu-weekly.overdue .nu-state { background: var(--c-coral-p); color: var(--c-coral-t); }
+.nu-week4 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; } .nu-week4 > div { padding: 11px 14px; border-radius: 16px; background: var(--n-soft); } .nu-week4 span { display: block; } .nu-week4 b { font-weight: 600; font-size: 16px; }
+/* The trend across a period without weigh-ins */
+:is(.nu-chart, svg) .est { fill: none; stroke: var(--n-accent); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 1 6; opacity: .75; } .nu-chart .in .est { animation: nu-est .4s .5s ease-out backwards; } @keyframes nu-est { from { opacity: 0; } } .nu-tip .k .ln.est { background: none; border-top: 2.5px dotted var(--n-accent); height: 0; }
+/* With the keyboard open a sheet takes the part of the screen that is left (keyboard.ts) */
+html.kb:not(.turned) .nu-shade { top: var(--kb-top); bottom: auto; height: var(--kb-h); align-items: flex-end; } html.kb:not(.turned) .nu-shade .n-sheet { max-height: calc(var(--kb-h) - 8px); padding-top: 14px; padding-bottom: 14px; } html.kb .nu-shade .n-sheet > .n-head:first-child { position: sticky; top: -14px; z-index: 2; margin: -14px 0 6px; padding: 14px 0 8px; background: var(--n-sheet); }
+html.kb:not(.turned) .n.nu-full { top: var(--kb-top); bottom: auto; height: var(--kb-h); border-top-width: 0; } html.kb:not(.turned) .nu-full .nu-dock { padding-top: 8px; padding-bottom: 8px; }
+/* Held sideways the page is turned back, so there the keyboard comes from the side */
+html.kb.turn-l :is(.nu-shade, .n.nu-full) { left: var(--kb-gone); right: 0; margin: 0; max-width: none; } html.kb.turn-r :is(.nu-shade, .n.nu-full) { right: var(--kb-gone); left: 0; margin: 0; max-width: none; } html.kb.turned :is(.nu-grid, .nu-wset, .nu-wquick, .nu-week4) { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 521px) { html.kb:not(.turned) .n.nu-full { inset: auto auto auto 50%; top: var(--kb-top); max-height: var(--kb-h); } }
+@media (max-width: 350px) { .nu-which { margin: 0 16px 12px; } .nu-weekly .c-ic { display: none; } }
+@media (prefers-reduced-motion: reduce) { .nu-wbtn, .nu-wnow .n-track i { transition: none; } .nu-chart .in .est { animation: none; } }

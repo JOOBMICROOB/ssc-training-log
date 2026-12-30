@@ -10,6 +10,7 @@
     "sandbox:reset": "SANDBOX_RESET=1 vite --mode sandbox",
     "sandbox:phone": "vite --mode sandbox --host",
     "sandbox:pwa": "VITE_SUPABASE_URL=http://localhost:5175 vite build --mode sandbox && vite preview --mode sandbox",
+    "manual": "node scripts/manual/make.mjs",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test": "vitest run",

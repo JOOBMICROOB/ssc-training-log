@@ -149,7 +149,7 @@ athletes are Dutch.
 - A module next to Training, for athletes (`src/app/athlete/nutrition/`) and coaches
   (`src/app/coach/nutrition/`), both lazy chunks; logic in `src/lib/nutrition/` (no UI, tested).
   Rights: `app_profiles.training` / `tracking` / `nutrition_coach` / `admin`, enforced by RLS
-  (migrations 0021–0025). Without them in the database the app shows nothing of it.
+  (migrations 0021–0025, 0029, 0031). Without them in the database the app shows nothing of it.
 - `tracking` = the athlete has the module; only the head coach switches it (Access page). `nutrition` is
   something else: the athlete is with the nutritionist (0018). Never use the one for the other.
 - Who changes an athlete's nutrition (0029, `nutri_can_change`): a strength coach with the Nutrition right, until the athlete is given to the nutritionist
@@ -175,6 +175,13 @@ athletes are Dutch.
 - Library recipes (`nutri_library`) are the coaches'; an athlete's own stay in `nutri_recipes`.
 - For athletes with `tracking` the app never turns with the phone (the others still get the rotate prompt): `src/app/athlete/upright.ts` turns the page back. Code that
   measures the screen uses `appPoint` / `appRect`; CSS uses `--app-h`, `--sat`, `--sab`, not `env()`/`dvh`.
+- The nutritionist's two lists (local since 30 Dec 2026, points and choices in `docs/nutrition/LIJSTEN-DEC.md`): search in Dutch through `foodWords.ts` (`matches`, `searchFoods`); a new product with a Dutch
+  name = one line there. "Save and Verify" = `nutri_verify_food` (0031): the same row, no copy. Guidelines: every block has `hide`, minimum / maximum rows have `is` (`GUIDE`); old fields go through `folded`.
+- Check-in: an answer that stands out needs words (`needsWhy`, stored as `why_…` in the day's own check-in; stress, hunger and cravings on the high side). Weekly nutrition check-in: `weekly.ts`, the day in
+  `coach.checkin.day`, what was sent in the athlete's `settings.weeks`. It is NOT the weekly check-in of Training (Externals) and never touches it.
+- Weight across a gap: `trendSeries` marks those days `est`, always drawn dotted; never a weigh-in, never outside the first and last one.
+- Sheets and the phone's keyboard: `keyboard.ts` (`html.kb`); every sheet with a field gets it through `Sheet`.
+- The Dutch manual for coaches is `src/app/coach/nutrition/manual.ts` (page + PDF in `public/manual/`). A change in Nutrition that a coach or athlete sees: change the text there and run `npm run manual`.
 - Scanner: the camera's picture already follows the phone, so `html.turned .nu-cam video` turns it back; `decode.ts`
   reads a square in every direction (a can's code stands up).
 - Diary lines keep a copy of the food's values; calories come from the label, never from 4/4/9.

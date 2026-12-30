@@ -52,6 +52,18 @@ describe("the diary", () => {
     await refused(as(null, "select * from nutri_recovery($1, $2)", [id.get("LENA"), from]));
   });
   it("without the Nutrition module nothing can be added", async () => { await refused(addEntry("TESS", "TESS")); });
+  it("Save and Verify: an athlete's product becomes ours with the same id, only by a nutrition coach of theirs", async () => {
+    const f = (await rows("LENA", "select * from nutri_foods where owner = $1 limit 1", [id.get("LENA")]))[0], val = JSON.stringify({ ...f, name: "Banana bread", source: "athlete, checked against the label", owner: id.get("MILAN"), id: randomUUID() });
+    const verify = (who, target = f.id) => as(who, "select nutri_verify_food($1, $2::text::jsonb)", [target, val]);
+    for (const who of ["LENA", "TRAIN", null]) await refused(verify(who));
+    const other = (await rows("OSCAR", "select id from nutri_foods where owner = $1 limit 1", [id.get("OSCAR")]))[0]; await refused(verify("FOOD", other.id)); // not shared with Sam
+    await refused(verify("HEAD", randomUUID()));
+    await verify("HEAD");
+    const now = await rows("MILAN", "select id, owner, name, source, created_by from nutri_foods where id = $1", [f.id]);
+    expect(now).toEqual([{ id: f.id, owner: null, name: "Banana bread", source: "athlete, checked against the label", created_by: f.created_by }]);
+    await refused(verify("HEAD")); // already done
+    expect((await as("LENA", "update nutri_foods set name = 'x' where id = $1", [f.id])).affectedRows).toBe(0); // no longer the athlete's to change
+  });
   it("a nutrition coach reads their own and shared athletes, and can't write for them", async () => {
     expect(await count("HEAD", "nutri_entries", "LENA")).toBeGreaterThan(300);
     expect(await count("FOOD", "nutri_entries", "LENA")).toBeGreaterThan(300);
@@ -365,6 +377,10 @@ describe("the migration itself", () => {
     expect((await asUser(old, uid, (tx) => tx.query("update app_state set data = data || '{\"x\": 1}'"))).affectedRows).toBe(1); // training still saves
     await old.close();
   }, 60_000);
+  it("0031 only adds a function, twice is fine", async () => {
+    const sql = readFileSync(new URL("../supabase/migrations/0031_verify_food.sql", import.meta.url), "utf8"), n = async () => (await db.query("select count(*)::int as n, max(client_at)::text as m from nutri_foods")).rows[0], had = await n();
+    await db.exec(sql); expect(await n()).toEqual(had); expect(sql.replace(/--.*$/gm, "")).not.toMatch(/drop |truncate|delete from|alter table/);
+  });
   it("contains nothing destructive", () => {
     const sql = ["0021_nutrition", "0022_food_barcodes", "0023_checkin_mealplans", "0024_guidelines_recipes", "0025_tracking"].map((f) => readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url), "utf8")).join("\n").replace(/--.*$/gm, "").toLowerCase();
     expect(sql).not.toMatch(/drop (table|column|schema|function)|truncate|alter column|drop constraint/);

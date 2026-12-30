@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { GoalSheet } from "./GoalSheet";
 import { isOwnPlan, shares } from "../../../lib/nutrition/goal";
 import { amountText, itemNutrients, kcalText, kgText, litres, nextPlan, planOn, sum, targetsOf } from "../../../lib/nutrition/calc";
-import { doseText, guideAmount, rangeOf, shownRows, type GuidePart } from "../../../lib/nutrition/guide";
+import { doseText, folded, guideAmount, LIMIT_TEXT, rangeOf, shownRows, type GuidePart } from "../../../lib/nutrition/guide";
 import { isLogged, optionOf, optionsOf, planItems, slotOf } from "../../../lib/nutrition/mealPlans";
 import { DAY_TYPE_LABEL, phaseLabel, type DayType, type PlanMeal, type PlanOption, type Targets } from "../../../lib/nutrition/types";
 import { Facts } from "./FoodSheets";
@@ -102,8 +102,8 @@ function Block({ id, title, sub, ic, tone, children }: { id: string; title: stri
 }
 function Rows({ part, plus }: { part: GuidePart; plus?: boolean }) {
   const { guide } = useNutri();
-  return <>{shownRows(guide, part).map((g) => <div key={g.title} className="nu-guide">{g.title && <h3 className="n-sub">{g.title}</h3>}{g.rows.map((r) => { const i = guide[part]![r.key], a = guideAmount(i, r.unit); return (
-    <div key={r.key} className="nu-tip2"><div className="n-between"><span><b>{r.title}</b>{r.hint && <span className="n-s">{r.hint}</span>}</span>{a && <b className="am n-num">{plus ? "+ " : ""}{a}{plus && <small> carbs</small>}</b>}</div>
+  return <>{shownRows(guide, part).map((g) => <div key={g.title} className="nu-guide">{g.title && <h3 className="n-sub">{g.title}</h3>}{g.rows.map((r) => { const i = folded(guide[part]![r.key], r), a = guideAmount(i, r.unit); return (
+    <div key={r.key} className="nu-tip2"><div className="n-between"><span><b>{r.title}</b>{(r.is && a ? LIMIT_TEXT[r.is] : r.hint) && <span className="n-s">{r.is && a ? LIMIT_TEXT[r.is] : r.hint}</span>}</span>{a && <b className="am n-num">{plus ? "+ " : ""}{a}{plus && <small> carbs</small>}</b>}</div>
       {i.timing && <p><span className="n-s">When</span> {i.timing}</p>}{i.note && <p className="nt">{i.note}</p>}</div>); })}</div>)}</>;
 }
 

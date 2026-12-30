@@ -26,6 +26,9 @@ export default function NutritionApp({ athleteId, userId, onSwitch }: { athleteI
   const own = openOwn(userId), { nutri, undo, clearUndo } = useNutriState(own, athleteId, userId), { store } = own;
   const [page, setPage] = useState<Page>(restore), [date, setDate] = useState(nutri.today), view = useRef<HTMLDivElement>(null), lastToday = useRef(nutri.today);
   useEffect(() => { void store.sync(); void own.foods.sync(); void own.library.sync(); }, [store]); // coming back to the module
+  // What a coach changed is there without refreshing: looked at when the app opens again and when another page is opened (never by asking all the time).
+  useEffect(() => { store.fresh(); void own.foods.sync(); void own.library.sync(); }, [page]);
+  useEffect(() => { const on = () => { if (document.visibilityState === "visible") { store.fresh(); void own.foods.sync(); void own.library.sync(); } }; document.addEventListener("visibilitychange", on); return () => document.removeEventListener("visibilitychange", on); }, [store]);
   useEffect(() => { if (lastToday.current !== nutri.today) { if (date === lastToday.current) setDate(nutri.today); lastToday.current = nutri.today; } }, [nutri.today]);
   const show = (p: Page) => { if (p !== page) pageOut(view.current?.closest(".n-stage"), place(p) - place(page)); setPage(p); };
   useLayoutEffect(() => { try { localStorage.setItem(KEY, JSON.stringify({ page, date: localIso() })); } catch { /* fine */ } if (view.current) { view.current.scrollTop = 0; screenIn(view.current); } }, [page]);
@@ -41,8 +44,8 @@ export default function NutritionApp({ athleteId, userId, onSwitch }: { athleteI
         {!ready ? <div className="n-view" />
           : !started ? <Welcome onStart={() => store.setSettings({ startedAt: new Date().toISOString() })} />
           : <div className="n-view" ref={view} data-scroll="">
-            {page === "today" && <Today date={date} setDate={setDate} />}
-            {page === "checkin" && <Checkin date={date} setDate={setDate} onlyModule={!onSwitch} />}
+            {page === "today" && <Today date={date} setDate={setDate} onlyModule={!onSwitch} />}
+            {page === "checkin" && <Checkin date={date} setDate={setDate} />}
             {page === "plan" && <Mealplan date={date} />}
             {page === "weight" && <WeightTrends onDay={(d) => { setDate(d); show("today"); }} />}
             {page === "recipes" && <Recipes date={date} />}

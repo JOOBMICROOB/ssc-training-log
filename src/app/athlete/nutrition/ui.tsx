@@ -4,6 +4,8 @@ import { icon, type IconName } from "../icons";
 import { parseNum } from "../../../lib/nutrition/calc";
 import { reducedMotion, riseIn } from "../motion";
 import { appPoint, appRect } from "../upright";
+import { watchKeyboard } from "./keyboard";
+import { trendPaths } from "../../../lib/nutrition/weight";
 import { isVerified } from "../../../lib/nutrition/foods";
 
 /** Small building blocks in the app's own look (look.css). */
@@ -56,6 +58,7 @@ export function Sheet({ onClose, children, label, full }: { onClose: () => void;
       const all = document.querySelectorAll("[data-nu-sheet]"); // only the top one
       if (all[all.length - 1] === box.current) close();
     };
+    watchKeyboard();
     if (!full) riseIn(box.current);
     if (!box.current?.contains(document.activeElement)) box.current?.focus({ preventScroll: true });
     document.addEventListener("keydown", key);
@@ -77,16 +80,16 @@ export function Seg<T extends string>({ value, options, onPick, label, style }: 
 export const Empty = ({ ic, title, children, tone = "blue" }: { ic: IconName; title: string; children?: ReactNode; tone?: Tone }) => <div className="n-empty"><span className={`n-round nu-em c-${tone}`}><I n={ic} /></span><h2>{title}</h2>{children}</div>;
 
 /** A number field that takes comma or point and only reports real numbers. */
-export function Num({ value, onValue, label, unit, placeholder, big, autoFocus, optional, bad }: { value: number | null; onValue: (n: number | null) => void; label: string; unit?: string; placeholder?: string; big?: boolean; autoFocus?: boolean; optional?: boolean; bad?: boolean }) {
+export function Num({ value, onValue, label, unit, placeholder, big, autoFocus, bad, onDone }: { value: number | null; onValue: (n: number | null) => void; label: string; unit?: string; placeholder?: string; big?: boolean; autoFocus?: boolean; bad?: boolean; /** the field was left */ onDone?: () => void }) {
   const show = (n: number | null) => (n == null || Number.isNaN(n) ? "" : String(Math.round(n * 100) / 100).replace(".", ","));
   const [text, setText] = useState(show(value)), typing = useRef(false), id = useId();
   useEffect(() => { if (!typing.current || parseNum(text) !== value) if (!(typing.current && value == null)) setText(show(value)); }, [value]);
   return (
     <label className={big ? "nu-num big" : "nu-num"} htmlFor={id}>
-      {!big && <span className="n-label">{label}{optional && <span className="n-s"> optional</span>}</span>}
+      {!big && <span className="n-label">{label}</span>}
       <span className={`nu-numbox${bad ? " bad" : ""}`}>
         <input id={id} className="n-field n-num" inputMode="decimal" autoComplete="off" aria-label={label} aria-invalid={bad} autoFocus={autoFocus} placeholder={placeholder} value={text}
-          onFocus={(e) => { typing.current = true; e.currentTarget.select(); }} onBlur={() => { typing.current = false; setText(show(value)); }}
+          onFocus={(e) => { typing.current = true; e.currentTarget.select(); }} onBlur={() => { typing.current = false; setText(show(value)); onDone?.(); }}
           onChange={(e) => { const t = e.target.value.replace(/[^\d.,]/g, ""); setText(t); onValue(parseNum(t)); }} />
         {unit && <span className="u">{unit}</span>}
       </span>
@@ -122,7 +125,7 @@ function useScrub(n: number, left: number, width: number) {
 const Once = ({ by, draw }: { by: unknown[]; draw: () => ReactNode }) => useMemo(draw, by);
 export type Mark = { value: number; label: string; strong?: boolean };
 /** Daily weigh-ins as quiet dots, the 7-day average as the line that counts. */
-export function TrendChart({ points, marks = [], fmt, height = 190, zoom }: { points: { date: string; trend: number | null; kg: number | null }[]; marks?: Mark[]; fmt: (n: number) => string; height?: number; /** the chosen period: another one comes in softly */ zoom?: string }) {
+export function TrendChart({ points, marks = [], fmt, height = 190, zoom }: { points: { date: string; trend: number | null; kg: number | null; est?: boolean }[]; marks?: Mark[]; fmt: (n: number) => string; height?: number; /** the chosen period: another one comes in softly */ zoom?: string }) {
   const [ref, w] = useWidth(), L = 38, W = w - L - 6, T = 12, H = height - T - 24;
   const vals = points.flatMap((p) => [p.trend, p.kg]).filter((v): v is number => v != null);
   const s = useScrub(points.length, L, W);
@@ -133,21 +136,20 @@ export function TrendChart({ points, marks = [], fmt, height = 190, zoom }: { po
   for (const m of near) { lo = Math.min(lo, m.value); hi = Math.max(hi, m.value); }
   const pad = Math.max(0.4, (hi - lo) * 0.1); lo -= pad; hi += pad;
   const x = (i: number) => L + (points.length < 2 ? W / 2 : (i / (points.length - 1)) * W), y = (v: number) => T + ((hi - v) / (hi - lo)) * H;
-  // Break the line where nothing was measured for more than a week.
-  let d = "", pen = false;
-  points.forEach((p, i) => { if (p.trend == null) { pen = false; return; } d += `${pen ? "L" : "M"}${x(i).toFixed(1)} ${y(p.trend).toFixed(1)}`; pen = true; });
+  // The average is a full line; across a period without weigh-ins it goes on as dashes, so nobody takes it for measured.
+  const { d, est } = trendPaths(points, (i, v) => `${x(i).toFixed(1)} ${y(v).toFixed(1)}`);
   const p = s.at != null ? points[s.at] : null;
   // A label sits at the side where the line is furthest away from it.
   const known = vals.length ? points.filter((q) => q.trend != null) : [], third = Math.max(1, Math.ceil(known.length / 4));
   const room = (list: typeof known, v: number) => Math.min(...list.map((q) => Math.min(Math.abs(q.trend! - v), q.kg == null ? 9 : Math.abs(q.kg - v)))), leftSide = (v: number) => !!known.length && room(known.slice(0, third), v) > room(known.slice(-third), v);
   return (
     <div ref={ref} className="nu-chart">
-      <div className="nu-tip n-num" aria-hidden={!p}>{p ? <><b>{short(p.date)}</b><span>{p.trend != null ? `Average ${fmt(p.trend)}` : "No average"}</span><span>{p.kg != null ? `Scale ${fmt(p.kg)}` : "Not weighed"}</span></> : <><span className="k"><i className="ln" />7-day average</span><span className="k"><i className="dt" />Weigh-in</span></>}</div>
+      <div className="nu-tip n-num" aria-hidden={!p}>{p ? <><b>{short(p.date)}</b><span>{p.trend == null ? "No average" : p.est ? `About ${fmt(p.trend)}, estimated` : `Average ${fmt(p.trend)}`}</span><span>{p.kg != null ? `Scale ${fmt(p.kg)}` : "Not weighed"}</span></> : <><span className="k"><i className="ln" />7-day average</span><span className="k"><i className="dt" />Weigh-in</span>{est && <span className="k"><i className="ln est" />Estimated</span>}</>}</div>
       <svg viewBox={`0 0 ${w} ${height}`} width={w} height={height} role="img" aria-label={`Weight from ${short(points[0].date)} to ${short(points[points.length - 1].date)}`} {...s.on}>
         <Once by={[points, zoom, w, height, marks.map((m) => `${m.value}${m.label}`).join()]} draw={() => <g key={zoom} className={zoom ? "in" : undefined}>{niceTicks(lo, hi).map((v) => <g key={v}><line x1={L} x2={w - 6} y1={y(v)} y2={y(v)} className="grid" /><text x={L - 7} y={y(v) + 4} textAnchor="end">{String(v).replace(".", ",")}</text></g>)}
         {near.map((m, i) => { const above = near.some((o, j) => j !== i && Math.abs(y(o.value) - y(m.value)) < 14 && (o.value < m.value || (o.value === m.value && j > i))); return <g key={m.label}><line x1={L} x2={w - 6} y1={y(m.value)} y2={y(m.value)} className={m.strong ? "mark s" : "mark"} /><text x={leftSide(m.value) ? L + 4 : w - 8} y={y(m.value) + (above || i === 0 ? -5 : 14)} textAnchor={leftSide(m.value) ? "start" : "end"} className="ml">{m.label}</text></g>; })}
         {points.map((q, i) => q.kg != null && <circle key={q.date} cx={x(i)} cy={y(q.kg)} r={points.length > 120 ? 1.6 : 2.6} className="dot" style={{ animationDelay: `${Math.round((i / points.length) * 620)}ms` }} />)}
-        <path d={d} pathLength={1} className="line" /></g>} />
+        {est && <path d={est} className="est" />}<path d={d} pathLength={1} className="line" /></g>} />
         {p && <><line x1={0} x2={0} y1={T} y2={T + H} className="cross" style={{ transform: `translateX(${x(s.at!)}px)` }} />{p.trend != null && <circle r={5} className="hit" style={{ transform: `translate(${x(s.at!)}px, ${y(p.trend)}px)` }} />}</>}
         <text x={L} y={height - 5}>{short(points[0].date)}</text><text x={w - 6} y={height - 5} textAnchor="end">{short(points[points.length - 1].date)}</text>
       </svg>

@@ -11,16 +11,20 @@ import { WeighSheet } from "./DaySheets";
 import { AmountSheet } from "./FoodSheets";
 import { dayFacts, dayName, isSnack, longDate, mealsOf, shortDate, useNutri } from "./state";
 import { Count, Fold, I, MacroLine, Sheet, SheetHead, mealLook, Tile, useFold } from "./ui";
+import { signOut } from "../../../lib/auth/authClient";
+import { openAppearance } from "../appearance";
 import { sparks } from "../motion";
+import { DataSheet } from "./More";
+import { WeeklyRow } from "./Weekly";
 import { WaterButton } from "./Water";
 import { GoalSheet, Locked } from "./GoalSheet";
 import { isOwnPlan, shares } from "../../../lib/nutrition/goal";
 
 /** The day: what is left, what was eaten, and one tap to add something. */
-export function Today({ date, setDate }: { date: string; setDate: (d: string) => void }) {
+export function Today({ date, setDate, onlyModule }: { date: string; setDate: (d: string) => void; onlyModule: boolean }) {
   const n = useNutri(), { store, today } = n;
   const list = n.byDay.get(date) ?? [], day = n.data.days.get(date), { type, target, plan } = dayFacts(n, date), eaten = useMemo(() => sum(list), [list]);
-  const [adding, setAdding] = useState<MealSlot | "ask" | null>(null), [edit, setEdit] = useState<Entry | null>(null), [menu, setMenu] = useState<MealSlot | "day" | null>(null), [cal, setCal] = useState(false), [types, setTypes] = useState(false), [weigh, setWeigh] = useState(false), [more, setMore] = useState(false), [form, setForm] = useState(false), [aim, setAim] = useState(false), part = target ? null : shares(eaten);
+  const [adding, setAdding] = useState<MealSlot | "ask" | null>(null), [edit, setEdit] = useState<Entry | null>(null), [menu, setMenu] = useState<MealSlot | "day" | null>(null), [cal, setCal] = useState(false), [types, setTypes] = useState(false), [weigh, setWeigh] = useState(false), [more, setMore] = useState(false), [form, setForm] = useState(false), [aim, setAim] = useState(false), [data, setData] = useState(false), part = target ? null : shares(eaten);
   useEffect(() => { void store.ensureFrom(addDays(date, -14)); }, [date]);
   const left = target ? target.kcal - eaten.kcal : null, pct = target ? Math.min(1, eaten.kcal / target.kcal) : 0, C = 2 * Math.PI * 45;
   const w = n.data.weights, avg = avg7(w, date), wToday = w.find((x) => x.date === date), check = checkinStatus(n.checkinOn, day?.checkin ?? {}, n.guide.checkin?.off), hero = useRef<HTMLElement>(null);
@@ -35,13 +39,15 @@ export function Today({ date, setDate }: { date: string; setDate: (d: string) =>
   return <>
     <div className="n-between nu-day">
       <button className="nu-day" style={{ minWidth: 0 }} aria-label={`${dayName(date, today)}, open the calendar`} onClick={() => setCal(true)}><h1>{dayName(date, today)}<I n="down" /></h1><span className="n-2">{longDate(date)}{week > 0 && <span className="nu-wk"><span className="n-2">, </span>{week === 7 ? "whole week logged" : `${week} day${week === 1 ? "" : "s"} logged`}</span>}</span></button>
-      <button className="n-round" aria-label="More for this day" onClick={() => setMenu("day")}><I n="more" /></button>
+      <button className="n-round" aria-label="More for this day, and settings" onClick={() => setMenu("day")}><I n="more" /></button>
     </div>
     <WeekStrip date={date} setDate={setDate} />
 
     {date <= today && (check.state === "off"
       ? <div className="n-row box nu-check off"><Tile n="lock" tone="blue" /><span className="t"><b>Daily check-in</b><span className="n-s">Not switched on by your coach</span></span><span className="nu-state">{STATUS_TEXT.off}</span></div>
       : <button className={`n-row box nu-check ${check.state}`} onClick={() => setForm(true)}><Tile n={check.state === "done" ? "check" : "care"} tone={check.state === "done" ? "green" : "coral"} /><span className="t"><b>Daily check-in</b><span className="n-s n-num">{check.state === "none" ? "How was your day?" : `${check.filled} of ${check.of} filled in`}</span></span><span className="nu-state">{STATUS_TEXT[check.state]}</span></button>)}
+
+    {date === today && <WeeklyRow />}
 
     <section className="nu-hero" ref={hero} aria-label="Today's numbers">
       <button className="nu-main" aria-label={`${target ? `${kcalText(Math.abs(left!))} kcal ${left! >= 0 ? "left" : "over"}` : `${kcalText(eaten.kcal)} kcal eaten`}, more nutrients`} onClick={() => setMore(true)}>
@@ -57,19 +63,20 @@ export function Today({ date, setDate }: { date: string; setDate: (d: string) =>
       </div>
     </section>
 
-    <button className="n-btn nu-log" onClick={() => setAdding("ask")}><I n="plus" />Log Food</button>
-
     {date <= today && <div className="nu-quick n-num">
       <button className="c-blue" onClick={() => setWeigh(true)}><I n="scale" /><span><b>{wToday ? `${kgText(wToday.kg)} kg` : "Log weight"}</b><span className="n-s">{avg == null ? "No average yet" : `Average ${kgText(avg)}`}</span></span></button>
       <WaterButton key={date} date={date} />
     </div>}
+
+    <button className="n-btn nu-log" onClick={() => setAdding("ask")}><I n="plus" />Log Food</button>
 
     {mealsOf(n, list).filter((m) => !isSnack(m.id) || list.some((e) => e.meal === m.id)).map((m) => <Meal key={`${date}${m.id}`} m={m} list={list.filter((e) => e.meal === m.id)} date={date} onEdit={setEdit} onMenu={() => setMenu(m)} />)}
 
     {adding && <AddFood date={date} meal={adding === "ask" ? undefined : adding} onClose={() => setAdding(null)} />}
     {edit && <EditEntry e={edit} onClose={() => setEdit(null)} />}
     {menu && menu !== "day" && <MealMenu m={menu} date={date} list={list.filter((e) => e.meal === menu.id)} onAdd={() => setAdding(menu)} onClose={() => setMenu(null)} />}
-    {menu === "day" && <DayMenu date={date} list={list} onClose={() => setMenu(null)} />}
+    {menu === "day" && <DayMenu date={date} list={list} onlyModule={onlyModule} onData={() => setData(true)} onClose={() => setMenu(null)} />}
+    {data && <DataSheet onClose={() => setData(false)} />}
     {cal && <MonthSheet date={date} onPick={setDate} onClose={() => setCal(false)} />}
     {types && <TypeSheet date={date} now={type} own={day?.day_type ?? null} onClose={() => setTypes(false)} />}
     {weigh && <WeighSheet date={date} onClose={() => setWeigh(false)} />}
@@ -116,13 +123,13 @@ function Meal({ m, list, date, onEdit, onMenu }: { m: MealSlot; list: Entry[]; d
   const before = useMemo(() => (list.length ? null : lastMeal(n.entries, m.id, date)), [list.length, n.entries, m.id, date]), [open, setOpen] = useFold(`${date}|${m.id}`, list.length > 0 || !!before);
   useEffect(() => { if (list.length > count.current && !open) setOpen(true); count.current = list.length; }, [list.length]); // something was added: show it
   return (
-    <section className={`nu-meal c-${tone}${isSnack(m.id) ? " snack" : ""}`} aria-label={m.name}>
-      <div className="n-head"><Tile n={ic} tone={tone} /><button className="ti" aria-expanded={open} onClick={() => setOpen(!open)}><h2>{m.name}<I n="down" sm cls="fo" /></h2>{list.length > 0 && <span className="n-s n-num sm">{kcalText(t.kcal)} kcal <span>· P {Math.round(t.protein)} · C {Math.round(t.carbs)} · F {Math.round(t.fat)}</span></span>}</button>
+    <section className={`nu-meal nu-slot c-${tone}`} aria-label={m.name}>
+      <div className="n-head"><Tile n={ic} tone={tone} /><button className="ti" aria-expanded={open} onClick={() => setOpen(!open)}><h2>{m.name}<I n="down" sm cls="fo" /></h2><span className="n-s n-num sm">{list.length > 0 ? <>{kcalText(t.kcal)} kcal <span>· P {Math.round(t.protein)} · C {Math.round(t.carbs)} · F {Math.round(t.fat)}</span></> : "Nothing logged yet"}</span></button>
         <button className="n-round sm" style={{ background: "none" }} aria-label={`More for ${m.name}`} onClick={onMenu}><I n="more" /></button></div>
       <Fold open={open}>
         {list.map((e) => <button key={e.id} className={`n-row sm${Date.now() - e.sort < 1500 ? " new" : ""}`} onClick={() => onEdit(e)}><span className="t"><b>{e.name}</b><span className="n-s n-num">{amountText(e)}</span></span><span className="v n-num">{kcalText(itemNutrients(e).kcal)}</span></button>)}
         {before && <button className="nu-copy" onClick={() => n.add(before.items.map(itemOf), date, m.id)}><I n="copy" /><span>Same as {before.date === addDays(date, -1) ? "yesterday" : shortDate(before.date)} <span className="n-s n-num">{kcalText(sum(before.items).kcal)} kcal</span></span></button>}
-        {!list.length && !before && <p className="n-s nu-nothing">Nothing logged yet</p>}
+        {!list.length && !before && <p className="n-s nu-nothing">What you log for {m.name.toLowerCase()} shows here.</p>}
       </Fold>
     </section>
   );
@@ -157,7 +164,7 @@ function MealMenu({ m, date, list, onAdd, onClose }: { m: MealSlot; date: string
     </>}</Sheet>
   );
 }
-function DayMenu({ date, list, onClose }: { date: string; list: Entry[]; onClose: () => void }) {
+function DayMenu({ date, list, onlyModule, onData, onClose }: { date: string; list: Entry[]; onlyModule: boolean; onData: () => void; onClose: () => void }) {
   const n = useNutri(), [copy, setCopy] = useState(false), prev = [...n.byDay.keys()].filter((d) => d < date).sort().pop();
   if (copy) return <CopyTo from={date} count={list.length} onCopy={(d) => { for (const m of mealsOf(n, list)) { const items = list.filter((e) => e.meal === m.id); if (items.length) n.add(items.map(itemOf), d, m.id, true); } n.say(`Day copied to ${dayName(d, n.today).toLowerCase()}`); }} onClose={onClose} />;
   const copyHere = (from: string) => { const src = n.byDay.get(from) ?? [], rows = mealsOf(n, src).flatMap((m) => { const items = src.filter((e) => e.meal === m.id); return items.length ? n.add(items.map(itemOf), date, m.id, true) : []; }); n.say(`${rows.length} items copied`, () => n.remove(rows)); };
@@ -168,6 +175,12 @@ function DayMenu({ date, list, onClose }: { date: string; list: Entry[]; onClose
         {list.length > 0 && <button onClick={() => setCopy(true)}>Copy this day to another day<I n="copy" /></button>}
         {prev && <button onClick={() => close(() => copyHere(prev))}><span>Copy {shortDate(prev)} to here<br /><span className="n-s n-num">{kcalText(sum(n.byDay.get(prev)!).kcal)} kcal</span></span><I n="redo" /></button>}
         {date !== n.today && list.length === 0 && !prev && <p className="n-lead">Nothing to copy yet.</p>}
+      </div>
+      <h3 className="n-sub" style={{ margin: "20px 0 -8px" }}>Settings</h3>
+      <div className="n-opts">
+        <button onClick={() => close(onData)}>My Data &amp; Privacy<I n="lock" /></button>
+        <button onClick={() => close(() => openAppearance())}>Appearance<I n="moon" /></button>
+        {onlyModule && <button onClick={() => { if (confirm("Log out of the app?")) void signOut(); }}>Log out<I n="out" /></button>}
       </div>
     </>}</Sheet>
   );

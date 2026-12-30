@@ -49,18 +49,19 @@ export function FoodForm({ start, onSaved, onClose }: { start: Partial<FoodDraft
   const errors = foodErrors(f), warnings = foodWarnings(f), isNew = !store.get("nutri_foods", f.id);
   const double = useMemo(() => (f.name.length > 2 || f.barcode ? findDouble(f, [...foods.list(), ...store.all("nutri_foods")]) : null), [f.name, f.brand, f.barcode]);
   const num = (k: "kcal" | "protein" | "carbs" | "fat") => <Num label={k === "kcal" ? "Calories" : k[0].toUpperCase() + k.slice(1)} unit={k === "kcal" ? "kcal" : "g"} value={Number.isNaN(f[k]) ? null : f[k]} bad={tried && !Number.isFinite(f[k])} onValue={(v) => set({ [k]: v ?? NaN })} />;
-  const opt = (k: "sat_fat" | "sugars" | "fiber" | "salt", label: string) => <Num optional label={label} unit="g" value={f[k]} onValue={(v) => set({ [k]: v })} />;
+  const opt = (k: "sat_fat" | "sugars" | "fiber" | "salt", label: string) => <Num label={label} unit="g" value={f[k]} onValue={(v) => set({ [k]: v })} />;
   return (
     <Sheet label={isNew ? "New food" : "Edit food"} onClose={onClose}>{(close) => <>
       <SheetHead title={isNew ? "New food" : "Edit food"} sub="Copy the numbers from the label" onClose={() => close()} />
+      {isNew && <p className="nu-info"><I n="check" sm />All newly submitted food products will be reviewed. Once the nutritional information has been checked, the product may receive verified status.</p>}
       <form onSubmit={(e) => { e.preventDefault(); setTried(true); if (errors.length || double?.by === "barcode") return; const row = { ...f, name: f.name.trim(), brand: f.brand.trim(), barcode: f.barcode || null, owner: userId }; store.put("nutri_foods", row); close(() => onSaved({ ...row, client_at: Date.now() })); }}>
         <label className="n-label" htmlFor="nf-name">Name</label><input id="nf-name" className="n-field" value={f.name} maxLength={160} autoComplete="off" onChange={(e) => set({ name: e.target.value })} />
-        <label className="n-label" htmlFor="nf-brand">Brand <span className="n-s">optional</span></label><input id="nf-brand" className="n-field" value={f.brand} maxLength={120} autoComplete="off" onChange={(e) => set({ brand: e.target.value })} />
+        <label className="n-label" htmlFor="nf-brand">Brand</label><input id="nf-brand" className="n-field" value={f.brand} maxLength={120} autoComplete="off" onChange={(e) => set({ brand: e.target.value })} />
         <div className="n-between" style={{ marginTop: 20 }}><b className="n-sub">Per 100 {f.unit}</b><div className="n-seg" style={{ width: 130 }}>{(["g", "ml"] as const).map((u) => <button key={u} type="button" className={f.unit === u ? "on" : ""} aria-pressed={f.unit === u} onClick={() => set({ unit: u })}>{u}</button>)}</div></div>
         <div className="nu-grid">{num("kcal")}{num("protein")}{num("carbs")}{num("fat")}</div>
-        <div className="nu-grid"><Num optional label="Usual serving" unit={f.unit} value={f.serving_size} onValue={(v) => set({ serving_size: v })} /><label className="nu-num"><span className="n-label">Called <span className="n-s">slice, cup</span></span><input className="n-field" value={f.serving_label} maxLength={40} autoComplete="off" onChange={(e) => set({ serving_label: e.target.value })} /></label></div>
+        <div className="nu-grid"><Num label="Usual serving" unit={f.unit} value={f.serving_size} onValue={(v) => set({ serving_size: v })} /></div>
         {more ? <><div className="nu-grid">{opt("sat_fat", "Saturated fat")}{opt("sugars", "Sugar")}{opt("fiber", "Fiber")}{opt("salt", "Salt")}</div>
-          <label className="n-label" htmlFor="nf-code">Barcode <span className="n-s">optional</span></label><input id="nf-code" className="n-field n-num" inputMode="numeric" value={f.barcode ?? ""} onChange={(e) => set({ barcode: e.target.value.replace(/\D/g, "") || null })} />{f.barcode && eanProblem(f.barcode) && <p className="nu-warn">{eanProblem(f.barcode)}</p>}</>
+          <label className="n-label" htmlFor="nf-code">Barcode</label><input id="nf-code" className="n-field n-num" inputMode="numeric" value={f.barcode ?? ""} onChange={(e) => set({ barcode: e.target.value.replace(/\D/g, "") || null })} />{f.barcode && eanProblem(f.barcode) && <p className="nu-warn">{eanProblem(f.barcode)}</p>}</>
           : <button type="button" className="n-link" onClick={() => setMore(true)}>More: fiber, sugar, salt, barcode</button>}
         {f.barcode && !more && <p className="n-s n-num">Barcode {f.barcode}</p>}
         {double && <p className="nu-warn">{double.by === "barcode" ? `This barcode already belongs to ${double.food.name}.` : `${double.food.name}${double.food.brand ? ` (${double.food.brand})` : ""} is already in the list.`}</p>}

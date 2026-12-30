@@ -52,7 +52,7 @@ export function report(d: AthleteData, from: string, to: string, today: string):
   const weight = mean(weighs.map((w) => w.kg)), prev = mean(before.map((w) => w.kg));
   const checks = all.map((x) => d.days.get(x)?.checkin).filter((c): c is Checkin => !!c && Object.keys(c).length > 0);
   const checkin: Report["checkin"] = {};
-  for (const k of new Set(checks.flatMap((c) => (Object.keys(c) as (keyof Checkin)[]).filter((x): x is CheckinField => x !== "supp_note")))) checkin[k] = mean(checks.map((c) => c[k]).filter((v): v is number => v != null))!;
+  for (const k of new Set(checks.flatMap((c) => (Object.keys(c) as (keyof Checkin)[]).filter((x): x is CheckinField => typeof c[x] !== "string")))) checkin[k] = mean(checks.map((c) => c[k]).filter((v): v is number => v != null))!;
   return {
     from, to, days: past.length, counted: full.length, part: past.filter((x) => logState(d.totals.get(x), targetOn(d, x)) === "part").length,
     kcal: avg("kcal"), protein: avg("protein"), carbs: avg("carbs"), fat: avg("fat"), fiber: avg("fiber"),
