@@ -11,6 +11,8 @@ import { BlockPlanView } from "./coach/BlockPlanView";
 import { AthleteProfileView, AthletePanels } from "./coach/AthleteProfileView";
 import { ExercisesView } from "./coach/ExercisesView";
 import { ShopView } from "./coach/ShopView";
+import { LiveNotes } from "./coach/LiveNotes";
+import { notesOn, setNotesOn } from "./coach/news";
 import { TodayView } from "./coach/TodayView";
 import { AttemptsView } from "./coach/AttemptsView";
 import { WeeksGridView } from "./coach/WeeksGridView";
@@ -331,7 +333,7 @@ function ConsoleShell({ session, rights, onSignOut }: { session: CoachSession; r
   // The Team + Clients boards, by contrast, use allClients (the whole team).
   const myAthletes = allClients.filter((c) => c.owned || c.shared);
   // Archived: only under Clients, Archive (and in a backup).
-  const disabledMine = getClients(undefined, { includeDisabled: true }).filter((c) => (c.owned || c.shared) && c.disabled);
+  const everyone = getClients(undefined, { includeDisabled: true }), disabledMine = everyone.filter((c) => (c.owned || c.shared) && c.disabled);
   const selected =
     allClients.find((c) => c.athleteId === selectedId) ??
     myAthletes[0] ??
@@ -342,7 +344,8 @@ function ConsoleShell({ session, rights, onSignOut }: { session: CoachSession; r
   const canEditSelected = !!selected && (selected.owned || selected.shared);
 
   const phone = usePhone();
-  const [installing, setInstalling] = useState(false);
+  const [installing, setInstalling] = useState(false), [notes, setNotes] = useState(notesOn);
+  const live = <LiveNotes mine={myAthletes} everyone={everyone} head={isHead} myCoach={myCoach} userId={session.userId} on={notes} onOpen={() => { setModule("training"); show("dashboard", "today"); }} />;
   const show = (h: Heading, s: string) => { setHeading(h); setSub(s); window.scrollTo(0, 0); };
   // Picking an athlete on a page about everyone would change nothing on a phone, so it opens their program.
   const pickAthlete = (id: string) => {
@@ -377,7 +380,7 @@ function ConsoleShell({ session, rights, onSignOut }: { session: CoachSession; r
 
   const switcher = rights?.nutrition ? <ModuleSwitch value={module} onPick={setModule} /> : null;
   if (module === "nutrition") {
-    return <Suspense fallback={<div className="cc" />}><NutritionModule onTraining={() => setModule("training")} session={session} rights={rights!} clients={myAthletes} selectedId={selected?.athleteId ?? null} onSelect={setSelectedId} onSync={() => syncRoster(session)} onSignOut={onSignOut} switcher={switcher} /></Suspense>;
+    return <Suspense fallback={<div className="cc" />}><NutritionModule onTraining={() => setModule("training")} session={session} rights={rights!} clients={myAthletes} selectedId={selected?.athleteId ?? null} onSelect={setSelectedId} onSync={() => syncRoster(session)} onSignOut={onSignOut} switcher={switcher} />{live}</Suspense>;
   }
 
   return (
@@ -451,6 +454,7 @@ function ConsoleShell({ session, rights, onSignOut }: { session: CoachSession; r
                 <button className="cc-athlete-menu-item" onClick={() => { setAccountOpen(false); changePhoto(); }}><Icon name="brush" className="sm" />Change my photo</button>
                 <button className="cc-athlete-menu-item" onClick={() => { setAccountOpen(false); show("dashboard", "exercises"); }}><Icon name="book" className="sm" />Exercise list</button>
                 <button className="cc-athlete-menu-item" onClick={() => { setAccountOpen(false); openAppearance(); }}><Icon name="moon" className="sm" />Appearance</button>
+                {!phone && <button className="cc-athlete-menu-item" role="switch" aria-checked={notes} title="A small card in the corner when something new comes in on Today" onClick={() => { setNotesOn(!notes); setNotes(!notes); }}><Icon name="bell" className="sm" />Live notes<small className="cc-onoff">{notes ? "On" : "Off"}</small></button>}
                 <button className="cc-athlete-menu-item" onClick={onSignOut}><Icon name="out" className="sm" />Sign out</button>
               </div>
             </>
@@ -555,6 +559,7 @@ function ConsoleShell({ session, rights, onSignOut }: { session: CoachSession; r
           </>;
         }}
       />
+      {live}
       <PhotoAsk have={!!myPhoto} id={session.code} onAdd={changePhoto} />
       {installing && <InstallSheet onClose={() => setInstalling(false)} />}
     </div>

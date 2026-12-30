@@ -172,7 +172,8 @@ export function DayBars({ bars, fmt, unit, height = 150, onPick }: { bars: Bar[]
   );
 }
 /** Label, number against target, and a bar that simply stops when it is full. */
-export function MacroLine({ name, value, target, unit = "g", tone, tick }: { name: string; value: number; target: number | null; unit?: string; tone?: Tone; tick?: boolean }) {
-  const pct = target ? Math.min(100, (value / target) * 100) : 0;
-  return <div className={`nu-macro${tone ? ` c-${tone}` : ""}`} data-macro={name}><span><span className="nm">{name}{tick && pct >= 100 && <I n="check" sm />}</span><b className="n-num">{Math.round(value)}{target != null && <small> / {Math.round(target)} {unit}</small>}{target == null && <small> {unit}</small>}</b></span><span className="n-track"><i style={{ width: `${pct}%` }} /></span></div>;
+/** Without a goal the bar shows which part of the calories this is (`share`), so it is never an empty line. */
+export function MacroLine({ name, value, target, unit = "g", tone, tick, share }: { name: string; value: number; target: number | null; unit?: string; tone?: Tone; tick?: boolean; share?: number }) {
+  const pct = target ? Math.min(100, (value / target) * 100) : share ?? 0;
+  return <div className={`nu-macro${tone ? ` c-${tone}` : ""}`} data-macro={name}><span><span className="nm">{name}{tick && pct >= 100 && <I n="check" sm />}</span><b className="n-num">{Math.round(value)}{target != null && <small> / {Math.round(target)} {unit}</small>}{target == null && <small> {unit}{share != null && `, ${share}%`}</small>}</b></span><span className="n-track"><i style={{ width: `${pct}%` }} /></span></div>;
 }

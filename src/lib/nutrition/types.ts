@@ -99,7 +99,10 @@ export type Note = Row & {
 };
 
 export type MealSlot = { id: string; name: string };
+/** What the athlete set for themselves, from which day; `set` = the day it was saved (goal.ts). */
+export type OwnGoal = { from: string; set: string; kcal: number; protein: number; carbs: number; fat: number };
 export type SettingsData = {
+  goals?: OwnGoal[]; waterGoal?: number; // only count without a coach's plan
   meals?: MealSlot[]; // no longer set; only names old lines
   mealPlan?: string; // the version of the template the athlete follows now
   options?: Record<string, string>; // meal of the template → the option picked for it

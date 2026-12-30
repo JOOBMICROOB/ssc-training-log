@@ -135,3 +135,10 @@
 @media (prefers-reduced-motion: reduce) { .nu-fold, .nu-fold > div, .nu-meal .fo { transition: none; } }
 /* the smallest phones held sideways: the same as above, their width is now the height */
 @media (max-height: 350px) { html.turned .nu-main { gap: 14px; } html.turned .nu-main .n-ring, html.turned .nu-hero .nu-main .n-ring { width: 92px; height: 92px; } html.turned .nu-hero .n-ring b { font-size: 21px; } html.turned .nu-hero .nm .n-i { display: none; } html.turned .nu-hero { padding: 16px 14px 10px; } html.turned .nu-hero .nu-main { gap: 12px; } html.turned .nu-facts b { font-size: 16px; } html.turned .n-nav { gap: 0; padding-left: 2px; padding-right: 2px; } html.turned .n-nav button { min-width: 50px; } html.turned .nu-state { padding: 4px 8px; } html.turned .nu-quick > button .n-i { display: none; } }
+
+/* ---- the goal someone sets themselves -------------------------------------- */
+.nu-split { display: flex; gap: 3px; height: 12px; margin-top: 14px; } .nu-split i { flex: 1 1 0; min-width: 0; border-radius: 4px; background: var(--c); transition: flex-grow .35s var(--n-ease); } .nu-split i:first-child { border-radius: 7px 4px 4px 7px; } .nu-split i:last-child { border-radius: 4px 7px 7px 4px; }
+.nu-gls { margin-top: 6px; } .nu-gl { display: grid; grid-template-columns: minmax(0, 1fr) 112px 92px; align-items: center; gap: 12px; min-height: 68px; } .nu-gl + .nu-gl { border-top: 1px solid var(--n-line); }
+.nu-gl .nm { display: flex; align-items: center; gap: 9px; font-weight: 600; } .nu-gl .nm i { flex: none; width: 12px; height: 12px; border-radius: 4px; background: var(--c); }
+.nu-gl .n-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .nu-gl .rest { padding-left: 16px; font-weight: 600; } .nu-gl .n-s { text-align: right; } .nu-gl .n-s b { font-size: 15px; font-weight: 600; color: var(--n-ink); }
+.nu-locked { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 16px 0 0; min-height: 44px; }

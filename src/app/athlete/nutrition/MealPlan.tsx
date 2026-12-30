@@ -1,4 +1,6 @@
 import { useRef, useState } from "react";
+import { GoalSheet } from "./GoalSheet";
+import { isOwnPlan, shares } from "../../../lib/nutrition/goal";
 import { amountText, itemNutrients, kcalText, kgText, litres, nextPlan, planOn, sum, targetsOf } from "../../../lib/nutrition/calc";
 import { doseText, guideAmount, rangeOf, shownRows, type GuidePart } from "../../../lib/nutrition/guide";
 import { isLogged, optionOf, optionsOf, planItems, slotOf } from "../../../lib/nutrition/mealPlans";
@@ -67,19 +69,22 @@ function PlanMealSheet({ m, o, date, onAdd, onClose }: { m: PlanMeal; o: PlanOpt
 /* ---------------------------------------------------------------- guidelines --- */
 const INTAKE: ["kcal" | "protein" | "carbs" | "fat", string, string, Tone][] = [["kcal", "Daily calories", "kcal", "green"], ["protein", "Protein", "g", "blue"], ["carbs", "Carbohydrates", "g", "gold"], ["fat", "Fat", "g", "violet"]];
 /** Target in the middle, the recommended range (15% either side) around it. */
-const Intake = ({ t }: { t: Targets }) => <div className="nu-intake n-num">{INTAKE.map(([k, name, unit, tone]) => { const [lo, hi] = rangeOf(+t[k]); return (
+const Intake = ({ t, own }: { t: Targets; own?: boolean }) => { const part = shares(t); return <div className="nu-intake n-num">{INTAKE.map(([k, name, unit, tone]) => { const [lo, hi] = rangeOf(+t[k]); return (
   <div key={k} className={`c-${tone}`}><div className="n-between"><span>{name}</span><b>{kcalText(+t[k])} <small>{unit} target</small></b></div>
-    <span className="nu-band" aria-hidden="true"><i /><u /></span><span className="n-s">Recommended range {kcalText(lo)} – {kcalText(hi)} {unit}</span></div>); })}</div>;
+    <span className="nu-band" aria-hidden="true"><i /><u /></span><span className="n-s">{k !== "kcal" && part ? `${part[k]}% of the calories, range` : own ? "Range" : "Recommended range"} {kcalText(lo)} – {kcalText(hi)} {unit}</span></div>); })}</div>; };
 
 function Guidelines({ date }: { date: string }) {
   const n = useNutri(), plan = planOn(n.data.plans, n.today), next = nextPlan(n.data.plans, n.today), kinds = plan ? (["training", "heavy", "rest", "meet"] as DayType[]).filter((k) => plan.targets[k]) : [];
   const now = dayFacts(n, date).type, mine = (now === "meet" ? ["meet", "heavy", "training"] : now === "heavy" ? ["heavy", "training"] : [now]).find((k) => kinds.includes(k as DayType)) as DayType | undefined, [kind, setKind] = useState<DayType | "">(mine ?? ""), t = targetsOf(plan, kind || null), rpe = shownRows(n.guide, "rpe"), water = shownRows(n.guide, "hydration"), food = shownRows(n.guide, "food");
-  if (!t && !rpe.length && !water.length && !food.length) return <Empty ic="note" tone="blue" title="No guidelines yet"><p>Your coach hasn't set targets or guidelines yet. You can already log: that is what they are built on.</p></Empty>;
-  return <>
-    {plan && t && <Block id="intake" title="Daily Intake Guidelines" sub={`${phaseLabel(plan.phase)}${plan.label ? `, ${plan.label}` : ""}, from ${longDate(plan.valid_from)}`} ic="food" tone="green">
+  const [aim, setAim] = useState(false), own = isOwnPlan(plan), sheet = aim && <GoalSheet onClose={() => setAim(false)} />;
+  if (!t && !rpe.length && !water.length && !food.length) return <><Empty ic="note" tone="blue" title={n.goalLocked ? "No guidelines yet" : "No goal yet"}>{n.goalLocked ? <p>Your coach hasn't set targets or guidelines yet. You can already log: that is what they are built on.</p> : <><p>Choose how much you want to eat and drink a day, and your diary shows how far you are.</p><button className="n-btn" style={{ marginTop: 16 }} onClick={() => setAim(true)}>Set your goal</button></>}</Empty>{sheet}</>;
+  return <>{sheet}
+    {!t && !n.goalLocked && <button className="n-row box" onClick={() => setAim(true)}><Tile n="food" tone="green" /><span className="t"><b>Set your goal</b><span className="n-s">Calories, macros and water a day</span></span><I n="go" /></button>}
+    {plan && t && <Block id="intake" title={own ? "Your goal" : "Daily Intake Guidelines"} sub={own ? "Set by yourself" : `${phaseLabel(plan.phase)}${plan.label ? `, ${plan.label}` : ""}, from ${longDate(plan.valid_from)}`} ic="food" tone="green">
       {kinds.length > 0 && <div className="nu-options" role="group" aria-label="Kind of day">{[...kinds, ...(kinds.length < 3 || !mine ? [""] : [])].map((k) => <button key={k} type="button" className={k === kind ? "on" : ""} aria-pressed={k === kind} onClick={() => setKind(k as DayType | "")}>{k ? DAY_TYPE_LABEL[k as DayType] : "Other days"}</button>)}</div>}
-      <Intake t={t} />
+      <Intake t={t} own={own} />
       <p className="n-s">Aim for the target. Anywhere in the range is a good day.</p>
+      {own && !n.goalLocked && <button className="n-btn q" style={{ marginTop: 14 }} onClick={() => setAim(true)}>Change my goal</button>}
       {plan.message && <p className="n-cue" style={{ margin: "10px 0 0" }}>{plan.message}</p>}
       {plan.goal?.kg && <p className="n-s n-num" style={{ marginTop: 10 }}>Goal weight {kgText(+plan.goal.kg)} kg{plan.goal.by ? ` by ${longDate(plan.goal.by)}` : ""}</p>}
       {next && <p className="n-s n-num" style={{ marginTop: 10 }}>From {longDate(next.valid_from)}: {kcalText(next.targets.base.kcal)} kcal, {Math.round(next.targets.base.protein)} g protein, {Math.round(next.targets.base.carbs)} g carbs, {Math.round(next.targets.base.fat)} g fat.</p>}

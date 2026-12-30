@@ -6,7 +6,7 @@ import { coachSupabase, supabase } from "../supabase";
  * everybody simply has Training, exactly like before. An athlete's module is `tracking`;
  * `nutrition` on the same row is something else: the nutritionist follows that athlete.
  */
-export type Modules = { userId: string; training: boolean; nutrition: boolean };
+export type Modules = { userId: string; training: boolean; nutrition: boolean; /** the nutrition coach follows this athlete, so that coach sets the goal */ followed?: boolean };
 export type StaffRights = { training: boolean; nutrition: boolean; admin: boolean };
 type Any = {
   from: (t: string) => { select: (c: string) => { eq: (k: string, v: string) => { maybeSingle: () => Promise<{ data: Record<string, unknown> | null; error: { code?: string; message?: string } | null }> } } & Promise<{ data: Record<string, unknown>[] | null; error: unknown }> };
@@ -22,13 +22,13 @@ export async function loadModules(athleteId: string): Promise<Modules | null> {
   const { data: s } = await supabase.auth.getSession();
   const userId = s.session?.user.id;
   if (!userId) return cachedModules(athleteId);
-  const { data, error } = await (supabase as unknown as Any).from("app_profiles").select("training,tracking").eq("user_id", userId).maybeSingle();
+  const { data, error } = await (supabase as unknown as Any).from("app_profiles").select("training,tracking,nutrition").eq("user_id", userId).maybeSingle();
   if (error || !data) {
     // Offline: keep what we knew. A database without the columns: Training only.
     const old = error && /42703|PGRST204/.test(error.code ?? "");
     return old ? { userId, training: true, nutrition: false } : cachedModules(athleteId);
   }
-  const m = { userId, training: data.training !== false || !data.tracking, nutrition: !!data.tracking };
+  const m = { userId, training: data.training !== false || !data.tracking, nutrition: !!data.tracking, followed: !!data.nutrition };
   try { localStorage.setItem(KEY(athleteId), JSON.stringify(m)); } catch { /* storage full: ask again next time */ }
   return m;
 }

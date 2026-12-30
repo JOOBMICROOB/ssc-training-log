@@ -5,20 +5,26 @@ import { Avatar } from "./Avatar";
 import { refreshTeam, teamSummary, type ClientRow } from "./coachData";
 import { Icon } from "./Icon";
 
+/** Says it when the other coaches' athletes are not (all) here: without this it looks as if they did nothing. */
+const noneGiven = () => teamRead.asked > 0 && !teamRead.got && !teamRead.failed;
+export const teamMissing = () => teamRead.failed || noneGiven();
+export function TeamWarn() {
+  const [busy, setBusy] = useState(false), none = noneGiven();
+  return teamMissing() ? <p className="cc-td-warn" role="status">{none ? "The database doesn't give the other coaches' athletes yet." : "The other coaches' athletes couldn't all be read."}
+    <button type="button" className="cc-xbtn" disabled={busy} onClick={() => { setBusy(true); void refreshTeam(true).finally(() => setBusy(false)); }}>{busy ? "Reading…" : "Try again"}</button></p> : null;
+}
 /** Every group at a glance on Today: who coaches it, how it follows the program, and on a tap everyone in it. */
 const FACES = 9;
 const s = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 export function TeamBoard({ onOpen, onSeeCoach }: { onOpen: (c: ClientRow) => void; onSeeCoach: (id: string) => void }) {
-  const [open, setOpen] = useState(""), [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState("");
   useEffect(() => { void refreshTeam(); }, []);
-  const none = teamRead.asked > 0 && !teamRead.got && !teamRead.failed;
   const teams = teamSummary().filter((t) => t.count), shown = teams.find((t) => t.coach.id === open);
   if (!teams.length) return null;
   return (
     <section className="cc-tm" aria-label="Team">
       <h2>Team<small>Average adherence</small></h2>
-      {(teamRead.failed || none) && <p className="cc-td-warn" role="status">{none ? "The database doesn't give the other coaches' athletes yet." : "The other coaches' athletes couldn't all be read."}
-        <button type="button" className="cc-xbtn" disabled={busy} onClick={() => { setBusy(true); void refreshTeam(true).finally(() => setBusy(false)); }}>{busy ? "Reading…" : "Try again"}</button></p>}
+      <TeamWarn />
       <div className="cc-tm-cards">
         {teams.map((t) => (
           <button type="button" key={t.coach.id} className="cc-tm-card" aria-expanded={open === t.coach.id} onClick={() => setOpen(open === t.coach.id ? "" : t.coach.id)}>

@@ -1,4 +1,6 @@
 import { hasProgramForDate, sessionOnDate, eventsByDate, type DashboardData } from "../../lib/data/athleteData";
+import { countsForLift } from "../../lib/program/deriveRecords";
+import { setReps, type MainLift } from "../../lib/program/program";
 import { addDays } from "../../lib/program/program";
 import type { DayLog } from "../../lib/program/program";
 
@@ -14,7 +16,9 @@ export const PAIN_FROM = 5;
 
 export type Week = { start: string; n: number; block: string; done: number; total: number; /** the next session still to do */ next: { date: string; name: string } | null };
 export type Quiet = { /** null = more than three weeks */ days: number | null; missed: number };
-export type Signals = { quiet: Quiet | null; pain: { date: string; value: number } | null; week: Week | null };
+/** A squat, bench or deadlift heavier than ever before. */
+export type LiftRecord = { lift: MainLift; date: string; kg: number; reps: number | null; /** kg more than the best until then */ up: number };
+export type Signals = { records: LiftRecord[]; quiet: Quiet | null; pain: { date: string; value: number } | null; week: Week | null };
 
 const real = (day: DayLog | undefined) =>
   Object.values(day?.sets ?? {}).some((x) => (x.weightKg != null && !x.prefill) || x.done || x.failed || x.repsDone != null || x.heldSeconds != null) ||
@@ -69,17 +73,46 @@ function painLately(d: DashboardData, today: string): Signals["pain"] {
   return null;
 }
 
+const LIFTS: MainLift[] = ["squat", "bench", "deadlift"];
+export const RECORD_DAYS = 7;
+/** The heaviest set of each lift on one day, by the same rules as the records in the athlete's app (deriveRecords). */
+function heaviest(d: DashboardData, date: string): Partial<Record<MainLift, { kg: number; reps: number | null }>> {
+  const out: ReturnType<typeof heaviest> = {};
+  for (const ex of sessionOnDate(d, date).exercises) {
+    const lift = LIFTS.find((l) => countsForLift(ex, l));
+    if (lift) for (const s of ex.sets) if (s.weightKg != null && !s.failed && !s.prefill && s.repsDone !== 0 && s.weightKg > (out[lift]?.kg ?? 0)) out[lift] = { kg: s.weightKg, reps: setReps(s) || null };
+  }
+  return out;
+}
+/** Records of the last week. The first time a lift is logged is no record: there has to be something to beat. */
+function newRecords(d: DashboardData, today: string): LiftRecord[] {
+  const from = addDays(today, -RECORD_DAYS + 1), dates = Object.keys(d.programLogs ?? {}).filter((x) => x <= today).sort(), late = dates.filter((x) => x >= from);
+  const base = (l: MainLift) => parseFloat((d.prs ?? []).find((p) => (p.key ?? p.lift.toLowerCase()).startsWith(l === "deadlift" ? "dead" : l))?.value.replace(",", ".") ?? "") || 0;
+  const best = Object.fromEntries(LIFTS.map((l) => [l, base(l)])) as Record<MainLift, number>, days = late.map((date) => ({ date, top: heaviest(d, date) }));
+  // The whole history is only read when a lift went over the number the coach once filled in.
+  if (!days.some(({ top }) => LIFTS.some((l) => (top[l]?.kg ?? 0) > best[l]))) return [];
+  for (const date of dates) { if (date >= from) break; const top = heaviest(d, date); for (const l of LIFTS) best[l] = Math.max(best[l], top[l]?.kg ?? 0); }
+  const out: LiftRecord[] = [];
+  for (const { date, top } of days) for (const l of LIFTS) {
+    const t = top[l];
+    if (!t || t.kg <= best[l]) continue;
+    if (best[l] > 0) out.push({ lift: l, date, kg: t.kg, reps: t.reps, up: Math.round((t.kg - best[l]) * 100) / 100 });
+    best[l] = t.kg;
+  }
+  return out;
+}
+
 const kept = new WeakMap<DashboardData, { today: string; s: Signals }>();
 export function signalsOf(d: DashboardData, today: string): Signals {
   const h = kept.get(d);
   if (h?.today === today) return h.s;
-  const s = { quiet: quietSince(d, today), pain: painLately(d, today), week: runningWeek(d, today) };
+  const s = { records: newRecords(d, today), quiet: quietSince(d, today), pain: painLately(d, today), week: runningWeek(d, today) };
   kept.set(d, { today, s });
   return s;
 }
 
 /** Checked off: quiet comes back after three days (two weeks for who has been away long), pain only with a new session. */
-export const quietKey = "quiet", painKey = (date: string) => `pain ${date}`, heavyKey = (start: string) => `heavy ${start}`, weekKey = (monday: string) => `week ${monday}`;
+export const quietKey = "quiet", painKey = (date: string) => `pain ${date}`, heavyKey = (start: string) => `heavy ${start}`, weekKey = (monday: string) => `week ${monday}`, recordKey = (r: Pick<LiftRecord, "date" | "lift">) => `pr ${r.date} ${r.lift}`;
 export function isTicked(ticked: Record<string, number> | undefined, key: string, now: number, q?: Quiet): boolean {
   const at = ticked?.[key];
   if (!at || at < 0) return false; // never, or taken back
@@ -87,7 +120,7 @@ export function isTicked(ticked: Record<string, number> | undefined, key: string
 }
 
 /* ---------------------------------------------------------------- filter and order --- */
-export type Kind = "message" | "checkin" | "pain" | "quiet" | "week" | "order" | "heavy";
+export type Kind = "message" | "checkin" | "pr" | "pain" | "quiet" | "week" | "order" | "heavy";
 export type Order = "topic" | "new" | "old";
 export type Entry = { kind: Kind; who: string; /** when it happened, ms */ at: number };
 /** Who is in week 4 has its own place on the page: in the list only when asked for. */

@@ -120,6 +120,10 @@ athletes are Dutch.
   The rules are in `today.ts` (pure, tested): week 4, two sessions missed, pain from 5. Keep it short: an empty part is not shown, no part for things that need nothing. Messages, check-ins, pain,
   missed sessions and weeks are of the coach's own + shared athletes; shop orders of everyone go to the head coach only. What is only "seen" by the coach is a tick in `coach_private` (`ticked`; a minus, from v150, = taken back).
   Every item can be filtered (topic, athlete), put in order of time (`byDay`) and cleared; clearing is really done after 8 seconds or on leaving the page (`useClear`), so all of it can be undone: a new kind of item needs a `clears`.
+- What Today shows is made in `todayItems.tsx` (`KINDS`, `todayItems`); records of squat, bench and deadlift by `newRecords` in `today.ts`, with the rules of
+  `deriveRecords`. What an athlete does while a coach works at a computer also comes as a small card (`LiveNotes.tsx`, rules in `news.ts`, tested): never on a
+  phone, never what was already there, off in the account menu (`ssc.coach.notes`, per computer).
+- Reading other coaches' athletes needs 0017 in the database. Without it `teamRead` says so (`TeamWarn`, on Today and Shop): never show it as "no orders".
 - Who is on a coach's list: `src/app/coach/roster.tsx`. Archive (`disabled` in `coach_private`) = off that coach's list, nothing of the athlete changes, and the
   console no longer reads them unless they did something since (`archivedSince`); only found under Clients, Archive. So an owned athlete can be NOT loaded: check `isLoaded` before
   writing or backing up. Move = `app_move_athlete` (0028): the program goes along on the server. `coachId` in `coach_private` is a leftover from before (`onlyHere`).
@@ -155,6 +159,8 @@ athletes are Dutch.
 - What the coach advises (RPE carbs, hydration, fiber, supplements, which check-in questions) is per
   athlete in `nutri_settings.coach` (0024), only written through `nutri_set_coach`; nothing built in,
   empty = not shown. Template options: `meals[].options`, the meal itself is option 1 (`optionsOf`).
+- An athlete's own goal (`goal.ts`, `GoalSheet.tsx`) is in their own settings (`goals`, `waterGoal`) and becomes a plan with an `own-` id through `withOwnGoals`, so bars
+  and averages follow by themselves. A coach's plan always wins; with one, or when the nutritionist follows the athlete (`followed`), it is locked (`goalLocked`).
 - Library recipes (`nutri_library`) are the coaches'; an athlete's own stay in `nutri_recipes`.
 - For athletes with `tracking` the app never turns with the phone (the others still get the rotate prompt): `src/app/athlete/upright.ts` turns the page back. Code that
   measures the screen uses `appPoint` / `appRect`; CSS uses `--app-h`, `--sat`, `--sab`, not `env()`/`dvh`.

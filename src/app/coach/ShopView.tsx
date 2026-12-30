@@ -1,6 +1,8 @@
-import { getShopProducts, setShopProducts } from "../../lib/data/athleteData";
+import { getShopProducts, setShopProducts, viewDashboard } from "../../lib/data/athleteData";
 import { COACHES, getClients, refreshTeam } from "./coachData";
-import { finishOrders, openOrders } from "./TodayView";
+import { finishOrders } from "./TodayView";
+import { openOrders } from "./todayItems";
+import { teamMissing, TeamWarn } from "./TeamBoard";
 import { useEffect, useState } from "react";
 import { PhoneTabs } from "./PhoneNav";
 
@@ -16,7 +18,11 @@ export function ShopView({ coachId, head }: { coachId: string; head: boolean }) 
   useEffect(() => { if (head) void refreshTeam(); }, [head]);
   const products = getShopProducts();
   const [pane, setPane] = useState<"orders" | "products">("orders");
-  const orders = openOrders(getClients(head ? undefined : coachId, { includeDisabled: true })).map(({ c, o }) => ({ client: c, order: o }));
+  const people = getClients(head ? undefined : coachId, { includeDisabled: true });
+  // In their bag, but not sent: nothing to handle yet, good to know when someone says they ordered.
+  const picked = people.map((c) => ({ c, cart: Object.entries(viewDashboard(c.athleteId).shopOrder?.cart ?? {}).filter(([, n]) => n > 0) })).filter((x) => x.cart.length);
+  const coachName = (id: string) => COACHES.find((c) => c.id === id)?.name.split(" ")[0] ?? "unknown";
+  const orders = openOrders(people).map(({ c, o }) => ({ client: c, order: o }));
 
   const update = (id: string, patch: Partial<Product>) => setShopProducts(products.map((p) => (p.id === id ? { ...p, ...patch } : p)));
   const remove = (id: string) => { if (confirm("Remove this product from the shop?")) setShopProducts(products.filter((p) => p.id !== id)); };
@@ -75,7 +81,8 @@ export function ShopView({ coachId, head }: { coachId: string; head: boolean }) 
         {/* orders */}
         <aside style={{ alignSelf: "start" }}>
           <div className="cc-side-k" style={{ marginBottom: 10 }}>Orders</div>
-          {orders.length === 0 && <div className="cc-cell-s">No orders yet.</div>}
+          {head && <TeamWarn />}
+          {orders.length === 0 && !(head && teamMissing()) && <div className="cc-cell-s">No open orders.</div>}
           {orders.map(({ client, order }) => {
             const total = Object.entries(order.cart).reduce((a, [id, q]) => a + priceOf(id) * q, 0);
             return (
@@ -93,7 +100,7 @@ export function ShopView({ coachId, head }: { coachId: string; head: boolean }) 
                     </div>
                   ))}
                 </div>
-                <div className="cc-cell-s" style={{ marginTop: 6 }}>{head && client.coachId !== coachId && `Coach ${COACHES.find((c) => c.id === client.coachId)?.name.split(" ")[0] ?? "unknown"}, `}{new Date(order.at).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}</div>
+                <div className="cc-cell-s" style={{ marginTop: 6 }}>{head && client.coachId !== coachId && `Coach ${coachName(client.coachId)}, `}{new Date(order.at).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}</div>
                 {order.note && <div className="cc-cell-s" style={{ marginTop: 6, fontStyle: "italic" }}>{order.note}</div>}
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 10 }}>
                   <span style={{ font: "600 16px/1 var(--font-heading)", color: "var(--navy)" }}>€{total}</span>
@@ -102,6 +109,10 @@ export function ShopView({ coachId, head }: { coachId: string; head: boolean }) 
               </div>
             );
           })}
+          {picked.length > 0 && <>
+            <div className="cc-side-k" style={{ margin: "22px 0 4px" }}>Picked, not sent yet</div>
+            {picked.map(({ c, cart }) => <div key={c.athleteId} className="cc-sh-pick"><b>{c.name}</b>{head && c.coachId !== coachId && <small>Coach {coachName(c.coachId)}</small>}<span>{cart.map(([id, q]) => `${q} × ${nameOf(id)}`).join(", ")}</span></div>)}
+          </>}
         </aside>
       </div>
     </div>

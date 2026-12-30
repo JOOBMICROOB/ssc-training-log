@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { withOwnGoals } from "../../../lib/nutrition/goal";
 import { addDays, amountText, daysBetween, fineText, itemNutrients, kcalText, kgText, litres, nextPlan, NUTRIENT_KEYS, NUTRIENT_LABEL, planOn, range, signed, sum, uid, weekStart } from "../../../lib/nutrition/calc";
 import { flags, logState, maintenance, report, targetOn, typeOn, weekText } from "../../../lib/nutrition/insights";
 import { DAY_TYPE_LABEL, DEFAULT_MEALS, phaseLabel, type DayType, type Entry, type Note, type Plan, type Targets } from "../../../lib/nutrition/types";
@@ -130,13 +131,14 @@ function PlanTable({ p }: { p: Plan }) {
 }
 function PlanPanel({ v }: { v: View }) {
   const c = useCoach(), today = now(), plan = planOn(v.data.plans, today), next = nextPlan(v.data.plans, today), old = v.data.plans.filter((p) => p !== plan && p.valid_from < (plan?.valid_from ?? today)).sort((a, b) => b.valid_from.localeCompare(a.valid_from)), [edit, setEdit] = useState<Plan | "new" | null>(null), [all, setAll] = useState(false);
+  const own = plan ? null : planOn(withOwnGoals([], v.person.settings), today);
   const fresh = (p: Plan) => p.valid_from >= today;
   const remove = async (p: Plan) => { if (!confirm("Remove this plan? The one before it stays in place.")) return; const bad = await c.savePlan({ ...p, deleted: true }); showToast(bad ?? "Plan removed"); };
   const Card = ({ p, title }: { p: Plan; title: string }) => <div className="cn-plan"><div className="cn-between"><b>{title}</b><span className="cn-tag">{phaseLabel(p.phase)}</span></div><p className="cc-cell-s">{p.label ? `${p.label}, from` : "From"} {longDay(p.valid_from)}{p.goal?.kg ? `, goal ${kgText(+p.goal.kg)} kg${p.goal.by ? ` by ${day(p.goal.by)}` : ""}` : ""}</p><PlanTable p={p} />{p.targets.base.water > 0 && <p className="cc-cell-s n-num">Water {litres(+p.targets.base.water)}</p>}{p.message && <p className="cn-say">{p.message}</p>}{fresh(p) && <div className="cn-acts"><button className="cc-xbtn" onClick={() => setEdit(p)}>Change</button><button className="cc-xbtn" onClick={() => void remove(p)}>Remove</button></div>}</div>;
   return (
     <section className="cc-panel">
       <div className="cn-h"><h2>Daily targets</h2><From who="coach" /></div>
-      {plan ? <Card p={plan} title="Now" /> : <p className="cn-say">No plan yet. Without one the athlete can log, but has no targets.</p>}
+      {plan ? <Card p={plan} title="Now" /> : own ? <><p className="cn-say">No plan yet. {v.client.name.split(" ")[0]} set this goal for themselves; your first plan takes its place.</p><PlanTable p={own} /></> : <p className="cn-say">No plan yet. The athlete can log, and set a goal of their own until you make one.</p>}
       {next && <Card p={next} title="Next" />}
       <button className="cc-mini cc-mini-solid cn-full" onClick={() => setEdit("new")}>{v.data.plans.length ? "New plan" : "Make the first plan"}</button>
       {old.length > 0 && <><button className="cn-link" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Hide earlier plans" : `Earlier plans (${old.length})`}</button>{all && old.map((p) => <Card key={p.id} p={p} title={longDay(p.valid_from)} />)}</>}

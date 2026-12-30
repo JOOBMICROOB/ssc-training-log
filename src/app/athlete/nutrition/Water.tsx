@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { litres } from "../../../lib/nutrition/calc";
+import { waterGoal } from "../../../lib/nutrition/goal";
 import { sparks } from "../motion";
+import { GoalSheet, Locked } from "./GoalSheet";
 import { dayFacts, dayName, useNutri } from "./state";
 import { I, Num, Sheet, SheetHead } from "./ui";
 import { waterIn, waterPart, type Water } from "./waterLevel";
@@ -13,7 +15,7 @@ const choice = () => { try { return localStorage.getItem(MOTION); } catch { retu
 let asked = false, heard = false; // heard = this phone tells it without asking
 
 export function useWater(date: string) {
-  const n = useNutri(), ml = +(n.data.days.get(date)?.water_ml ?? 0), goal = +(dayFacts(n, date).target?.water ?? 0);
+  const n = useNutri(), ml = +(n.data.days.get(date)?.water_ml ?? 0), goal = waterGoal(n.data.plans, n.settings, dayFacts(n, date).target);
   return { ml, goal, reached: goal > 0 && ml >= goal, now: () => +(n.store.get("nutri_days", date)?.water_ml ?? 0), set: (x: number) => n.store.setDay(date, { water_ml: Math.max(0, Math.min(20000, Math.round(x))) }) };
 }
 
@@ -53,12 +55,14 @@ export function WaterButton({ date }: { date: string }) {
 }
 
 export function WaterSheet({ date, onClose }: { date: string; onClose: () => void }) {
-  const n = useNutri(), { ml, goal, set } = useWater(date), [v, setV] = useState<number | null>(ml), [moves, setMoves] = useState(motionOn);
+  const n = useNutri(), { ml, goal, set } = useWater(date), [v, setV] = useState<number | null>(ml), [moves, setMoves] = useState(motionOn), [aim, setAim] = useState(false);
+  if (aim) return <GoalSheet onClose={onClose} />;
   return (
     <Sheet label="Water" onClose={onClose}>{(close) => <>
       <SheetHead title="Water" sub={goal ? `Target ${litres(goal)}` : undefined} onClose={() => close()} />
       <form onSubmit={(e) => { e.preventDefault(); close(() => set(v ?? 0)); }}><div style={{ marginTop: 14 }}><Num big label={`Water, ${dayName(date, n.today).toLowerCase()}`} unit="ml" value={v} onValue={setV} /></div>
         <div className="nu-chips">{[-250, 330, 500].map((x) => <button key={x} type="button" disabled={(v ?? 0) + x < 0} onClick={() => setV((v ?? 0) + x)}>{x < 0 ? "−" : "+"} {Math.abs(x)} ml</button>)}</div><button className="n-btn">Save</button></form>
+      {n.goalLocked ? <Locked what="water goal" /> : <button type="button" className="n-quiet" onClick={() => setAim(true)}>{goal ? "Change my water goal" : "Set a water goal"}</button>}
       {askMotion() && navigator.maxTouchPoints > 0 && (!heard || choice() != null) && <button type="button" className="n-quiet" aria-pressed={moves} onClick={() => { const on = !moves; setMoves(on); try { localStorage.setItem(MOTION, on ? "1" : "0"); } catch { /* only a nicety */ } if (on) { asked = true; void askMotion()!().then((r) => { if (r !== "granted") setMoves(false); }).catch(() => setMoves(false)); } }}>{moves ? "Water moves with your phone: on" : "Let the water move with your phone"}</button>}
     </>}</Sheet>
   );

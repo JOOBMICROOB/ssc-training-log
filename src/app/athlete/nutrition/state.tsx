@@ -3,6 +3,8 @@ import { subscribeDashboard } from "../../../lib/data/athleteData";
 import { dayTypeOn, localIso, planOn, sum, targetsOf, totalsByDay, uid } from "../../../lib/nutrition/calc";
 import type { AthleteData } from "../../../lib/nutrition/insights";
 import { activePlan, freshPlan, slotName, sortPlans } from "../../../lib/nutrition/mealPlans";
+import { goalLocked, withOwnGoals } from "../../../lib/nutrition/goal";
+import { cachedModules } from "../../../lib/nutrition/access";
 import type { Own } from "../../../lib/nutrition/own";
 import { trainingSide, type TrainingSide } from "../../../lib/nutrition/training";
 import { DEFAULT_MEALS, type DayType, type Entry, type Guide, type Item, type MealPlan, type MealSlot, type Plan, type SettingsData, type Targets } from "../../../lib/nutrition/types";
@@ -17,6 +19,7 @@ export type Nutri = Pick<Own, "store" | "foods" | "library"> & {
   meals: MealSlot[]; // the meals of the day
   mealPlans: MealPlan[]; mealPlan: MealPlan | null; // all versions, and the one followed now
   checkinOn: boolean; guide: Guide; // both set by the coach, read only here
+  goalLocked: boolean; // a coach sets the goal: the athlete reads it
   say: (text: string, undo?: () => void) => void;
   add: (items: Item[], date: string, meal: string, quiet?: boolean) => Entry[];
   change: (e: Entry, patch: Partial<Entry>) => void;
@@ -44,8 +47,9 @@ export function useNutriState(own: Own, athleteId: string, userId: string): { nu
     const entries = store.all("nutri_entries").filter((e) => !e.deleted), byDay = new Map<string, Entry[]>();
     for (const e of entries) { const l = byDay.get(e.date); if (l) l.push(e); else byDay.set(e.date, [e]); }
     for (const l of byDay.values()) l.sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name));
-    return { entries, byDay, totals: totalsByDay(entries), days: new Map(store.all("nutri_days").map((d) => [d.date, d])), plans: store.all("nutri_plans").filter((p) => !p.deleted), settings: store.get("nutri_settings", userId)?.data ?? {}, checkinOn: !!store.get("nutri_settings", userId)?.checkin_on, guide: store.get("nutri_settings", userId)?.coach ?? {} };
-  }, [store, v, userId]);
+    const coach = store.all("nutri_plans").filter((p) => !p.deleted), settings = store.get("nutri_settings", userId)?.data ?? {};
+    return { entries, byDay, totals: totalsByDay(entries), days: new Map(store.all("nutri_days").map((d) => [d.date, d])), plans: withOwnGoals(coach, settings, userId), goalLocked: goalLocked(coach, !!cachedModules(athleteId)?.followed), settings, checkinOn: !!store.get("nutri_settings", userId)?.checkin_on, guide: store.get("nutri_settings", userId)?.coach ?? {} };
+  }, [store, v, userId, athleteId]);
   // Sleep and stress are not asked again on the Training side while they are in the daily check-in.
   const off = base.guide.checkin?.off ?? [], covers = base.checkinOn ? [...(off.includes("sleep") ? [] : ["sleep" as const]), ...(off.includes("stress") ? [] : ["stress" as const])] : [];
   useEffect(() => setCovered(athleteId, covers), [athleteId, covers.join()]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -58,7 +62,7 @@ export function useNutriState(own: Own, athleteId: string, userId: string): { nu
       if (text) say(text, () => store.putAll("nutri_entries", list.map((e) => ({ ...e, deleted: false }))));
     };
     return {
-      ...own, athleteId, userId, today, side, entries: base.entries, byDay: base.byDay, settings: base.settings, checkinOn: base.checkinOn, guide: base.guide, meals: DEFAULT_MEALS, mealPlans, mealPlan, say, remove,
+      ...own, athleteId, userId, today, side, entries: base.entries, byDay: base.byDay, settings: base.settings, checkinOn: base.checkinOn, guide: base.guide, goalLocked: base.goalLocked, meals: DEFAULT_MEALS, mealPlans, mealPlan, say, remove,
       data: { plans: base.plans, totals: base.totals, days: base.days, weights: side.weights, info: side.info, classLimit: side.classLimit, className: side.className, meet: side.meet },
       add: (items, date, meal, quiet) => {
         const at = Date.now(), rows = items.map((it, i): Entry => ({ ...it, id: uid(), user_id: userId, date, meal, sort: at + i, deleted: false, client_at: 0 }));

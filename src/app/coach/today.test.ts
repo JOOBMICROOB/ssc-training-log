@@ -169,3 +169,25 @@ it("archived: not read again, unless they did something in the app since", async
   expect([isLoaded("S1"), isLoaded("S2")]).toEqual([false, true]);
   expect(teamRead).toEqual({ asked: 3, got: 3, failed: false }); // says nothing about the other coaches' athletes
 });
+
+describe("new records", () => {
+  const on = (name: string, kg: number, more: object = {}) => ({ programLogs: { "2027-02-01": { sets: { "0_0": { weightKg: 100 } } }, "2027-02-08": { sets: { "0_0": { weightKg: kg, ...more } } } }, publishedWeeks: { "2027-02-01": week("WEEK 3"), "2027-02-08": { ...week("WEEK 4"), week: [rest, { name: "DAY 1", exercises: [{ name, sets: [{ targetReps: "5", targetRpe: "7", requiresRpe: false }] }] }, rest, rest, rest, rest, rest] } } });
+  const records = async (x: object, today = "2027-02-09") => (await load()).signalsOf(dash(x), today).records;
+  it("is heavier than everything before it, for a week", async () => {
+    expect(await records(on("SQUAT", 105))).toEqual([{ lift: "squat", date: "2027-02-08", kg: 105, reps: 5, up: 5 }]);
+    expect(await records(on("SQUAT", 105), "2027-02-14")).toHaveLength(1);
+    expect(await records(on("SQUAT", 105), "2027-02-15")).toEqual([]);
+    expect(await records(on("SQUAT", 100))).toEqual([]);
+  });
+  it("is never a failed set, a load that was only filled in, or another exercise", async () => {
+    expect(await records(on("SQUAT", 105, { failed: true }))).toEqual([]);
+    expect(await records(on("SQUAT", 105, { prefill: true }))).toEqual([]);
+    expect(await records(on("SQUAT", 105, { repsDone: 0 }))).toEqual([]);
+    expect(await records(on("LEG PRESS", 300))).toEqual([]);
+  });
+  it("needs something to beat: the first bench is none, and the number the coach filled in counts", async () => {
+    expect(await records(on("BENCH PRESS", 80))).toEqual([]);
+    expect(await records({ ...on("BENCH PRESS", 80), prs: [{ lift: "BENCH PRESS", key: "bench", value: "77,5", date: "", delta: "+0" }] })).toEqual([{ lift: "bench", date: "2027-02-08", kg: 80, reps: 5, up: 2.5 }]);
+    expect(await records({ ...on("SQUAT", 105), prs: [{ lift: "SQUAT", key: "squat", value: "110", date: "", delta: "+0" }] })).toEqual([]);
+  });
+});

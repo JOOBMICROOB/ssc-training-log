@@ -1,50 +1,23 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { markExternalsSeen, markNoteChecked, ordersDone, ordersOf, setOrderDone, viewDashboard, getShopProducts, type ShopOrder } from "../../lib/data/athleteData";
-import { externalsText, newWeeks, weekWith } from "../../lib/program/externals";
-import { soft } from "../athlete/softText";
+import { markExternalsSeen, markNoteChecked, setOrderDone } from "../../lib/data/athleteData";
 import { showToast } from "../athlete/toast";
 import { Avatar } from "./Avatar";
-import { COACHES, getClients, getTicked, setTicked, type ClientRow } from "./coachData";
+import { setTicked, type ClientRow } from "./coachData";
 import { Icon } from "./Icon";
 import { InstallHint } from "./PhoneNav";
 import { freshenPrivate } from "./coachPrivate";
 import { TeamBoard } from "./TeamBoard";
-import { fmtRange, localIso } from "./programView";
-import { byDay, dayName, HEAVY, heavyKey, isTicked, painKey, quietKey, shows, signalsOf, weekKey, type Entry, type Kind, type Order, type Week } from "./today";
-import { programStatus } from "./coachPlanning";
-import { mondayOf } from "./coachProgram";
+import { KINDS, todayItems, type Item } from "./todayItems";
+import { localIso } from "./programView";
+import { byDay, HEAVY, shows, type Kind, type Order } from "./today";
 
 /**
  * Dashboard → Today: the page the console opens on. What asks something of the coach, to filter, to put in order of time and to
  * clear, beside who is in the heavy week, under how every group is doing (TeamBoard). An empty part is not shown: quiet days look quiet.
  */
-type Item = Entry & { key: string; c: ClientRow; text: ReactNode; /** on top of the day it is from */ extra?: string; when?: string; low?: boolean; go?: string; /** what clearing it means */ clears: { note: string } | { report: string } | { order: string } | { tick: string } };
-const KINDS: { kind: Kind; title: string; short: string; one: string; hint?: string }[] = [
-  { kind: "message", title: "Messages", short: "Messages", one: "Message", hint: "Cleared, the athlete sees that you read it" },
-  { kind: "checkin", title: "Check-ins", short: "Check-ins", one: "Check-in", hint: "What plays outside training" },
-  { kind: "pain", title: "Pain in the last session", short: "Pain", one: "Pain" },
-  { kind: "quiet", title: "Not trained for a while", short: "Not trained", one: "Not trained", hint: "Cleared, they come back after three days" },
-  { kind: "week", title: "Weeks to write", short: "Weeks", one: "Week to write", hint: "Cleared, only the reminder goes" },
-  { kind: "order", title: "Shop orders", short: "Orders", one: "Order" },
-  { kind: "heavy", title: "Heavy week", short: "Heavy week", one: "Heavy week" },
-];
 const SHOWN = 5, HEAVY_SHOWN = 8, LINE_SHOWN = 20;
 const UNDO_MS = 8000;
-const NOTE_DAYS = 30; // an older message nobody ticked is no news any more; it stays with the athlete, unread
 const ORDER_KEY = "ssc.coach.today.order";
-const noon = (date: string) => Date.parse(`${date.slice(0, 10)}T12:00:00`);
-
-const coachOf = (c: ClientRow) => COACHES.find((x) => x.id === c.coachId)?.name.split(" ")[0] ?? "";
-/** "2 × Team tee, size M" */
-export function orderText(o: ShopOrder, products: { id: string; name: string; price: number }[]): { what: string; total: number } {
-  const lines = Object.entries(o.cart).filter(([, n]) => n > 0).map(([id, n]) => ({ n, p: products.find((x) => x.id === id), id }));
-  return { what: `${lines.map((l) => `${l.n} × ${soft(l.p?.name ?? l.id)}`).join(", ")}${o.size ? `, size ${o.size}` : ""}`, total: lines.reduce((s, l) => s + (l.p?.price ?? 0) * l.n, 0) };
-}
-/** Open orders of these athletes, the one that waits longest first. */
-export function openOrders(clients: ClientRow[]): { c: ClientRow; o: ShopOrder }[] {
-  const done = new Set(ordersDone());
-  return clients.flatMap((c) => ordersOf(viewDashboard(c.athleteId)).filter((o) => !done.has(o.at)).map((o) => ({ c, o }))).sort((a, b) => a.o.at.localeCompare(b.o.at));
-}
 /** One tap, and it says so when the cloud didn't take it. */
 export async function finishOrders(ats: string[]) {
   if (!(await setOrderDone(ats, true))) showToast("Not saved, there is no connection. Try again in a moment.", 5000);
@@ -104,27 +77,8 @@ export function TodayView({ mine, head, myCoach, onOpenProgram, onOpenAthlete, o
   const pickOrder = (o: Order) => { setOrder(o); try { localStorage.setItem(ORDER_KEY, o); } catch { /* only now then */ } };
   const { gone, bar, clear, undo } = useClear();
 
-  const today = localIso(new Date()), now = Date.now(), since = localIso(new Date(now - NOTE_DAYS * 86_400_000)), ticked = getTicked(), products = getShopProducts();
-  const items: Item[] = [], put = (kind: Kind, c: ClientRow, id: string, x: Omit<Item, "kind" | "c" | "key" | "who">) => items.push({ ...x, kind, c, who: c.athleteId, key: `${kind} ${c.athleteId} ${id}` });
-  for (const c of mine) {
-    const d = viewDashboard(c.athleteId), s = signalsOf(d, today), t = ticked[c.athleteId], open = (key: string) => !isTicked(t, key, now);
-    for (const n of c.notes) if (!n.checkedAt && n.date.slice(0, 10) >= since) put("message", c, n.id, { at: n.sentAt || noon(n.date), text: n.text, when: dayName(n.date, today), clears: { note: n.id } });
-    for (const w of newWeeks(d.externals, d.externalsSeen, today)) {
-      const r = d.externals![w];
-      put("checkin", c, w, { at: r.at, text: <>{externalsText(r)}{r.note && <q>{r.note}</q>}</>, extra: w === weekWith(d.externals, today) ? undefined : `for ${fmtRange(w)}`, when: dayName(localIso(new Date(r.at)), today), clears: { report: w } });
-    }
-    if (s.pain && open(painKey(s.pain.date))) put("pain", c, s.pain.date, { at: noon(s.pain.date), text: `Pain ${s.pain.value} of 10`, low: s.pain.value >= 7, when: dayName(s.pain.date, today), clears: { tick: painKey(s.pain.date) } });
-    if (s.quiet && !isTicked(t, quietKey, now, s.quiet)) put("quiet", c, "", { at: now - (s.quiet.days ?? 22) * 86_400_000, text: s.quiet.days == null ? "Nothing logged in three weeks" : `Last trained ${s.quiet.days} days ago`, extra: `${s.quiet.missed} session${s.quiet.missed === 1 ? "" : "s"} missed`, clears: { tick: quietKey } });
-    if (!c.checked && (c.due.flagged || (c.due.days !== null && c.due.days <= 3))) {
-      const key = weekKey(programStatus(c.athleteId, today).runsOutMonday ?? mondayOf(today));
-      if (open(key)) put("week", c, "", { at: now, text: soft(c.due.label), low: c.due.flagged, extra: c.due.sub, go: "Write", clears: { tick: key } });
-    }
-    if (s.week?.n === HEAVY && open(heavyKey(s.week.start))) put("heavy", c, "", { at: noon(s.week.start), text: nextText(s.week, today), extra: `${s.week.done} of ${s.week.total} sessions`, clears: { tick: heavyKey(s.week.start) } });
-  }
-  if (head) for (const { c, o } of openOrders(getClients(undefined, { includeDisabled: true }))) {
-    const t = orderText(o, products);
-    put("order", c, o.at, { at: Date.parse(o.at), text: <>{t.what}{o.note && <q>{o.note}</q>}</>, extra: [`€${t.total}`, c.coachId !== myCoach && `coach ${coachOf(c)}`].filter(Boolean).join(", "), when: dayName(localIso(new Date(o.at)), today), clears: { order: o.at } });
-  }
+  const today = localIso(new Date());
+  const items = todayItems(mine, head, myCoach);
   const here = items.filter((i) => !gone.has(i.key)), total = here.filter((i) => shows(i, "all", "")).length;
   const list = here.filter((i) => shows(i, kind, who)), heavy = here.filter((i) => i.kind === "heavy").sort((a, b) => a.c.name.localeCompare(b.c.name));
   const people = [...new Map(here.map((i) => [i.who, i.c.name])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
@@ -212,7 +166,7 @@ function Row({ it, line, onOpen, onDone }: { it: Item; line: boolean; onOpen: ()
     <div className="cc-td-row" data-done={busy || undefined}>
       <button type="button" className="cc-td-open" onClick={onOpen}>
         <Avatar src={c.avatar} name={c.name} size={42} />
-        <span className="t"><span className="who"><b>{c.name}</b><small>{(line ? [topic, it.extra] : [it.extra, it.extra ? it.when?.replace(/^(Today|Yesterday)$/, (x) => x.toLowerCase()) : it.when]).filter(Boolean).join(", ")}</small></span><span className={it.low ? "what low" : "what"}>{it.text}</span></span>
+        <span className="t"><span className="who"><b>{c.name}</b><small>{(line ? [topic, it.extra] : [it.extra, it.extra ? it.when?.replace(/^(Today|Yesterday)$/, (x) => x.toLowerCase()) : it.when]).filter(Boolean).join(", ")}</small></span><span className={`what${it.low ? " low" : it.good ? " good" : ""}`}>{it.text}</span></span>
       </button>
       {it.go && <button type="button" className="cc-mini" onClick={onOpen}>{it.go}</button>}
       <Tick name={`${c.name}, ${topic}`} busy={busy} go={go} />
@@ -220,7 +174,6 @@ function Row({ it, line, onOpen, onDone }: { it: Item; line: boolean; onOpen: ()
   );
 }
 
-const nextText = (w: Week, today: string) => (w.next ? `${w.next.date === today ? "Today" : new Date(`${w.next.date}T12:00:00`).toLocaleDateString("en-GB", { weekday: "long" })}: ${soft(w.next.name).replace(/ session$/i, "")}` : w.done >= w.total ? "Week done" : "No sessions left");
 function HeavyRow({ it, onOpen, onDone }: { it: Item; onOpen: () => void; onDone: () => void }) {
   const [busy, go] = useTick(onDone);
   return (

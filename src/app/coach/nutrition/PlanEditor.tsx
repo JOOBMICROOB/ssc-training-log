@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { addDays, carbsFor, dayTypeOn, kcalText, kgText, planOn, range, targetKcal, targetsOf, uid, weekStart } from "../../../lib/nutrition/calc";
+import { withOwnGoals } from "../../../lib/nutrition/goal";
 import { maintenance, report } from "../../../lib/nutrition/insights";
 import { DAY_TYPE_LABEL, PHASES, type DayType, type Phase, type Plan, type PlanTargets, type Targets } from "../../../lib/nutrition/types";
 import { avg7, classOutlook } from "../../../lib/nutrition/weight";
@@ -24,7 +25,7 @@ export function startingPoint(v: View, phase: Phase, today: string): { t: Target
 }
 
 export function PlanEditor({ v, edit, onClose }: { v: View; edit?: Plan; onClose: (saved?: string) => void }) {
-  const c = useCoach(), today = now(), from = edit ?? planOn(v.data.plans, today), w = avg7(v.data.weights, today) ?? v.data.weights[v.data.weights.length - 1]?.kg ?? null;
+  const c = useCoach(), today = now(), from = edit ?? planOn(withOwnGoals(v.data.plans, v.person.settings), today), w = avg7(v.data.weights, today) ?? v.data.weights[v.data.weights.length - 1]?.kg ?? null;
   const [start, setStart] = useState(edit?.valid_from ?? today), [phase, setPhase] = useState<Phase>(from?.phase ?? "maintain"), [label, setLabel] = useState(edit?.label ?? "");
   const [split, setSplit] = useState<DayType[]>(() => ORDER.filter((k) => from?.targets[k]));
   const [t, setT] = useState<Partial<Record<DayType | "base", Targets>>>(() => structuredClone(from?.targets ?? {}));

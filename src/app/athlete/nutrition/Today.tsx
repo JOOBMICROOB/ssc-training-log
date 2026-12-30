@@ -13,12 +13,14 @@ import { dayFacts, dayName, longDate, mealsOf, shortDate, useNutri } from "./sta
 import { Count, Fold, I, MacroLine, Sheet, SheetHead, mealLook, Tile, useFold } from "./ui";
 import { sparks } from "../motion";
 import { WaterButton } from "./Water";
+import { GoalSheet, Locked } from "./GoalSheet";
+import { isOwnPlan, shares } from "../../../lib/nutrition/goal";
 
 /** The day: what is left, what was eaten, and one tap to add something. */
 export function Today({ date, setDate }: { date: string; setDate: (d: string) => void }) {
   const n = useNutri(), { store, today } = n;
   const list = n.byDay.get(date) ?? [], day = n.data.days.get(date), { type, target, plan } = dayFacts(n, date), eaten = useMemo(() => sum(list), [list]);
-  const [adding, setAdding] = useState<MealSlot | null>(null), [edit, setEdit] = useState<Entry | null>(null), [menu, setMenu] = useState<MealSlot | "day" | null>(null), [cal, setCal] = useState(false), [types, setTypes] = useState(false), [weigh, setWeigh] = useState(false), [more, setMore] = useState(false), [form, setForm] = useState(false);
+  const [adding, setAdding] = useState<MealSlot | null>(null), [edit, setEdit] = useState<Entry | null>(null), [menu, setMenu] = useState<MealSlot | "day" | null>(null), [cal, setCal] = useState(false), [types, setTypes] = useState(false), [weigh, setWeigh] = useState(false), [more, setMore] = useState(false), [form, setForm] = useState(false), [aim, setAim] = useState(false), part = target ? null : shares(eaten);
   useEffect(() => { void store.ensureFrom(addDays(date, -14)); }, [date]);
   const left = target ? target.kcal - eaten.kcal : null, pct = target ? Math.min(1, eaten.kcal / target.kcal) : 0, C = 2 * Math.PI * 45;
   const w = n.data.weights, avg = avg7(w, date), wToday = w.find((x) => x.date === date), check = checkinStatus(n.checkinOn, day?.checkin ?? {}, n.guide.checkin?.off), hero = useRef<HTMLElement>(null);
@@ -47,11 +49,11 @@ export function Today({ date, setDate }: { date: string; setDate: (d: string) =>
           <svg viewBox="0 0 100 100" fill="none" strokeWidth="10" strokeLinecap="round"><circle cx="50" cy="50" r="45" stroke="rgba(255,255,255,.13)" />{pct > 0.004 && <circle cx="50" cy="50" r="45" stroke="var(--h-green)" strokeDasharray={`${C * pct} ${C}`} style={{ transition: "stroke-dasharray .6s var(--n-ease)" }} />}</svg>
           <b className="n-num"><Count key={date} value={left == null ? eaten.kcal : Math.abs(left)} fmt={kcalText} /><small>{left == null ? "kcal eaten" : left >= 0 ? "kcal left" : "kcal over"}</small></b>
         </div>
-        <div className="nu-macros"><MacroLine tick tone="blue" name="Protein" value={eaten.protein} target={target?.protein ?? null} /><MacroLine tone="gold" name="Carbs" value={eaten.carbs} target={target?.carbs ?? null} /><MacroLine tone="violet" name="Fat" value={eaten.fat} target={target?.fat ?? null} /></div>
+        <div className="nu-macros"><MacroLine tick tone="blue" name="Protein" value={eaten.protein} target={target?.protein ?? null} share={part?.protein} /><MacroLine tone="gold" name="Carbs" value={eaten.carbs} target={target?.carbs ?? null} share={part?.carbs} /><MacroLine tone="violet" name="Fat" value={eaten.fat} target={target?.fat ?? null} share={part?.fat} /></div>
       </button>
       <div className="n-between" style={{ marginTop: 14, minHeight: 36 }}>
         <button className="nu-more n-s n-num" onClick={() => setMore(true)}>{target ? `${kcalText(eaten.kcal)} eaten of ${kcalText(target.kcal)}` : "More nutrients"}<I n="go" /></button>
-        {plan && (type || Object.keys(plan.targets).length > 1) ? <button className="nu-type" onClick={() => setTypes(true)}>{type ? DAY_TYPE_LABEL[type] : "Kind of day"}<I n="down" /></button> : null}
+        {!target && !n.goalLocked ? <button className="nu-type" onClick={() => setAim(true)}>Set your goal<I n="go" /></button> : plan && !isOwnPlan(plan) && (type || Object.keys(plan.targets).length > 1) ? <button className="nu-type" onClick={() => setTypes(true)}>{type ? DAY_TYPE_LABEL[type] : "Kind of day"}<I n="down" /></button> : null}
       </div>
     </section>
 
@@ -69,13 +71,15 @@ export function Today({ date, setDate }: { date: string; setDate: (d: string) =>
     {cal && <MonthSheet date={date} onPick={setDate} onClose={() => setCal(false)} />}
     {types && <TypeSheet date={date} now={type} own={day?.day_type ?? null} onClose={() => setTypes(false)} />}
     {weigh && <WeighSheet date={date} onClose={() => setWeigh(false)} />}
-    {more && <NutrientsSheet eaten={eaten} list={list} target={target} onClose={() => setMore(false)} />}
+    {more && <NutrientsSheet eaten={eaten} list={list} target={target} onGoal={() => { setMore(false); setAim(true); }} onClose={() => setMore(false)} />}
+    {aim && <GoalSheet onClose={() => setAim(false)} />}
     {form && <CheckinForm date={date} had={day?.checkin ?? {}} onClose={() => setForm(false)} />}
   </>;
 }
 
 /** Tap on the calories: every number of the day, next to its target where the coach set one. */
-function NutrientsSheet({ eaten, list, target, onClose }: { eaten: Nutrients; list: Entry[]; target: Targets | null; onClose: () => void }) {
+function NutrientsSheet({ eaten, list, target, onGoal, onClose }: { eaten: Nutrients; list: Entry[]; target: Targets | null; onGoal: () => void; onClose: () => void }) {
+  const { goalLocked } = useNutri();
   // Labels give salt; sodium is 40% of it (EU 1169/2011: salt = sodium x 2.5).
   const rows: [string, keyof Nutrients & string, number, string, number | null, string][] = [["Calories", "kcal", 1, "kcal", target?.kcal ?? null, "green"], ["Protein", "protein", 1, "g", target?.protein ?? null, "blue"], ["Carbohydrates", "carbs", 1, "g", target?.carbs ?? null, "gold"], ["Fat", "fat", 1, "g", target?.fat ?? null, "violet"], ["Fiber", "fiber", 1, "g", null, ""], ["Sugar", "sugars", 1, "g", null, ""], ["Saturated Fat", "sat_fat", 1, "g", null, ""], ["Sodium", "salt", 400, "mg", null, ""]];
   const known = (k: string) => list.filter((e) => e.nutrients[k] != null).length, gaps = list.length > 0 && rows.some(([, k]) => known(k) < list.length);
@@ -86,6 +90,7 @@ function NutrientsSheet({ eaten, list, target, onClose }: { eaten: Nutrients; li
         <div key={k} className={`nu-nut${tone ? ` c-${tone}` : ""}`}><div className="n-between"><span>{name}{list.length > 0 && known(k) < list.length && <span className="n-s"> from {known(k)} of {list.length} foods</span>}</span><b>{list.length && !known(k) ? "—" : <>{show(v)}{goal != null && <small> / {kcalText(goal)}</small>} <small>{unit}</small></>}</b></div>
           {goal != null && <><span className="n-track"><i style={{ width: `${Math.min(100, (v / Math.max(1, goal)) * 100)}%` }} /></span><span className="n-s">{kcalText(Math.abs(left))} {unit} {left >= 0 ? "left" : "over"}</span></>}</div>); })}</div>
       {gaps && <p className="n-s" style={{ marginTop: 12 }}>Not every label lists everything, so the real amount can be higher.</p>}
+      {goalLocked ? <Locked /> : <button className="n-btn q" style={{ marginTop: 16 }} onClick={onGoal}>{target ? "Change my goal" : "Set your goal"}</button>}
     </>}</Sheet>
   );
 }

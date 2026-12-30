@@ -253,6 +253,19 @@
 @keyframes cc-undo { from { opacity: 0; transform: translate(-50%, 10px); } }
 @media (prefers-reduced-motion: reduce) { .cc-td-undo { animation: none; } .cc-td-row, .cc-td-tick { transition: none; } }
 
+/* ---- what just came in, while working at a computer ----------------------- */
+.cc-ln { position: fixed; z-index: 40; right: 22px; bottom: 22px; display: grid; gap: 10px; width: 340px; max-width: calc(100vw - 28px); }
+.cc-ln-card { display: flex; align-items: flex-start; border-radius: 20px; background: var(--card); color: var(--n-ink); box-shadow: 0 0 0 1px var(--n-line), 0 18px 36px -18px rgba(10, 18, 28, .55); animation: cc-ln .3s var(--n-ease); }
+.cc-ln-card .go { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 12px 4px 12px 14px; border: 0; border-radius: 20px; background: none; color: inherit; font: inherit; text-align: left; }
+.cc-ln-card .ic { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 14px; background: var(--n-tint); color: var(--n-on-tint); }
+.cc-ln-card .t { flex: 1; min-width: 0; font: 400 14px/1.4 var(--n-f); color: var(--n-ink2); } .cc-ln-card .t > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } .cc-ln-card .t q { quotes: none; margin-left: 4px; } .cc-ln-card b { margin-right: 8px; font: 600 15px/1.35 var(--n-f); color: var(--n-ink); } .cc-ln-card small { font: 400 13px/1.4 var(--n-f); color: var(--n-ink2); }
+.cc-ln-card .x { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 14px; background: none; color: var(--n-ink2); } .cc-ln-card .x .n-i { width: 16px; height: 16px; }
+@keyframes cc-ln { from { opacity: 0; transform: translateY(12px); } }
+@media (prefers-reduced-motion: reduce) { .cc-ln-card { animation: none; } }
+.cc .cc-athlete-menu-item .cc-onoff { margin-left: auto; font: 500 13px/1 var(--n-f); color: var(--n-ink2); }
+.cc-td .what.good { color: var(--n-good); }
+.cc-sh-pick { padding: 10px 0; border-top: 1px solid var(--n-line); font: 400 14px/1.45 var(--n-f); color: var(--n-ink2); } .cc-sh-pick b { margin-right: 8px; font: 600 15px/1.4 var(--n-f); color: var(--n-ink); } .cc-sh-pick span { display: block; }
+
 /* ---- Team ---------------------------------------------------------------- */
 .cc-bar-track { flex: 1 1 0%; height: 5px; border-radius: 3px; background: var(--n-line); overflow: hidden; }
 .cc-bar-fill { height: 100%; border-radius: 3px; background: var(--n-accent); transform-origin: left; animation: cc-grow .7s var(--n-ease); }
