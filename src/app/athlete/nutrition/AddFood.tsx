@@ -1,5 +1,6 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { addDays, foodItem, kcalText, recipeItem, sum } from "../../../lib/nutrition/calc";
+import { canSearch } from "../../../lib/nutrition/catalog";
 import { matches } from "../../../lib/nutrition/foodWords";
 import { searchFoods } from "../../../lib/nutrition/foods";
 import { foodCounts, itemKey, itemOf, lastMeal, recentItems } from "../../../lib/nutrition/suggest";
@@ -8,6 +9,7 @@ import { AmountSheet, FoodForm, ItemRow } from "./FoodSheets";
 import { asRecipe, newRecipe, RecipeEditor, RecipeSheet } from "./Recipes";
 import { Scanner } from "./Scanner";
 import { dayName, isSnack, shortDate, useNutri } from "./state";
+import { useCatalog } from "./useCatalog";
 import { AddWater } from "./Water";
 import { I, mealLook, Num, Seg, Sheet, SheetHead, Tile } from "./ui";
 import type { FoodDraft } from "../../../lib/nutrition/foods";
@@ -33,23 +35,31 @@ export function AddFood({ date, meal: slot, onPick, onClose }: { date?: string; 
   const library = n.library.list().map(asRecipe).sort((a, b) => a.name.localeCompare(b.name));
   const asItem = (f: Food) => ({ ...foodItem(f), ...(last.get(f.id) ? { amount: last.get(f.id)!.amount } : {}) }); // the amount of last time, today's label
   const hits = q.trim() ? searchFoods(all, q, counts) : [], recipeHits = q.trim() ? [...own, ...library].filter((r) => matches(r.name, q)) : [];
+  const big = useCatalog(foods.catalog, q), [, more] = useState(0), shown = big.hits.filter((f) => !hits.some((h) => h.id === f.id));
+  useEffect(() => { void foods.catalog.fetch(settings.favorites ?? []).then((got) => got && more((x) => x + 1)); }, []);
   const favs = (settings.favorites ?? []).map((id) => foods.get(id) ?? store.get("nutri_foods", id)).filter((f): f is Food => !!f && !f.archived);
 
+  /** Picked from the big list: from now on it is on this phone. */
+  const hold = (i: Item) => { const f = i.food_id && !foods.get(i.food_id) && big.known(i.food_id); if (f) foods.catalog.keep(f); };
   const put = (items: Item[], to = mealId) => {
+    items.forEach(hold);
     if (onPick) { items.forEach(onPick); n.say(items.length === 1 ? `${items[0].name} added` : `${items.length} items added`); setAdded((a) => [...a, ...items.map((i) => i.name)]); return; }
     if (!to) { setAsk(items); return; }
     const rows = n.add(items, date!, to); setAdded((a) => [...a, ...rows.map((r) => r.id)]);
   };
-  const row = (i: Item) => <ItemRow key={itemKey(i)} item={i} food={i.food_id ? foods.get(i.food_id) : undefined} onOpen={() => setOpen(i)} onAdd={() => put([i])} />;
+  const row = (i: Item) => <ItemRow key={itemKey(i)} item={i} food={i.food_id ? foods.get(i.food_id) ?? big.known(i.food_id) : undefined} onOpen={() => { hold(i); setOpen(i); }} onAdd={() => put([i])} />;
   const recipeRow = (r: Recipe) => {
     const it = recipeItem(r), whole = sum(r.items);
     return r.kind === "meal"
       ? <div key={r.id} className="n-row sm" style={{ gap: 8 }}><button className="t" style={{ textAlign: "left" }} onClick={() => setSaved(r)}><b>{r.name}</b><span className="n-s n-num">{r.items.length} items · {kcalText(whole.kcal)} kcal</span></button><button className="n-round sm" aria-label={`Add ${r.name}`} onClick={() => put(r.items)}><I n="plus" /></button></div>
       : <ItemRow key={r.id} item={it} sub={`Recipe · 1 serving · ${kcalText(it.nutrients.kcal)} kcal`} onOpen={() => setOpen(it)} onAdd={() => put([it])} />;
   };
-  const code = (ean: string) => {
-    const f = foods.byBarcode(ean) ?? mine.find((x) => x.barcode === ean);
-    if (f) { setMiss(""); setOpen(asItem(f)); } else setMiss(ean);
+  const [looking, setLooking] = useState(""), [offline, setOffline] = useState(false);
+  const code = async (ean: string) => {
+    const f = foods.byBarcode(ean) ?? mine.find((x) => x.barcode === ean); setMiss("");
+    if (f) { setOpen(asItem(f)); return; }
+    setLooking(ean); const r = await foods.catalog.scan(ean); setLooking("");
+    if (r && r !== "offline") { foods.catalog.keep(r); setOpen(asItem(r)); } else { setOffline(r === "offline"); setMiss(ean); }
   };
   const addedNow = entries.filter((e) => added.includes(e.id)), kcal = sum(addedNow).kcal;
   return (
@@ -61,11 +71,15 @@ export function AddFood({ date, meal: slot, onPick, onClose }: { date?: string; 
         <button className="n-round" aria-label="Scan a barcode" onClick={() => setScan(true)}><I n="scan" /></button>
       </div>
       <div className="n-view">
-        {miss && <div className="n-note" style={{ marginBottom: 14 }}><b className="n-sub">Barcode {miss} isn't in the list yet</b><p className="n-s" style={{ margin: "4px 0 12px" }}>Add it once from the label and it is there the next time you scan it.</p><button className="n-btn q" onClick={() => setForm({ barcode: miss, source: "Scanned label" })}>Add this product</button></div>}
+        {looking && <p className="n-lead" role="status" style={{ padding: "4px 0 14px" }}>Looking up {looking}…</p>}
+        {miss && <div className="n-note" style={{ marginBottom: 14 }}><b className="n-sub">{offline ? "No internet to look this up" : `Barcode ${miss} isn't in the list yet`}</b><p className="n-s" style={{ margin: "4px 0 12px" }}>{offline ? "What you logged before works without internet. This product is new on this phone: try again in a moment, or fill it in from the label." : "Add it once from the label and it is there the next time you scan it."}</p>{offline && <button className="n-btn" style={{ marginBottom: 8 }} onClick={() => void code(miss)}>Try Again</button>}<button className="n-btn q" onClick={() => setForm({ barcode: miss, source: "Scanned label" })}>Add this product</button></div>}
         {q.trim() ? <>
           {date && date <= today && q.trim().length > 1 && /^wat|\bwater\b/i.test(q.trim()) && <AddWater date={date} onAdded={() => setAdded((a) => [...a, "water"])} />}
           {recipeHits.map(recipeRow)}{hits.map((f) => row(asItem(f)))}
-          {!hits.length && !recipeHits.length && <p className="n-lead" style={{ padding: "18px 0" }}>Nothing found for “{q.trim()}”.{!foods.list().length && " The product list hasn't loaded yet: check your connection."}</p>}
+          {shown.length > 0 && <>{hits.length + recipeHits.length > 0 && <h3 className="n-sub" style={{ margin: "24px 0 2px" }}>More products</h3>}{shown.map((f) => row(asItem(f)))}</>}
+          {big.state === "busy" && !shown.length && <p className="n-s" role="status" style={{ padding: "14px 0" }}>Searching more products…</p>}
+          {big.state === "offline" && <p className="n-s" style={{ padding: "14px 0" }}>No internet: only what is on this phone.</p>}
+          {!hits.length && !recipeHits.length && !shown.length && big.state !== "busy" && <p className="n-lead" style={{ padding: "18px 0" }}>{canSearch(q) ? `Nothing found for “${q.trim()}”.` : "Type at least 3 letters."}{!foods.list().length && " The product list hasn't loaded yet: check your connection."}</p>}
           <button className="nu-copy" onClick={() => setForm({ name: q.trim() })}><I n="plus" />Make “{q.trim()}” as a new food</button>
         </> : <>
           {date && date <= today && <AddWater date={date} onAdded={() => setAdded((a) => [...a, "water"])} />}

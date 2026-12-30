@@ -13,9 +13,12 @@ import { getAthleteUserId, type ClientRow } from "../coachData";
 import { Icon } from "../Icon";
 import { Menu, MenuItem } from "../Menu";
 import { Modal } from "../ProgramModals";
+import { CatalogImport } from "./CatalogImport";
+import { useCatalog } from "../../athlete/nutrition/useCatalog";
+import { SOURCE } from "../../../lib/nutrition/catalog";
 import { NumIn, useCoach } from "./shared";
 
-type Show = "active" | "archived" | "test" | "double" | "athletes";
+type Show = "big" | "active" | "archived" | "test" | "double" | "athletes";
 const num = (f: Food): Food => ({ ...f, kcal: +f.kcal, protein: +f.protein, carbs: +f.carbs, fat: +f.fat, sat_fat: f.sat_fat == null ? null : +f.sat_fat, sugars: f.sugars == null ? null : +f.sugars, fiber: f.fiber == null ? null : +f.fiber, salt: f.salt == null ? null : +f.salt, package_size: f.package_size == null ? null : +f.package_size, serving_size: f.serving_size == null ? null : +f.serving_size });
 
 export function FoodDatabase({ clients }: { clients: ClientRow[] }) {
@@ -32,6 +35,9 @@ export function FoodDatabase({ clients }: { clients: ClientRow[] }) {
     if (!q.trim()) return [...p].sort((a, b) => (show === "double" ? foodKey(a).localeCompare(foodKey(b)) : a.name.localeCompare(b.name)));
     return searchFoods(p.map((f) => ({ ...f, archived: false })), q, new Map(), 500).map((f) => pool.find((x) => x.id === f.id)!);
   }, [pool, q, cat, code, show]);
+  const big = useCatalog(c.foods.catalog, show === "big" && !code ? q : ""), [scanned, setScanned] = useState<Food[]>([]), [sheet, setSheet] = useState(false);
+  useEffect(() => { setScanned([]); let on = true; if (show === "big" && code) void c.foods.catalog.scan(code).then((f) => on && setScanned(f && f !== "offline" ? [f] : [])); return () => { on = false; }; }, [show, code]);
+  const mineToo = (f: Food) => fresh({ ...f, id: uid(), source: withVerified(f.source || SOURCE, false) }); // a copy of our own, which wins from then on
   const open = (f: Food) => setEdit(show === "athletes" ? { food: null, draft: { ...f, source: "athlete" }, from: f } : { food: f });
   const cats = [...new Set(pool.map((f) => f.category || "Other"))].sort(), tests = active.filter((f) => f.is_test).length;
   const fresh = (draft: Partial<FoodDraft> = {}) => setEdit({ food: null, draft: { ...emptyFood(), ...draft } });
@@ -52,9 +58,10 @@ export function FoodDatabase({ clients }: { clients: ClientRow[] }) {
         <button type="button" className="cc-xbtn" onClick={() => setIncoming(true)}>Import</button><button type="button" className="cc-xbtn" onClick={download} disabled={!list.length}>Export {list.length}</button>
         <button type="button" className="cc-mini cc-mini-solid" onClick={() => fresh(code ? { barcode: code } : { name: q.trim() })}>New product</button>
       </form>
-      <div className="cc-chips">{([["active", "In use"], ["athletes", `Made by athletes (${mine.length})`], ["double", `Possible doubles (${doubles.length})`], ["test", `Test products (${tests})`], ["archived", "Archived"]] as [Show, string][]).map(([k, t]) => <button key={k} className="cc-chip" aria-current={show === k} onClick={() => { setShow(k); setLimit(60); }}>{t}</button>)}</div>
+      <div className="cc-chips">{([["active", "Our own products"], ["big", "Big product list"], ["athletes", `Made by athletes (${mine.length})`], ["double", `Possible doubles (${doubles.length})`], ["test", `Test products (${tests})`], ["archived", "Archived"]] as [Show, string][]).map(([k, t]) => <button key={k} className="cc-chip" aria-current={show === k} onClick={() => { setShow(k); setLimit(60); }}>{t}</button>)}</div>
+      {show === "big" ? <BigList hits={code ? scanned : big.hits} busy={big.state === "busy"} q={q} onOwn={mineToo} onSheet={() => setSheet(true)} /> : <>
       {show === "athletes" && <p className="cc-sub">Products athletes typed in themselves. Open one, check it against the label, and Save and Verify puts it in the database for everyone.</p>}
-      {code && !list.length ? <div className="cc-panel" style={{ marginTop: 18, maxWidth: 520 }}><b>Barcode {code} isn't in the database yet.</b><div className="cn-acts"><button className="cc-mini" onClick={() => { fresh({ barcode: code }); setQ(""); }}>Add as a new product</button><button className="cc-xbtn" onClick={() => setLink({ codes: [code] })}>Another size of a product we have</button></div></div>
+      {code && !list.length ? <div className="cc-panel" style={{ marginTop: 18, maxWidth: 520 }}><b>Barcode {code} isn't in the database yet.</b><div className="cn-acts"><button className="cc-xbtn" onClick={() => setShow("big")}>Look in the big list</button><button className="cc-mini" onClick={() => { fresh({ barcode: code }); setQ(""); }}>Add as a new product</button><button className="cc-xbtn" onClick={() => setLink({ codes: [code] })}>Another size of a product we have</button></div></div>
         : /^\d{6,}$/.test(q.replace(/\s/g, "")) && eanProblem(q) ? <p className="cn-info">{eanProblem(q)}</p>
         : !list.length ? <p className="cc-sub" style={{ marginTop: 22 }}>{c.foods.loaded ? "Nothing here." : "Loading…"}</p>
         : <div className="cn-scroll"><table className="cn-table cn-foods n-num"><thead><tr><th>Product</th><th>Category</th><th>Barcode</th><th>Serving</th><th>kcal</th><th>Protein</th><th>Carbs</th><th>Fat</th><th /></tr></thead><tbody>
@@ -62,12 +69,25 @@ export function FoodDatabase({ clients }: { clients: ClientRow[] }) {
             {show === "athletes" ? <button className="cc-xbtn" onClick={() => open(f)}>Check</button> : <Menu button={<Icon name="more" className="sm" />} title={`More for ${f.name}`}>{(close) => <><MenuItem icon="edit" onClick={() => { close(); setEdit({ food: f }); }}>Edit</MenuItem><MenuItem icon="copy" hint="For another flavour" onClick={() => { close(); setEdit({ food: null, draft: { ...f, id: uid(), barcode: null, other_barcodes: [], image: null, is_test: false, source: withVerified(f.source, false) } }); }}>Duplicate</MenuItem>{!f.archived && <MenuItem icon="swap" hint="One product, all barcodes together" onClick={() => { close(); setLink({ codes: codesOf(f), food: f }); }}>Same as another product</MenuItem>}<MenuItem icon={f.archived ? "redo" : "hide"} hint={f.archived ? undefined : "Diaries keep their numbers"} onClick={() => { close(); void archive(f, !f.archived); }}>{f.archived ? "Put back in use" : "Archive"}</MenuItem></>}</Menu>}
           </td></tr>)}
         </tbody></table><p className="cc-cell-s">Values per 100 g or 100 ml.</p>{list.length > limit && <button className="cc-xbtn" onClick={() => setLimit(limit + 100)}>Show more ({list.length - limit})</button>}</div>}
+      </>}
+      {sheet && <CatalogImport onClose={() => setSheet(false)} />}
       {edit && <FoodEditor key={edit.food?.id ?? edit.draft?.id} food={edit.food} draft={edit.draft} from={edit.from} onClose={(msg) => { setEdit(null); if (msg) showToast(msg); field.current?.focus(); }} onOpen={(f) => setEdit({ food: num(f) })} />}
       {incoming && <Importer onClose={() => setIncoming(false)} />}
       {scan && <Scanner onClose={() => setScan(false)} onCode={(ean) => { setScan(false); const f = c.foods.byBarcode(ean); if (f) setEdit({ food: num(f) }); else { setShow("active"); setCat(""); setQ(ean); } }} />}
       {link && <LinkTo codes={link.codes} from={link.food} onClose={(msg) => { setLink(null); if (msg) { setQ(""); showToast(msg); } }} />}
     </div>
   );
+}
+
+/** The big list: to look in, and to take one product over when something has to be different for our athletes. */
+function BigList({ hits, busy, q, onOwn, onSheet }: { hits: Food[]; busy: boolean; q: string; onOwn: (f: Food) => void; onSheet: () => void }) {
+  return <>
+    <div className="cn-between" style={{ marginTop: 14 }}><p className="cc-sub" style={{ margin: 0 }}>Every athlete finds these when searching or scanning, after our own products. The sheet is where they are kept.</p><button className="cc-mini" onClick={onSheet}>Update from the Sheet</button></div>
+    {!q.trim() ? <p className="cc-sub" style={{ marginTop: 22 }}>Search a product or brand above, or scan a barcode.</p> : !hits.length ? <p className="cc-sub" role="status" style={{ marginTop: 22 }}>{busy ? "Searching…" : "Nothing found, or it is in our own products."}</p>
+      : <div className="cn-scroll"><table className="cn-table cn-foods n-num"><thead><tr><th>Product</th><th>Category</th><th>Barcode</th><th>kcal</th><th>Protein</th><th>Carbs</th><th>Fat</th><th /></tr></thead><tbody>
+        {hits.map((f) => <tr key={f.id}><td><b className="cn-vname">{f.name}<Verified f={f} /></b><span className="cc-cell-s">{f.brand || "No brand"}</span></td><td>{f.category}</td><td>{f.barcode}{!!f.other_barcodes?.length && <span className="cc-cell-s">and {f.other_barcodes.length} more</span>}</td><td>{kcalText(f.kcal)}</td><td>{fineText(f.protein)}</td><td>{fineText(f.carbs)}</td><td>{fineText(f.fat)}</td><td><button className="cc-xbtn" onClick={() => onOwn(f)}>Make Our Own</button></td></tr>)}
+      </tbody></table><p className="cc-cell-s">Values per 100 g or 100 ml. Make Our Own copies a product, so you can change it; the update from the sheet never touches it.</p></div>}
+  </>;
 }
 
 function FoodEditor({ food, draft, from, onClose, onOpen }: { food: Food | null; draft?: FoodDraft; /** the product as an athlete typed it in: saving verifies it */ from?: Food; onClose: (msg?: string) => void; onOpen: (f: Food) => void }) {
@@ -140,6 +160,8 @@ function Importer({ onClose }: { onClose: () => void }) {
   };
   const take = (text: string) => {
     if (!text.trim()) { setProblem(""); setRows(null); return; }
+    // Our own products are on every phone, so the whole sheet never belongs here.
+    if (text.split("\n", 5002).length > 5001) { setRows(null); setProblem("This is a very long list. Every phone keeps our own products, so that would make the app slow. Close this and use Big product list, Update from the Sheet."); return; }
     const r = readFoods(text, c.foods.every().map(num)); setProblem(r.problem ?? ""); setRows(r.problem ? null : r.rows);
   };
   const wrong = rows?.filter((r) => r.errors.length) ?? [], ok = rows?.filter((r) => !r.errors.length) ?? [], known = ok.filter((r) => r.double), fresh = ok.filter((r) => !r.double), odd = ok.filter((r) => r.warnings.length), more = update ? [] : known.filter((r) => codesOf(r.food).some((x) => !codesOf(r.double!.food).includes(x))), n = fresh.length + (update ? known.length : more.length);

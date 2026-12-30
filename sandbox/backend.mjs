@@ -5,6 +5,7 @@
  * signed-in user. For development and tests only; it never talks to the internet.
  */
 import { PGlite } from "@electric-sql/pglite";
+import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
 import { createHash, createHmac, randomBytes, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -13,7 +14,7 @@ import { fileURLToPath } from "node:url";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const MIGRATIONS = join(HERE, "..", "supabase", "migrations");
 // 0001–0013 are the first, never-used schema; the live app runs on these.
-const LIVE = ["0014_app_state", "0015_new_athlete_trigger", "0016_multi_coach", "0017_coach_read_all", "0018_nutritionist", "0019_nutritionist_card", "0020_lock_roles", "0021_nutrition", "0022_food_barcodes", "0023_checkin_mealplans", "0024_guidelines_recipes", "0025_tracking", "0026_coach_private", "0027_recovery_summary", "0028_move_athlete", "0029_nutritionist_leads", "0030_move_keeps_program", "0031_verify_food", "0032_nutrition_drafts"];
+const LIVE = ["0014_app_state", "0015_new_athlete_trigger", "0016_multi_coach", "0017_coach_read_all", "0018_nutritionist", "0019_nutritionist_card", "0020_lock_roles", "0021_nutrition", "0022_food_barcodes", "0023_checkin_mealplans", "0024_guidelines_recipes", "0025_tracking", "0026_coach_private", "0027_recovery_summary", "0028_move_athlete", "0029_nutritionist_leads", "0030_move_keeps_program", "0031_verify_food", "0032_nutrition_drafts", "0033_food_catalog"];
 
 const BOOT = `
   create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
@@ -42,7 +43,7 @@ const passwordOk = (pw, stored) => {
 
 export async function openDb({ dir, upTo } = {}) {
   if (dir) mkdirSync(dir, { recursive: true });
-  const db = await PGlite.create(dir ? join(dir, "pg") : undefined);
+  const db = await PGlite.create({ ...(dir ? { dataDir: join(dir, "pg") } : {}), extensions: { pg_trgm } });
   const { rows } = await db.query("select 1 from pg_namespace where nspname = 'auth'");
   if (!rows.length) await db.exec(BOOT);
   const done = new Set((await db.query("select name from auth.migrations")).rows.map((r) => r.name));

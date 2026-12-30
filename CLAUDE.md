@@ -160,6 +160,9 @@ athletes are Dutch.
 - Weigh-ins stay in `bwEntries`: never store weight in a `nutri_*` table.
 - One product, many barcodes (can, bottle, Christmas edition): `barcode` + `other_barcodes` (0022);
   use `codesOf` / `withCodes`, never compare `barcode` alone. Different flavours or recipes stay apart.
+- The big product list (0033, `nutri_catalog`, about 100,000 products from the nutritionist's sheet) never goes to a phone: `Catalog` (`catalog.ts`) asks the database for one barcode or the 25 best hits, and keeps
+  only what was picked (`foods.get` finds it, `foods.list` doesn't have it). Our own `nutri_foods` always win. The sheet goes in under Food database, Big product list (`CatalogImport.tsx`, `xlsx.ts`): never through Import, that list is on every
+  phone. Which barcodes are one product is decided in `catalogMerge.ts` (tested: cola, zero, Nutella): same brand, same name AND near values; in doubt they stay apart. Never put the sheet in the repo.
 - Two kinds of plan: `nutri_plans` = daily targets, `nutri_meal_plans` = the versions with meals (0023).
   Logging a plan meal makes ordinary diary lines with `plan_meal`; never copy plans into recipes.
 - Check-ins, endurance and sweat tests: only a coach switches them on (`checkin_on`, enforced by the

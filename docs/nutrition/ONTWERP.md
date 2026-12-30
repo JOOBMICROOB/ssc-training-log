@@ -126,3 +126,11 @@ Op vraag van Noa: meer kleur en leven, zoals Duolingo, met behoud van het Specif
   je calorieën gaan kleurt niet rood: minder of meer eten is geen spelletje.
 - "2 days logged" telt per week en begint elke week opnieuw, dus geen reeks die je kunt verliezen.
 - Wie op zijn telefoon "minder beweging" aanzet, krijgt geen animaties.
+
+## De grote productlijst (0033, december 2026)
+- Tabel `nutri_catalog`: ongeveer 100.000 producten uit de sheet, één rij per product met al zijn barcodes. Gemeten: 42 MB in de database, zoeken 1 tot 22 ms, een zoekvraag 10 tot 18 kB vóór compressie.
+- De telefoon krijgt nooit de hele lijst. Ze vraagt één barcode of de 25 beste resultaten, en bewaart alleen wat gekozen is (de laatste 300).
+- Onze eigen producten (`nutri_foods`) gaan altijd voor.
+- Samenvoegen (`catalogMerge.ts`): zelfde merk, zelfde naam en bijna dezelfde waarden. Bij twijfel blijven producten apart en staan ze op de lijst "Same name, other values".
+- Bijwerken: Food database, Big product list, Update from the Sheet. Alleen wat veranderde gaat naar de database. Wat uit de sheet verdwijnt, wordt verborgen en niet gewist.
+- De sheet zelf komt nooit in de repo (die is publiek).

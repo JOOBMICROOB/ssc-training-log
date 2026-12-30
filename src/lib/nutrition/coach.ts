@@ -2,6 +2,7 @@ import type { Kv } from "./kv";
 import { addDays, localIso, uid } from "./calc";
 import { isLive, publishSteps, type Drafts, type Step } from "./drafts";
 import { sortPlans } from "./mealPlans";
+import type { CatalogPut } from "./catalog";
 import { SharedFoods, SharedRecipes } from "./sharedFoods";
 import { fetchAll, type Sb } from "./store";
 import type { DayRow, DayTotals, Entry, Food, Guide, LibraryRecipe, MealPlan, Note, Plan, Session, Settings, SettingsData } from "./types";
@@ -256,6 +257,27 @@ export class CoachNutri {
     }
     await this.foods.sync(true);
     return { saved, problem: null };
+  }
+  /** What the database has of the big list: { id: hash }, or what is wrong. */
+  async catalogNow(): Promise<Record<string, string> | string> {
+    try { const { data, error } = await this.sb.rpc("nutri_catalog_index"); return error ? (error.code === "PGRST202" ? "This needs migration 0033 in the database first." : friendly(error.message)) : ((data as Record<string, string>) ?? {}); } catch (e) { return friendly((e as Error).message ?? ""); }
+  }
+  /** Sends only what changed. Stopped halfway (no internet, window closed)? The next time it goes on with what is left. */
+  async updateCatalog(put: CatalogPut[], gone: string[], step: (done: number) => void = () => {}): Promise<{ saved: number; problem: string | null }> {
+    const jobs: [string, unknown, number][] = [];
+    for (let i = 0; i < put.length; i += 500) { const rows = put.slice(i, i + 500); jobs.push(["nutri_catalog_put", { rows }, rows.length]); }
+    let saved = 0, problem: string | null = null;
+    const send = async ([f, a, n]: [string, unknown, number]) => {
+      for (let k = 0; ; k++) {
+        let bad = ""; try { const { error } = await this.sb.rpc(f, a); if (!error) { saved += n; step(saved); return; } bad = error.message; } catch (e) { bad = (e as Error).message ?? "No connection"; }
+        if (k === 3 || /not allowed|violates/.test(bad)) { problem ??= friendly(bad); return; }
+        await new Promise((r) => setTimeout(r, 700 * 2 ** k));
+      }
+    };
+    await Promise.all([0, 1].map(async () => { while (jobs.length && !problem) await send(jobs.shift()!); }));
+    // What left the sheet only goes when everything new is in: never a moment without products.
+    for (let i = 0; i < gone.length && !problem; i += 2000) { const ids = gone.slice(i, i + 2000); await send(["nutri_catalog_drop", { ids }, ids.length]); }
+    return { saved, problem };
   }
   /** Products athletes made themselves, that aren't in our own database yet. */
   async athleteFoods(userIds: string[]): Promise<Food[]> {
