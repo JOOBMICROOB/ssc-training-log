@@ -1,6 +1,6 @@
 # De twee lijsten van de nutritionist (december 2026)
 
-Gebouwd als lokaal concept op branch `externals`, na v154. Niet online. Herstelpunt: tag `local/voor-v155`.
+Gebouwd na v154, online vanaf v155. Herstelpunt: tag `local/voor-v155`.
 
 ## Voor het online gaan
 1. `supabase/migrations/0031_verify_food.sql` uitvoeren in de Supabase SQL editor (één nieuwe functie, verandert geen gegevens).

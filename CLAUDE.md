@@ -175,7 +175,7 @@ athletes are Dutch.
 - Library recipes (`nutri_library`) are the coaches'; an athlete's own stay in `nutri_recipes`.
 - For athletes with `tracking` the app never turns with the phone (the others still get the rotate prompt): `src/app/athlete/upright.ts` turns the page back. Code that
   measures the screen uses `appPoint` / `appRect`; CSS uses `--app-h`, `--sat`, `--sab`, not `env()`/`dvh`.
-- The nutritionist's two lists (local since 30 Dec 2026, points and choices in `docs/nutrition/LIJSTEN-DEC.md`): search in Dutch through `foodWords.ts` (`matches`, `searchFoods`); a new product with a Dutch
+- The nutritionist's two lists (live since v155, points and choices in `docs/nutrition/LIJSTEN-DEC.md`): search in Dutch through `foodWords.ts` (`matches`, `searchFoods`); a new product with a Dutch
   name = one line there. "Save and Verify" = `nutri_verify_food` (0031): the same row, no copy. Guidelines: every block has `hide`, minimum / maximum rows have `is` (`GUIDE`); old fields go through `folded`.
 - Saved is not published: what a coach changes for an athlete (targets, templates, guidelines, check-ins) is a draft in `nutri_drafts` (0032, the athlete can't read it), one row per thing, until Publish
   (`drafts.ts`, pure and tested; `publish` in `coach.ts`; `PublishBar`). In the console `v.person` = with my drafts, `v.live` / `v.data` = what the athlete has: numbers and flags always use the live one. A new kind of change needs an `item` there.
