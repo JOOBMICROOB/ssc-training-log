@@ -26,7 +26,7 @@ import {
 } from "../../lib/data/athleteData";
 import { externalsText, newWeeks } from "../../lib/program/externals";
 import { plannedWeeks, programStatus } from "./coachPlanning";
-import { readPrivate, whenPrivateChanges, writePrivate, type CoachTodo, type Private } from "./coachPrivate";
+import { archivedSince, readPrivate, whenPrivateChanges, writePrivate, type CoachTodo, type Private } from "./coachPrivate";
 import { soft } from "../athlete/softText";
 import type { DayLog } from "../../lib/program/program";
 
@@ -43,6 +43,10 @@ export let COACHES: Coach[] = [
 ];
 // user_id → coach code, so an athlete's owner (a UUID) maps to a coach column.
 let coachByUserId: Record<string, string> = {};
+export const getCoachUserId = (code: string): string | null => Object.keys(coachByUserId).find((u) => coachByUserId[u] === code) ?? null;
+/** The nutritionists: a group of their own on Today, of the athletes they follow. */
+export let NUTRITIONISTS: { code: string; name: string; photo?: string }[] = [];
+export function setNutritionists(list: typeof NUTRITIONISTS) { NUTRITIONISTS = list; emit(); }
 /** Replace the coach list with the real coaches from Supabase. */
 export function setCoaches(list: { userId: string; code: string; name: string }[]) {
   if (!list.length) return;
@@ -82,6 +86,8 @@ export type ClientRow = {
   notes: { id: string; date: string; text: string; checkedAt?: string; sentAt?: number }[];
   hideMaxes: boolean;
   disabled: boolean; // archived by the coach — hidden from board + switcher, reversible
+  disabledAt?: number; // when that was
+  onlyHere?: boolean; // put with another coach in this coach's own list, before athletes could really be moved
   shared?: boolean; // in this coach's roster because another coach shared them (not owned)
   owned?: boolean; // this coach owns the athlete (can edit their program)
   nutrition?: boolean; // athlete also does nutrition → followed by the nutritionist
@@ -105,7 +111,7 @@ let teamAt = 0;
 export async function refreshTeam(now = false): Promise<void> {
   if (!now && Date.now() - teamAt < 60_000) return;
   teamAt = Date.now();
-  await hydrateAthletesReadonly(realAthletes.filter((a) => !a.owned && !a.shared));
+  await hydrateAthletesReadonly(realAthletes.filter((a) => !a.owned && !a.shared).map((a) => ({ ...a, since: archivedSince(a.athleteId) })));
 }
 /** The Supabase user id behind an athlete code (for sharing) — null if unknown. */
 export function getAthleteUserId(athleteId: string): string | null {
@@ -159,12 +165,11 @@ export function removeCoachTodo(athleteId: string, id: string) {
 }
 export const setCoachNote = (athleteId: string, note: string) => setField(athleteId, "note", note);
 export const setHideMaxes = (athleteId: string, hideMaxes: boolean) => setField(athleteId, "hideMaxes", hideMaxes);
-/** Archive (disable) or restore an athlete — hides them from the board and the
- * top-right switcher without deleting anything. Fully reversible. */
+/** Archive or restore an athlete: only the list of this coach changes, nothing of the athlete. Use roster.tsx, which also stops / starts reading them. */
 export const setAthleteDisabled = (athleteId: string, disabled: boolean) => setField(athleteId, "disabled", disabled);
 export const athleteDisabled = (athleteId: string): boolean => readOverlay()[athleteId]?.disabled === true;
-/** Reassign an athlete to a coach — the coach picks manually, for their own console. */
-export const setCoach = (athleteId: string, coachId: string) => setField(athleteId, "coachId", coachId);
+/** Really moved (0028): the coach picked by hand in this list, from before that existed, no longer counts. */
+export const forgetCoach = (athleteId: string) => { if (readOverlay()[athleteId]?.coachId) setField(athleteId, "coachId", ""); };
 /** Coach toggles an athlete's meet entry (the only way to withdraw one). */
 export function toggleOpt(athleteId: string, compId: string, opted: boolean) {
   coachSetOptIn(athleteId, compId, opted); // their own data, so it reaches their app
@@ -307,16 +312,16 @@ export function getClients(coachId?: string, opts?: { includeDisabled?: boolean 
     const o = overlay[a.athleteId] ?? {};
     // The athlete's column = their OWNER coach (mapped from user_id), so the
     // Team board groups everyone under the right coach.
-    const owner = o.coachId ?? (a.ownerId ? coachByUserId[a.ownerId] : undefined) ?? a.coachId ?? "noa";
+    const real = (a.ownerId ? coachByUserId[a.ownerId] : undefined) ?? a.coachId ?? "noa", owner = o.coachId || real;
     // This runs at every tap, for everyone: a row is only made again when something in it changed.
     const model = getDashboardModel(a.athleteId), plan = plannedWeeks(a.athleteId), rest = JSON.stringify([a, o, owner, today]), h = made.get(a.athleteId);
     if (h && h.model === model && h.plan === plan && h.rest === rest) { rows.push(h.row); continue; }
-    const row = withPlan({ ...liveRow(model, o, { athleteId: a.athleteId, name: a.name, coachId: owner }), shared: a.shared, owned: a.owned, nutrition: a.nutrition, tracking: a.tracking }, today);
+    const row = withPlan({ ...liveRow(model, o, { athleteId: a.athleteId, name: a.name, coachId: owner }), disabledAt: o.disabled ? o.t?.disabled : undefined, onlyHere: owner !== real, shared: a.shared, owned: a.owned, nutrition: a.nutrition, tracking: a.tracking }, today);
     made.set(a.athleteId, { model, plan, rest, row });
     rows.push(row);
   }
 
-  const scoped = coachId ? rows.filter((r) => r.coachId === coachId) : rows;
+  const scoped = !coachId ? rows : NUTRITIONISTS.some((n) => n.code === coachId) ? rows.filter((r) => r.nutrition) : rows.filter((r) => r.coachId === coachId);
   // Disabled (archived) athletes are hidden everywhere unless explicitly asked
   // for — that's how the roster and the top-right switcher stay decluttered.
   return opts?.includeDisabled ? scoped : scoped.filter((r) => !r.disabled);
@@ -341,19 +346,19 @@ export function removeCompetition(id: string) {
 
 export function teamSummary() {
   const all = getClients();
-  return COACHES.map((c) => {
-    const roster = all.filter((r) => r.coachId === c.id);
+  const groups = [...COACHES.map((c) => ({ c, photo: undefined as string | undefined, nutrition: false })), ...NUTRITIONISTS.map((n) => ({ c: { id: n.code, name: n.name } as Coach, photo: n.photo, nutrition: true }))];
+  return groups.map(({ c, photo, nutrition }) => {
+    const roster = all.filter((r) => (nutrition ? r.nutrition : r.coachId === c.id));
     const read = roster.filter((r) => isLoaded(r.athleteId)); // someone who could not be read is unknown, not 0%
     const avg = read.length ? Math.round(read.reduce((s, r) => s + r.adherence, 0) / read.length) : null;
     return {
-      coach: c,
+      coach: c, photo, nutrition,
+      members: roster,
       count: roster.length,
       competing: roster.filter((r) => r.competing).length,
       avgAdherence: avg,
       dueSoon: roster.filter((r) => r.due.days !== null && r.due.days <= 3).length,
       flagged: roster.filter((r) => r.due.flagged).length,
-      names: roster.map((r) => r.name),
-      avatars: roster.map((r) => r.avatar),
     };
   });
 }

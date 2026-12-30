@@ -204,6 +204,45 @@ describe("rights themselves", () => {
   });
 });
 
+describe("giving an athlete to another coach", () => {
+  const move = (who, of, to) => as(who, "select app_move_athlete($1, $2)", [id.get(of), id.get(to)]);
+  const coachOf = async (code) => (await db.query("select c.code from app_profiles a join app_profiles c on c.user_id = a.coach_user_id where a.code = $1", [code])).rows[0].code;
+  const row = async (code) => (await db.query("select data from app_state where user_id = $1", [id.get(code)])).rows[0]?.data ?? {};
+  const put = (code, data) => db.query("insert into app_state (user_id, data) values ($1, $2) on conflict (user_id) do update set data = excluded.data", [id.get(code), JSON.stringify(data)]);
+  const entry = (n, updatedAt) => ({ program: { athleteId: "TESS", name: n, mesocycles: [] }, updatedAt });
+
+  it("only their own coach or the head coach can, and only to a coach", async () => {
+    await refused(move("TRAIN", "TESS", "TRAIN")); // taking someone
+    await refused(move("TESS", "TESS", "TRAIN"));
+    await refused(move("NUTRI", "TESS", "TRAIN"));
+    await refused(as(null, "select app_move_athlete($1, $2)", [id.get("TESS"), id.get("TRAIN")]));
+    await refused(move("HEAD", "TESS", "LENA"));
+    await refused(move("HEAD", "TRAIN", "HEAD"));
+    expect(await coachOf("TESS")).toBe("HEAD");
+  });
+  it("takes the program along, keeps the athlete's data and the old copy, and never drops the other version", async () => {
+    const own = JSON.stringify(await row("TESS")), headBefore = await row("HEAD"), trainBefore = await row("TRAIN");
+    await put("HEAD", { ...headBefore, coachPrograms: { ...headBefore.coachPrograms, TESS: entry("new", "2026-12-20T10:00:00.000Z") } });
+    await put("TRAIN", { keep: 1, coachPrograms: { YUNA: entry("yuna", "2026-12-01T00:00:00.000Z"), TESS: entry("older", "2026-11-01T00:00:00.000Z") } });
+    await as("HEAD", "insert into app_shared_athletes (athlete_user_id, coach_user_id) values ($1, $2) on conflict do nothing", [id.get("TESS"), id.get("TRAIN")]);
+    await move("HEAD", "TESS", "TRAIN");
+    expect(await coachOf("TESS")).toBe("TRAIN");
+    const t = await row("TRAIN");
+    expect([t.keep, t.coachPrograms.YUNA.program.name, t.coachPrograms.TESS.program.name, t.coachProgramsConflicts.TESS.map((e) => e.program.name)]).toEqual([1, "yuna", "new", ["older"]]);
+    expect((await row("HEAD")).coachPrograms.TESS.program.name).toBe("new");
+    expect(JSON.stringify(await row("TESS"))).toBe(own);
+    expect((await db.query("select count(*)::int n from app_shared_athletes where athlete_user_id = $1 and coach_user_id = $2", [id.get("TESS"), id.get("TRAIN")])).rows[0].n).toBe(0);
+    // The old coach can look, not write; the new one can.
+    expect((await as("HEAD", "update app_state set data = data where user_id = $1", [id.get("TESS")])).affectedRows ?? 0).toBe(0);
+    expect((await as("TRAIN", "update app_state set data = data where user_id = $1", [id.get("TESS")])).affectedRows).toBe(1);
+    // And back, by the new coach: a newer program on the other side stays.
+    await put("HEAD", { ...(await row("HEAD")), coachPrograms: { TESS: entry("newest", "2026-12-25T00:00:00.000Z") } });
+    await move("TRAIN", "TESS", "HEAD");
+    expect([await coachOf("TESS"), (await row("HEAD")).coachPrograms.TESS.program.name]).toEqual(["HEAD", "newest"]);
+    await put("HEAD", headBefore); await put("TRAIN", trainBefore);
+  });
+});
+
 describe("leaving", () => {
   it("wiping removes all of my food data, nobody else's, and keeps training and weight", async () => {
     const other = await count("LENA", "nutri_entries", "LENA");

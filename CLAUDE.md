@@ -120,6 +120,11 @@ athletes are Dutch.
   The rules are in `today.ts` (pure, tested): week 4, two sessions missed, pain from 5. Keep it short: an empty part is not shown, no part for things that need nothing. Messages, check-ins, pain,
   missed sessions and weeks are of the coach's own + shared athletes; shop orders of everyone go to the head coach only. What is only "seen" by the coach is a tick in `coach_private` (`ticked`; a minus, from v150, = taken back).
   Every item can be filtered (topic, athlete), put in order of time (`byDay`) and cleared; clearing is really done after 8 seconds or on leaving the page (`useClear`), so all of it can be undone: a new kind of item needs a `clears`.
+- Who is on a coach's list: `src/app/coach/roster.tsx`. Archive (`disabled` in `coach_private`) = off that coach's list, nothing of the athlete changes, and the
+  console no longer reads them unless they did something since (`archivedSince`); only found under Clients, Archive. So an owned athlete can be NOT loaded: check `isLoaded` before
+  writing or backing up. Move = `app_move_athlete` (0028): the program goes along on the server. `coachId` in `coach_private` is a leftover from before (`onlyHere`).
+- Team is part of Today (`TeamBoard.tsx`, for every coach, the nutritionist as a group of who she follows). Exercises has no tab: "Exercise list" in the account menu.
+- Photos of coaches: `lib/data/staffPhotos.ts` (`app_shared` `staffPhotos`, also on the athlete's "Your coach"). Lists several coaches change go through `changeShared`.
 - Shop orders: `shopOrders` in the athlete's row (`ordersOf`), handled = its moment in `app_shared` `ordersDone` (`setOrderDone`): the head coach can't write in another coach's athletes. No names in there, athletes can read it.
 - Other coaches' athletes are read by `hydrateAthletesReadonly`: first the moments, then only the changed rows, four at a time. Without a row (`isLoaded`) someone is unknown, never 0%.
 - A browser can reinstall the same `sw.js` at every visit (seen in a Chrome that ran for weeks): `registerSw.ts` reloads only when the stored page is another build (`sameBuild`), and

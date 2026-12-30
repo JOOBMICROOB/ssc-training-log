@@ -1,4 +1,4 @@
-import { stopPrivate } from "../../app/coach/coachPrivate";
+import { stopPrivate, archivedSince } from "../../app/coach/coachPrivate";
 import { readCoachRow, writeCoachRow } from "../../app/coach/coachProgramSync";
 import { createClient } from "@supabase/supabase-js";
 import { coachSupabase } from "../supabase";
@@ -131,10 +131,13 @@ export async function startCoachSync(coachUserId: string): Promise<CoachAthlete[
   // board/summary only.
   const editable = list.filter((a) => a.owned || a.shared);
   const others = list.filter((a) => !a.owned && !a.shared);
+  // Archived: not read and not followed, unless they did something in the app since.
+  const active = editable.filter((a) => archivedSince(a.athleteId) === undefined);
+  const resting = editable.filter((a) => !active.includes(a)).map((a) => ({ ...a, aside: true }));
   // Nobody waits for the other coaches' athletes: they come in while the console is already open.
-  void hydrateAthletesReadonly(others);
+  void hydrateAthletesReadonly([...others, ...resting].map((a) => ({ ...a, since: archivedSince(a.athleteId) })));
   await Promise.all([
-    hydrateAthletes(editable),
+    hydrateAthletes(active),
     hydrateShared(true), // coach seeds the shared competition list if empty
   ]);
   return list;
@@ -173,7 +176,7 @@ export async function startNutritionistSync(): Promise<CoachAthlete[]> {
     nutrition: true,
     tracking: !!(r as Record<string, unknown>).tracking,
   }));
-  await hydrateAthletesReadonly(list);
+  await Promise.all([hydrateAthletesReadonly(list), hydrateShared(false)]); // shared: the photos of the coaches
   return list;
 }
 
@@ -234,6 +237,14 @@ export async function listCoaches(): Promise<{ userId: string; name: string; cod
   return !error && data ? data.map((r) => ({ userId: r.user_id, name: r.name ?? "Coach", code: r.code ?? "" })) : [];
 }
 
+/** The nutritionists, with the photo from their own row (coaches may read it, 0017). */
+export async function listNutritionists(): Promise<{ code: string; name: string; photo?: string }[]> {
+  const { data } = await cs.from("app_profiles").select("user_id,name,code").eq("role", "nutritionist");
+  if (!data?.length) return [];
+  const rows = (await cs.from("app_state").select("user_id,data").in("user_id", data.map((r) => r.user_id))).data as unknown as { user_id: string; data?: { nutritionistPhoto?: unknown } }[] | null;
+  return data.map((r) => { const p = rows?.find((x) => x.user_id === r.user_id)?.data?.nutritionistPhoto; return { code: r.code, name: r.name, ...(typeof p === "string" ? { photo: p } : {}) }; });
+}
+
 /** Share an athlete with another coach (they get full edit access, marked shared). */
 export async function shareAthlete(athleteUserId: string, coachUserId: string): Promise<{ ok: boolean; error?: string }> {
   const { error } = await cs.from("app_shared_athletes").upsert(
@@ -247,6 +258,14 @@ export async function shareAthlete(athleteUserId: string, coachUserId: string): 
 export async function unshareAthlete(athleteUserId: string, coachUserId: string): Promise<{ ok: boolean; error?: string }> {
   const { error } = await cs.from("app_shared_athletes").delete().eq("athlete_user_id", athleteUserId).eq("coach_user_id", coachUserId);
   return error ? { ok: false, error: error.message ?? "Un-share failed." } : { ok: true };
+}
+
+/** Give an athlete to another coach (0028): from then on they decide about the program and get the messages. */
+export async function moveAthlete(athleteUserId: string, coachUserId: string): Promise<{ ok: boolean; error?: string }> {
+  const sb = coachSupabase as unknown as { rpc: (fn: string, args: Record<string, unknown>) => Promise<{ error: { message?: string; code?: string } | null }> };
+  const { error } = await sb.rpc("app_move_athlete", { p_athlete: athleteUserId, p_coach: coachUserId });
+  if (!error) return { ok: true };
+  return { ok: false, error: error.code === "PGRST202" ? "The database can't do this yet: migration 0028 has to be run first." : error.message || "There is no connection. Try again in a moment." };
 }
 
 /** Which coaches an athlete is currently shared with (their user_ids). */

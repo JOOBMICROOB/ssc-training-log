@@ -5,7 +5,8 @@ import { createAthlete, athleteLoginEmail, resetAthletePassword, listCoaches, sh
 import { fmtKg } from "../../lib/calc/records";
 import { renderBwSvgInner, DASH_STYLE, bwLogRows } from "../../lib/calc/bwChart";
 import { Avatar } from "./Avatar";
-import { COACHES, setCoach, getAthleteUserId } from "./coachData";
+import { COACHES, getAthleteUserId } from "./coachData";
+import { RosterButtons } from "./roster";
 import type { ClientRow } from "./coachData";
 import { soft } from "../athlete/softText";
 import { ExternalsHistory } from "./ExternalsView";
@@ -50,7 +51,7 @@ function pickPhoto(athleteId: string) {
   inp.click();
 }
 
-export function AthleteProfileView({ client, canEdit = true, coachUserId, newSignal, roster, onSelect, onRosterChange }: { client: ClientRow; canEdit?: boolean; coachUserId: string; newSignal?: number; roster: ClientRow[]; onSelect: (id: string) => void; onRosterChange: () => void }) {
+export function AthleteProfileView({ client, canEdit = true, coachUserId, newSignal, roster, onSelect, onRosterChange, head, onMoved }: { client: ClientRow; canEdit?: boolean; coachUserId: string; newSignal?: number; roster: ClientRow[]; onSelect: (id: string) => void; onRosterChange: () => void; head: boolean; onMoved: (id: string) => Promise<unknown> }) {
   const [mode, setMode] = useState<"edit" | "new">("edit");
   useEffect(() => { if (newSignal) setMode("new"); }, [newSignal]);
 
@@ -90,7 +91,7 @@ export function AthleteProfileView({ client, canEdit = true, coachUserId, newSig
             // appears in the sidebar to open when the coach is ready.
             <NewAthlete coachUserId={coachUserId} onCreated={() => onRosterChange()} />
           ) : canEdit ? (
-            <FullProfile key={client.athleteId} client={client} coachUserId={coachUserId} onRosterChange={onRosterChange} />
+            <FullProfile key={client.athleteId} client={client} coachUserId={coachUserId} onRosterChange={onRosterChange} head={head} onMoved={onMoved} />
           ) : (
             <div className="cc-panel cc-corner" style={{ position: "relative", padding: 28 }}>
               <i />
@@ -156,7 +157,7 @@ function BwLogList({ athleteId }: { athleteId: string }) {
 }
 
 /* -------------------------------------------------------------- profile ----- */
-function FullProfile({ client, coachUserId, onRosterChange }: { client: ClientRow; coachUserId: string; onRosterChange: () => void }) {
+function FullProfile({ client, coachUserId, onRosterChange, head, onMoved }: { client: ClientRow; coachUserId: string; onRosterChange: () => void; head: boolean; onMoved: (id: string) => Promise<unknown> }) {
   const athleteId = client.athleteId;
   const live = client.live;
   const m = getDashboardModel(athleteId);
@@ -225,11 +226,10 @@ function FullProfile({ client, coachUserId, onRosterChange }: { client: ClientRo
           </Field>
           <Field label="Bodyweight (nominal)"><input className="cc-db-search" defaultValue={a.bodyweightTile} {...onEdit((v) => save({ bodyweightTile: v }))} /></Field>
           <Field label="Coach">
-            <select className="cc-db-search" defaultValue={client.coachId} onChange={(e) => setCoach(athleteId, e.target.value)}>
-              {COACHES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
+            <input className="cc-db-search" readOnly value={COACHES.find((c) => c.id === client.coachId)?.name ?? ""} />
           </Field>
         </div>
+        <RosterButtons c={client} head={head} onMoved={onMoved} />
         <div className="cc-side-k" style={{ marginTop: 18, marginBottom: 5 }}>Current PRs (kg) · shows on their dashboard</div>
         <p style={{ font: "400 13px/1.4 var(--font-body)", color: "var(--muted)", margin: "-2px 0 8px" }}>A logged lift heavier than this always takes over automatically.</p>
         <div className="cc-form-grid">

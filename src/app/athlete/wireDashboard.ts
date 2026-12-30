@@ -1,3 +1,4 @@
+import { isNoaPhoto, staffPhoto } from "../../lib/data/staffPhotos";
 import { openBlockNotes, blocksFor, currentBlock, maybeLoomNotice, closeLoomNotice } from "./blockNotesSheet";
 import { noteHasContent } from "../../lib/program/blockNotes";
 import { openGyms } from "./gymSheet";
@@ -103,14 +104,19 @@ function applyModel(host: HTMLElement, model: DashboardModel) {
   setText(host, "adDetail", `${a.detailLine1}. ${a.detailLine2}.`);
 
   // "Your coach" card — the athlete's real (owning) coach, stamped onto their data
-  // by that coach's console. Noa keeps her photo; other coaches show initials.
+  // by that coach's console, with the photo that coach chose (or their initials).
   const coachName = model.coach?.name?.trim() || "Your coach";
   setText(host, "coachName", coachName);
   setText(host, "coachRole", model.coach?.role?.trim() || "Strength coach");
   const coachPic = host.querySelector<HTMLElement>("#coachPic");
   if (coachPic) {
-    if (/^noa/i.test(coachName)) {
-      coachPic.innerHTML = `<img src="/assets/coach-noa.jpg" alt="" style="object-position:50% 22%;">`;
+    const src = staffPhoto({ name: coachName });
+    if (src) {
+      if (coachPic.querySelector("img")?.getAttribute("src") !== src) {
+        const img = Object.assign(document.createElement("img"), { src, alt: "" });
+        if (isNoaPhoto(src)) img.style.objectPosition = "50% 22%";
+        coachPic.replaceChildren(img);
+      }
     } else {
       const initials = coachName.split(/\s+/).map((w) => w[0]).filter(Boolean).slice(0, 2).join("").toUpperCase() || "C";
       coachPic.textContent = initials;
@@ -235,11 +241,11 @@ function applyModel(host: HTMLElement, model: DashboardModel) {
 
 /**
  * Friendly one-time nudge to add a profile picture — shown when the athlete has
- * no photo and hasn't dismissed it. They can add one right here or say "not now";
+ * no photo and hasn't dismissed it. Asked once more since 30 Dec 2026 (the flag got a new name). They can add one right here or say "not now";
  * either way it won't nag again (a photo, or the dismiss flag, silences it).
  */
 function maybeAvatarPrompt(athleteId: string, hasAvatar: boolean): (() => void) | undefined {
-  const flag = `ssc.athlete.avatarPrompt.${athleteId}`;
+  const flag = `ssc.athlete.avatarPrompt.2026-12-30.${athleteId}`;
   let dismissed = false;
   try { dismissed = localStorage.getItem(flag) === "1"; } catch { /* ignore */ }
   if (hasAvatar || dismissed) return undefined;
@@ -254,10 +260,10 @@ function maybeAvatarPrompt(athleteId: string, hasAvatar: boolean): (() => void) 
   };
   root.innerHTML = `<div class="n-sheet n-msg">
       <div class="em">📸</div>
-      <h2>Add a profile picture?</h2>
-      <p class="n-lead">So your coach recognises you at a glance. Totally optional.</p>
-      <button data-add class="n-btn">Add a photo</button>
-      <button data-skip class="n-quiet">Not now</button>
+      <h2>Zet je profielfoto erbij</h2>
+      <p class="n-lead">Zo herkent je coach je meteen. Je kan ze later altijd wijzigen: dubbeltik op je foto.</p>
+      <button data-add class="n-btn">Kies een foto</button>
+      <button data-skip class="n-quiet">Nu niet</button>
     </div>`;
   root.addEventListener("click", (e) => {
     const t = e.target as HTMLElement;

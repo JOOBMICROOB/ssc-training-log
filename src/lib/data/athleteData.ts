@@ -1620,26 +1620,31 @@ export const ordersOf = (d: DashboardData): ShopOrder[] => joinOrders(d.shopSubm
  */
 const DONE_KEY = "ordersDone";
 export const ordersDone = (): string[] => getSharedData<string[]>(DONE_KEY, []);
-/** Returns whether the cloud has it; if not, everything is put back as it was. */
-export async function setOrderDone(ats: string[], done: boolean): Promise<boolean> {
-  const before = ordersDone();
-  const put = (l: string[]) => { try { localStorage.setItem(sharedKey(DONE_KEY), JSON.stringify(l)); } catch { /* only on this screen then */ } listeners.forEach((cb) => cb()); };
-  const change = (l: string[]) => [...new Set([...l.filter((x) => !ats.includes(x)), ...(done ? ats : [])])].sort().slice(-400);
+export const setOrderDone = (ats: string[], done: boolean): Promise<boolean> =>
+  changeShared<string[]>(DONE_KEY, [], (l) => [...new Set([...l.filter((x) => !ats.includes(x)), ...(done ? ats : [])])].sort().slice(-400));
+
+/**
+ * A shared list that more than one coach changes: shown at once, then the change is made on what the cloud has now.
+ * Returns whether the cloud has it; if not, everything is put back as it was.
+ */
+export async function changeShared<T>(key: string, empty: T, change: (cur: T) => T): Promise<boolean> {
+  const before = getSharedData<T>(key, empty);
+  const put = (v: T) => { try { localStorage.setItem(sharedKey(key), JSON.stringify(v)); } catch { /* only on this screen then */ } listeners.forEach((cb) => cb()); };
   put(change(before));
   try {
     const table = (sharedRaw as unknown as { from: (t: string) => {
-      select: (c: string) => { eq: (c: string, v: string) => { maybeSingle: () => PromiseLike<{ data: { data: string[] } | null; error: unknown }> } };
+      select: (c: string) => { eq: (c: string, v: string) => { maybeSingle: () => PromiseLike<{ data: { data: T } | null; error: unknown }> } };
       upsert: (v: object, o: object) => PromiseLike<{ error: unknown }>;
     } }).from("app_shared");
-    const now = await table.select("data").eq("key", DONE_KEY).maybeSingle(); // another device may have handled one in the meantime
+    const now = await table.select("data").eq("key", key).maybeSingle(); // another device may have changed it in the meantime
     if (now.error) throw now.error;
-    const next = change(now.data?.data ?? []);
-    const { error } = await table.upsert({ key: DONE_KEY, data: next }, { onConflict: "key" });
+    const next = change(now.data?.data ?? empty);
+    const { error } = await table.upsert({ key, data: next }, { onConflict: "key" });
     if (error) throw error;
     put(next);
     return true;
   } catch (e) {
-    console.warn("[sync] order not saved", e);
+    console.warn("[sync] not saved:", key, e);
     put(before);
     return false;
   }
@@ -2003,22 +2008,23 @@ export const isLoaded = (athleteId: string): boolean => !!readDash(athleteId);
  * First only the moments of the last change, then the rows that changed, a few at a time: all of them in one
  * question (some 10 MB) can run into the database's time limit, and then nobody came in.
  */
-export async function hydrateAthletesReadonly(list: { athleteId: string; userId: string }[]): Promise<void> {
-  Object.assign(teamRead, { asked: list.length, got: 0, failed: false });
+export async function hydrateAthletesReadonly(list: { athleteId: string; userId: string; /** archived at (ms): only read when something changed after that */ since?: number; /** not one of the other coaches' */ aside?: boolean }[]): Promise<void> {
+  const team = new Set(list.filter((a) => !a.aside).map((a) => a.userId));
+  if (team.size || !list.length) Object.assign(teamRead, { asked: team.size, got: 0, failed: false });
   if (!list.length) return;
   type Rows = { data: { user_id: string; updated_at: string; data?: DashboardData }[] | null; error: unknown };
   const read = (cols: string, ids: string[]) => (coachRaw as unknown as { from: (t: string) => { select: (c: string) => { in: (col: string, v: string[]) => PromiseLike<Rows> } } }).from("app_state").select(cols).in("user_id", ids);
-  const byUser = new Map(list.map((a) => [a.userId, a.athleteId]));
+  const byUser = new Map(list.map((a) => [a.userId, a.athleteId])), since = new Map(list.map((a) => [a.userId, a.since ?? -1]));
   try {
     const { data: moments, error } = await read("user_id,updated_at", [...byUser.keys()]);
     if (error) throw error;
-    teamRead.got = moments?.length ?? 0;
-    const todo = (moments ?? []).filter((r) => readAt.get(r.user_id) !== r.updated_at || !isLoaded(byUser.get(r.user_id)!)).map((r) => r.user_id);
+    if (team.size) teamRead.got = (moments ?? []).filter((r) => team.has(r.user_id)).length;
+    const todo = (moments ?? []).filter((r) => Date.parse(r.updated_at) > since.get(r.user_id)! && (readAt.get(r.user_id) !== r.updated_at || !isLoaded(byUser.get(r.user_id)!))).map((r) => r.user_id);
     const parts = Array.from({ length: Math.ceil(todo.length / 4) }, (_, i) => todo.slice(i * 4, i * 4 + 4));
     const worker = async () => {
       for (let ids = parts.shift(); ids; ids = parts.shift()) {
         const { data, error } = await read("user_id,updated_at,data", ids);
-        if (error) { teamRead.failed = true; console.warn("[sync] team not read", error); continue; }
+        if (error) { if (team.size) teamRead.failed = true; console.warn("[sync] team not read", error); continue; }
         for (const row of data ?? []) {
           if (!row.data) continue;
           try { writeDash(byUser.get(row.user_id)!, row.data); readAt.set(row.user_id, row.updated_at); } catch { /* storage full/unavailable */ }
@@ -2028,10 +2034,17 @@ export async function hydrateAthletesReadonly(list: { athleteId: string; userId:
     };
     await Promise.all([worker(), worker()]);
   } catch (e) {
-    teamRead.failed = true;
+    if (team.size) teamRead.failed = true;
     console.warn("[sync] team not read", e);
   }
   listeners.forEach((cb) => cb());
+}
+
+/** This athlete is no longer followed live (archived, or with another coach). What is still on its way goes first. */
+export function releaseAthlete(athleteId: string) {
+  if (pendingPush.has(athleteId)) return;
+  syncTargets[athleteId]?.channel?.unsubscribe();
+  delete syncTargets[athleteId];
 }
 
 /** Drop all cloud connections (on sign-out). */

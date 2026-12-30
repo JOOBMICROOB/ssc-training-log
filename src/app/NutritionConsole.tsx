@@ -3,6 +3,9 @@ import "./coach/coach.css";
 import { ProgramPage } from "./coach/ProgramPage";
 import { AthletePanels } from "./coach/AthleteProfileView";
 import { Avatar } from "./coach/Avatar";
+import { PhotoAsk } from "./coach/PhotoAsk";
+import { staffPhoto } from "../lib/data/staffPhotos";
+import { viewDashboard } from "../lib/data/athleteData";
 import { getClients, setRealAthletes, subscribeCoach } from "./coach/coachData";
 import { ModuleSwitch, useModule } from "./coach/ModuleSwitch";
 import { InstallHint, NetBar } from "./coach/PhoneNav";
@@ -14,6 +17,8 @@ import type { StaffRights } from "../lib/nutrition/access";
 import { startNutritionistSync, getNutritionistPhoto, setNutritionistPhoto, stampNutritionist, type CoachSession } from "../lib/auth/coachAuth";
 
 const NutritionModule = lazy(() => import("./coach/nutrition/NutritionModule"));
+
+const coachOf = (athleteId: string) => viewDashboard(athleteId).coach?.name ?? "";
 
 /**
  * Read-only console for the nutritionist (Jess). Lists every athlete a coach
@@ -107,6 +112,7 @@ export function NutritionConsole({ session, rights, onSignOut }: { session: Coac
         </div>
       </header>
       <NetBar />
+      {ready && <PhotoAsk have={!!photo} id={session.code} onAdd={pickPhoto} />}
 
       {!ready ? (
         <div style={{ display: "grid", placeItems: "center", minHeight: "60vh", color: "var(--muted)" }}>Loading nutrition athletes…</div>
@@ -135,6 +141,7 @@ export function NutritionConsole({ session, rights, onSignOut }: { session: Coac
               >
                 <Avatar src={c.avatar} name={c.name} size={26} />
                 <span>{c.name}</span>
+                {coachOf(c.athleteId) && <span style={{ marginLeft: "auto" }} title={`Coach ${coachOf(c.athleteId)}`}><Avatar src={staffPhoto({ name: coachOf(c.athleteId) })} name={coachOf(c.athleteId)} size={24} /></span>}
               </button>
             ))}
           </aside>}

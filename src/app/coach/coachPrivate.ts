@@ -72,23 +72,26 @@ const table = () => (coachSupabase as unknown as { from: (t: string) => {
 
 let onChange: () => void = () => {};
 export const whenPrivateChanges = (f: () => void) => { onChange = f; };
-let absent = false; // this database has no such table (yet)
+let absentAt = 0; // this database had no such table (yet), and when that was
+const absent = () => Date.now() - absentAt < 5 * 60_000;
+let askedAt = 0;
 let saved = false; // the cloud holds everything this device has
 let busy: Promise<void> | null = null, again = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 /** Bring this device and the cloud together. Failing is harmless: the device keeps its copy and tries again. */
 export function syncPrivate(): Promise<void> {
-  if (!uid || absent) return Promise.resolve();
+  if (!uid || absent()) return Promise.resolve();
   if (busy) { again = true; return busy; }
   busy = run().catch(() => { saved = false; }).finally(() => { busy = null; if (again) { again = false; void syncPrivate(); } });
   return busy;
 }
 async function run() {
   const me = uid!;
+  askedAt = Date.now();
   const { data, error } = await table().select("data").eq("user_id", me).maybeSingle();
   if (uid !== me) return;
-  if (error) { if (error.code === "42P01" || error.code === "PGRST205") absent = true; saved = false; return; }
+  if (error) { if (error.code === "42P01" || error.code === "PGRST205") absentAt = Date.now(); saved = false; return; }
   const cloud = data?.data ?? {}, mine = readPrivate(), all = mergePrivate(mine, cloud);
   let onDevice = true;
   if (!same(all, mine)) { onDevice = keep(all); onChange(); }
@@ -109,12 +112,16 @@ export function writePrivate(m: PrivateMap) {
   clearTimeout(timer);
   timer = setTimeout(() => void syncPrivate(), 800);
 }
+/** Coming back to the console: what was checked off on another device. One tiny row, so no need to wait for the big round. */
+export const freshenPrivate = () => { if (Date.now() - askedAt > 15_000) void syncPrivate(); };
+/** Archived: since when (0 = before that was kept), else undefined. */
+export const archivedSince = (athleteId: string): number | undefined => { const p = readPrivate()[athleteId]; return p?.disabled ? p.t?.disabled ?? 0 : undefined; };
 const retry = () => { if (!saved) void syncPrivate(); };
 
 /** After signing in. What an older version left in this browser goes to whoever signs in first, as it did before. */
 export function startPrivate(userId: string): Promise<void> {
   if (uid !== userId) {
-    uid = userId; absent = false; saved = false;
+    uid = userId; absentAt = 0; saved = false;
     try {
       const old = localStorage.getItem(KEY), owner = localStorage.getItem(`${KEY}.owner`);
       if (old && !owner) { localStorage.setItem(`${KEY}.owner`, userId); if (!localStorage.getItem(key())) localStorage.setItem(key(), old); }
@@ -127,7 +134,7 @@ export function startPrivate(userId: string): Promise<void> {
 export async function stopPrivate(): Promise<void> {
   if (!uid) return;
   clearTimeout(timer);
-  if (!absent && !saved) await Promise.race([syncPrivate(), new Promise((r) => setTimeout(r, 3000))]);
+  if (!absent() && !saved) await Promise.race([syncPrivate(), new Promise((r) => setTimeout(r, 3000))]);
   if (saved) try { localStorage.removeItem(key()); } catch { /* storage unavailable */ }
   uid = null; saved = false;
 }

@@ -158,3 +158,14 @@ it("reading a message keeps the moment it was sent, so an earlier clean-up can't
   markNoteChecked("N1", ids[0], ids[2]);
   expect(sentNotes(viewDashboard("N1")).map((n) => !!n.checkedAt)).toEqual([true, false, true]);
 });
+
+it("archived: not read again, unless they did something in the app since", async () => {
+  const t = Date.parse("2027-02-10T00:00:00Z");
+  const { enableCoachSync, hydrateAthletesReadonly, isLoaded, teamRead } = await load();
+  enableCoachSync();
+  Object.assign(teamRead, { asked: 3, got: 3, failed: false });
+  cloud.rows = [{ user_id: "u1", updated_at: "2027-02-09T10:00:00Z", data: { athlete: { firstName: "Stopped" } } }, { user_id: "u2", updated_at: "2027-02-11T10:00:00Z", data: { athlete: { firstName: "Back" } } }];
+  await hydrateAthletesReadonly([{ athleteId: "S1", userId: "u1", since: t, aside: true }, { athleteId: "S2", userId: "u2", since: t, aside: true }]);
+  expect([isLoaded("S1"), isLoaded("S2")]).toEqual([false, true]);
+  expect(teamRead).toEqual({ asked: 3, got: 3, failed: false }); // says nothing about the other coaches' athletes
+});

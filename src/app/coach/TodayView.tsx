@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { markExternalsSeen, markNoteChecked, ordersDone, ordersOf, setOrderDone, teamRead, viewDashboard, getShopProducts, type ShopOrder } from "../../lib/data/athleteData";
+import { markExternalsSeen, markNoteChecked, ordersDone, ordersOf, setOrderDone, viewDashboard, getShopProducts, type ShopOrder } from "../../lib/data/athleteData";
 import { externalsText, newWeeks, weekWith } from "../../lib/program/externals";
 import { soft } from "../athlete/softText";
 import { showToast } from "../athlete/toast";
 import { Avatar } from "./Avatar";
-import { COACHES, getClients, getTicked, refreshTeam, setTicked, teamSummary, type ClientRow } from "./coachData";
+import { COACHES, getClients, getTicked, setTicked, type ClientRow } from "./coachData";
 import { Icon } from "./Icon";
 import { InstallHint } from "./PhoneNav";
+import { freshenPrivate } from "./coachPrivate";
+import { TeamBoard } from "./TeamBoard";
 import { fmtRange, localIso } from "./programView";
 import { byDay, dayName, HEAVY, heavyKey, isTicked, painKey, quietKey, shows, signalsOf, weekKey, type Entry, type Kind, type Order, type Week } from "./today";
 import { programStatus } from "./coachPlanning";
@@ -14,7 +16,7 @@ import { mondayOf } from "./coachProgram";
 
 /**
  * Dashboard → Today: the page the console opens on. What asks something of the coach, to filter, to put in order of time and to
- * clear, beside who is in the heavy week and (head coach) how every group is doing. An empty part is not shown: quiet days look quiet.
+ * clear, beside who is in the heavy week, under how every group is doing (TeamBoard). An empty part is not shown: quiet days look quiet.
  */
 type Item = Entry & { key: string; c: ClientRow; text: ReactNode; /** on top of the day it is from */ extra?: string; when?: string; low?: boolean; go?: string; /** what clearing it means */ clears: { note: string } | { report: string } | { order: string } | { tick: string } };
 const KINDS: { kind: Kind; title: string; short: string; one: string; hint?: string }[] = [
@@ -96,7 +98,7 @@ export function TodayView({ mine, head, myCoach, onOpenProgram, onOpenAthlete, o
   mine: ClientRow[]; head: boolean; myCoach: string;
   onOpenProgram: (id: string) => void; onOpenAthlete: (id: string) => void; onSeeCoach: (coachId: string) => void;
 }) {
-  useEffect(() => { if (head) void refreshTeam(); }, [head]);
+  useEffect(freshenPrivate, []);
   const [allHeavy, setAllHeavy] = useState(false), [kind, setKind] = useState<Kind | "all">("all"), [who, setWho] = useState("");
   const [order, setOrder] = useState<Order>(() => { try { const o = localStorage.getItem(ORDER_KEY); return o === "new" || o === "old" ? o : "topic"; } catch { return "topic"; } });
   const pickOrder = (o: Order) => { setOrder(o); try { localStorage.setItem(ORDER_KEY, o); } catch { /* only now then */ } };
@@ -140,6 +142,7 @@ export function TodayView({ mine, head, myCoach, onOpenProgram, onOpenAthlete, o
         <h1>Today</h1>
         <p className="cc-td-date">{new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }).replace(",", "")}{total > 0 && <>, <b>{total} to look at</b></>}</p>
       </div>
+      <TeamBoard onOpen={(c) => (c.owned || c.shared ? onOpenProgram : onOpenAthlete)(c.athleteId)} onSeeCoach={onSeeCoach} />
       <div className="cc-td-bar">
         <div className="cc-chips" role="group" aria-label="Show">
           <button type="button" className="cc-chip" aria-current={kind === "all"} onClick={() => setKind("all")}>All<span>{here.filter((i) => shows(i, "all", who)).length}</span></button>
@@ -160,16 +163,15 @@ export function TodayView({ mine, head, myCoach, onOpenProgram, onOpenAthlete, o
             ? <div className="cc-td-clear"><Icon name="check" /><b>All clear</b><span>Nothing is waiting for you right now.</span></div>
             : <div className="cc-td-clear"><Icon name="check" /><b>Nothing left here</b><button type="button" className="cc-mini" onClick={() => { setKind("all"); setWho(""); }}>Show everything</button></div>)}
         </div>
-        <aside className="cc-td-side">
-          {kind !== "heavy" && <section className="cc-panel">
+        {kind !== "heavy" && <aside className="cc-td-side">
+          <section className="cc-panel">
             <h2>Heavy week<span>{heavy.length || ""}</span></h2>
             <p className="cc-cell-s">Athletes in week {HEAVY} of their block now</p>
             {(allHeavy ? heavy : heavy.slice(0, HEAVY_SHOWN)).map((it) => <HeavyRow key={it.key} it={it} onOpen={() => onOpenProgram(it.who)} onDone={() => clear([it])} />)}
             {!allHeavy && heavy.length > HEAVY_SHOWN && <button type="button" className="cc-xbtn" onClick={() => setAllHeavy(true)}>Show all {heavy.length}</button>}
             {!heavy.length && <p className="cc-td-none">Nobody to follow right now.</p>}
-          </section>}
-          {head && <TeamPart onSeeCoach={onSeeCoach} />}
-        </aside>
+          </section>
+        </aside>}
       </div>
       {bar && <div className="cc-td-undo" role="status"><span>Cleared: {bar}</span><button type="button" onClick={undo}>Undo</button></div>}
     </div>
@@ -226,25 +228,5 @@ function HeavyRow({ it, onOpen, onDone }: { it: Item; onOpen: () => void; onDone
       <button type="button" onClick={onOpen}><Avatar src={it.c.avatar} name={it.c.name} size={36} /><span className="t"><b>{it.c.name}</b><small>{it.text}</small><small>{it.extra}</small></span></button>
       <Tick name={`${it.c.name}, heavy week`} busy={busy} go={go} />
     </div>
-  );
-}
-
-function TeamPart({ onSeeCoach }: { onSeeCoach: (coachId: string) => void }) {
-  const [busy, setBusy] = useState(false);
-  const none = teamRead.asked > 0 && !teamRead.got && !teamRead.failed;
-  return (
-    <section className="cc-panel">
-      <h2>Team</h2>
-      <p className="cc-cell-s">Average adherence of every group</p>
-      {(teamRead.failed || none) && <p className="cc-td-warn" role="status">{none ? "The database doesn't give the other coaches' athletes yet." : "The other coaches' athletes couldn't all be read."}
-        <button type="button" className="cc-xbtn" disabled={busy} onClick={() => { setBusy(true); void refreshTeam(true).finally(() => setBusy(false)); }}>{busy ? "Reading…" : "Try again"}</button></p>}
-      {teamSummary().filter((r) => r.count).map((r) => (
-        <button type="button" key={r.coach.id} className="cc-td-team" onClick={() => onSeeCoach(r.coach.id)} title={`See the athletes of ${r.coach.name}`}>
-          <span className="top"><b>{r.coach.name.split(" ")[0]}</b><small>{r.count} athlete{r.count === 1 ? "" : "s"}</small><strong>{r.avgAdherence == null ? "–" : `${r.avgAdherence}%`}</strong></span>
-          <span className="cc-bar-track"><span className="cc-bar-fill" style={{ display: "block", width: `${r.avgAdherence ?? 0}%` }} /></span>
-          <span className="cc-td-faces">{r.names.slice(0, 14).map((n, i) => <Avatar key={n + i} src={r.avatars[i]} name={n} size={32} />)}{r.count > 14 && <small>+{r.count - 14}</small>}</span>
-        </button>
-      ))}
-    </section>
   );
 }

@@ -89,8 +89,8 @@
   .cc-picker-backdrop { z-index: 1000; background: rgba(17, 26, 36, .36); -webkit-backdrop-filter: blur(2.5px); backdrop-filter: blur(2.5px); }
   .cc-mi { min-height: 50px; font-size: 16px; } .cc-mi:focus-visible { background: none; } .cc-mi:active { background: var(--n-soft); }
   .cc-menu-days button { height: 44px; font-size: 15px; } .cc-menu-quick button { min-height: 50px; }
-  .cc-athlete-menu-list { max-height: none; } .cc-athlete-menu-archived { max-height: none; }
-  .cc-athlete-menu-item { min-height: 50px; font-size: 16px; } .cc-athlete-menu-arch { width: 44px; height: 44px; opacity: 1; }
+  .cc-athlete-menu-list { max-height: none; }
+  .cc-athlete-menu-item { min-height: 50px; font-size: 16px; }
 
   /* ---- clients: who, what's due, what they did; a tap opens the program ---- */
   .cc-client-row { grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; padding: 12px 0; min-height: 0; }
@@ -109,8 +109,11 @@
   .cc-install b { display: block; font-weight: 600; font-size: 15px; } .cc-install .cc-ico { color: inherit; } .cc-install .n-i { flex: none; }
   .cc-td-bar { gap: 8px; margin-top: 14px; } .cc-td-bar .cc-chips { flex: 1 0 calc(100% + var(--sal) + var(--sar)); max-width: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--sar)) 0 calc(-1 * var(--sal)); padding: 0 var(--sar) 0 var(--sal); } .cc-td-bar .cc-chips::-webkit-scrollbar { display: none; } .cc-td-bar .cc-chip { flex: none; }
   .cc-td-tools { width: 100%; } .cc-td-tools .cc-sel { flex: 1 1 0; min-width: 0; max-width: none; padding-left: 12px; } .cc-td-tools .cc-mini { flex: none; }
+  .cc-tm { margin-top: 14px; } .cc-tm-cards { grid-template-columns: repeat(auto-fit, minmax(74px, 1fr)); gap: 8px; }
+  .cc-tm-card { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 4px; padding: 12px 4px; border-radius: 20px; text-align: center; } .cc-tm-card strong { font-size: 18px; } .cc-tm-card b { font-size: 14px; } .cc-tm-card .nm small, .cc-tm-card .cc-bar-track, .cc-tm-card .f { display: none; }
+  .cc-tm-all { padding: 16px; } .cc-tm-list { grid-template-columns: minmax(0, 1fr); }
   .cc-td-grid { grid-template-columns: minmax(0, 1fr); margin-top: 0; } .cc-td h2 small { display: none; } .cc-td-row .cc-td-open { min-height: 62px; }
-  .cc-team-grid { grid-template-columns: minmax(0, 1fr); } .cc-filters { margin-top: 16px; } .cc-filters .cc-chips { gap: 2px; }
+  .cc-filters { margin-top: 16px; } .cc-filters .cc-chips { gap: 2px; }
 
   /* ---- weeks ---- */
   .cc-grid-scroll { margin: 14px calc(-1 * var(--sar)) 0 calc(-1 * var(--sal)) !important; border-left: 0; border-right: 0; border-radius: 0; -webkit-overflow-scrolling: touch; }

@@ -349,6 +349,13 @@ function schedule(ms: number) {
   pushTimer = setTimeout(() => void flush(), ms);
 }
 
+/** Everything built here is in the cloud: true once it is. */
+export async function saveProgramsNow(): Promise<boolean> {
+  if (pushTimer) clearTimeout(pushTimer);
+  await flush();
+  return Object.keys(pending).length === 0;
+}
+
 async function flush() {
   pushTimer = null;
   if (!coachUserId || Object.keys(pending).length === 0) return;

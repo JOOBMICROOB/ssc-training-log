@@ -1,3 +1,4 @@
+import { staffPhoto } from "../../../lib/data/staffPhotos";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { CoachSession } from "../../../lib/auth/coachAuth";
 import type { StaffRights } from "../../../lib/nutrition/access";
@@ -33,7 +34,7 @@ export default function NutritionModule({ session, rights, clients, selectedId, 
   useEffect(() => { void (c.foods.loaded ? Promise.resolve() : c.foods.open()).then(() => c.foods.sync()); if (!c.library.loaded) void c.library.open(); void c.load(); const on = () => { if (document.visibilityState === "visible") void c.load(); }; document.addEventListener("visibilitychange", on); return () => document.removeEventListener("visibilitychange", on); }, [c]);
   const mine = useMemo(() => clients.filter((x) => x.tracking).sort((a, b) => a.name.localeCompare(b.name)), [clients]), selected = mine.find((x) => x.athleteId === selectedId) ?? mine[0];
   const [installing, setInstalling] = useState(false);
-  const photo = /^noa/i.test(session.name) ? "/assets/coach-noa.jpg" : undefined, signOut = () => { kept = null; onSignOut(); };
+  const photo = staffPhoto({ code: session.code, name: session.name }), signOut = () => { kept = null; onSignOut(); };
   const refresh = async () => { setBusy(true); await Promise.all([onSync(), c.load(true)]); setBusy(false); };
   const pages: [Page, string][] = [["overview", "Overview"], ["athlete", "Athlete"], ["foods", "Food database"], ["recipes", "Recipes"], ...(rights.admin ? [["access", "Access"] as [Page, string]] : [])];
   return (
