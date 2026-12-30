@@ -270,12 +270,18 @@ export async function unshareAthlete(athleteUserId: string, coachUserId: string)
   return error ? { ok: false, error: error.message ?? "Un-share failed." } : { ok: true };
 }
 
-/** Give an athlete to another coach (0028): from then on they decide about the program and get the messages. */
-export async function moveAthlete(athleteUserId: string, coachUserId: string): Promise<{ ok: boolean; error?: string }> {
-  const sb = coachSupabase as unknown as { rpc: (fn: string, args: Record<string, unknown>) => Promise<{ error: { message?: string; code?: string } | null }> };
-  const { error } = await sb.rpc("app_move_athlete", { p_athlete: athleteUserId, p_coach: coachUserId });
-  if (!error) return { ok: true };
-  return { ok: false, error: error.code === "PGRST202" ? "The database can't do this yet: migration 0028 has to be run first." : error.message || "There is no connection. Try again in a moment." };
+type MoveRpc = { rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message?: string; code?: string } | null }> };
+const moveError = (e: { message?: string; code?: string }) => (e.code === "PGRST202" ? "The database can't do this yet: migration 0030 has to be run first." : e.message || "There is no connection. Try again in a moment.");
+export type ProgramSum = { weeks: number; /** start of the last week with training */ last: string | null; /** last change */ at: string | null };
+/** Which program the old and the new coach have for this athlete (0030). */
+export async function lookBeforeMove(athleteUserId: string, coachUserId: string): Promise<{ old: ProgramSum; new: ProgramSum } | string> {
+  const { data, error } = await (coachSupabase as unknown as MoveRpc).rpc("app_move_look", { p_athlete: athleteUserId, p_coach: coachUserId });
+  return error || !data ? moveError(error ?? {}) : (data as { old: ProgramSum; new: ProgramSum });
+}
+/** Give an athlete to another coach: from then on they decide about the program and get the messages. `keep` = that coach goes on with the program they have. */
+export async function moveAthlete(athleteUserId: string, coachUserId: string, keep: boolean): Promise<{ ok: boolean; error?: string }> {
+  const { error } = await (coachSupabase as unknown as MoveRpc).rpc("app_move_athlete_to", { p_athlete: athleteUserId, p_coach: coachUserId, p_keep: keep });
+  return error ? { ok: false, error: moveError(error) } : { ok: true };
 }
 
 /** Which coaches an athlete is currently shared with (their user_ids). */

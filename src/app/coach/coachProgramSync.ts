@@ -48,7 +48,7 @@ type CoachData = Record<string, unknown> & {
 const untyped = coachSupabase as unknown as {
   from: (t: string) => {
     select: (c: string) => { eq: (col: string, v: string) => { maybeSingle: () => Promise<{ data: { data?: CoachData; updated_at?: string } | null; error: unknown }> } };
-    upsert: (v: unknown, o?: unknown) => Promise<{ error: unknown }>;
+    upsert: (v: unknown, o?: unknown) => { select: (c: string) => Promise<{ data: { updated_at?: string }[] | null; error: unknown }> };
   };
 };
 
@@ -138,7 +138,10 @@ async function writeRowNow(mutate: (cur: CoachData) => CoachData): Promise<boole
   if (!coachUserId) return false;
   try {
     const cur = (await readCoachRow()) ?? {};
-    const { error } = await untyped.from("app_state").upsert({ user_id: coachUserId, data: mutate(cur) }, { onConflict: "user_id" });
+    const id = coachUserId, data = mutate(cur);
+    const { data: put, error } = await untyped.from("app_state").upsert({ user_id: id, data }, { onConflict: "user_id" }).select("updated_at");
+    // What was just saved is the newest: the next refresh doesn't have to read every program again.
+    if (!error && put?.[0]?.updated_at) keepRows(new Map([[id, { at: put[0].updated_at, json: JSON.stringify(data) }]]));
     return !error;
   } catch {
     return false;

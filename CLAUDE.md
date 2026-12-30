@@ -128,7 +128,7 @@ athletes are Dutch.
 - Reading other coaches' athletes needs 0017 in the database. Without it `teamRead` says so (`TeamWarn`, on Today and Shop): never show it as "no orders".
 - Who is on a coach's list: `src/app/coach/roster.tsx`. Archive (`disabled` in `coach_private`) = off that coach's list, nothing of the athlete changes, and the
   console no longer reads them unless they did something since (`archivedSince`); only found under Clients, Archive. So an owned athlete can be NOT loaded: check `isLoaded` before
-  writing or backing up. Move = `app_move_athlete` (0028): the program goes along on the server. `coachId` in `coach_private` is a leftover from before (`onlyHere`): such an athlete is off this coach's pages (`isMine`), and a line under Clients offers the real move.
+  writing or backing up. Move = `app_move_athlete_to` (0030): the program goes along on the server; when both coaches have one, the coach chooses (`app_move_look`), never by the latest change: `repairProgramsFromPublished` changes copies by itself. `coachId` in `coach_private` is a leftover from before (`onlyHere`): such an athlete is off this coach's pages (`isMine`), and a line under Clients offers the real move.
 - Team is part of Today (`TeamBoard.tsx`, for every coach, the nutritionist as a group of who she follows). Exercises has no tab: "Exercise list" in the account menu.
 - Photos of coaches: `lib/data/staffPhotos.ts` (`app_shared` `staffPhotos`, also on the athlete's "Your coach"). Lists several coaches change go through `changeShared`.
 - Shop orders: `shopOrders` in the athlete's row (`ordersOf`), handled = its moment in `app_shared` `ordersDone` (`setOrderDone`): the head coach can't write in another coach's athletes. No names in there, athletes can read it.

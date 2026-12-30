@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { flushPendingSync, hasPendingSync, hydrateAthletes, hydrateAthletesReadonly, isLoaded, releaseAthlete } from "../../lib/data/athleteData";
-import { moveAthlete } from "../../lib/auth/coachAuth";
+import { lookBeforeMove, moveAthlete, type ProgramSum } from "../../lib/auth/coachAuth";
 import { staffPhoto } from "../../lib/data/staffPhotos";
 import { showToast } from "../athlete/toast";
 import { Avatar } from "./Avatar";
@@ -40,12 +40,20 @@ async function allSaved(): Promise<boolean> {
 export function MoveModal({ c, onDone, onClose }: { c: ClientRow; onDone: (athleteId: string) => Promise<unknown> | void; onClose: () => void }) {
   const others = COACHES.filter((x) => c.onlyHere || x.id !== c.coachId);
   const [to, setTo] = useState(c.onlyHere ? c.coachId : others.length === 1 ? others[0].id : ""), [busy, setBusy] = useState(false), [bad, setBad] = useState("");
+  const [both, setBoth] = useState<{ old: ProgramSum; new: ProgramSum } | null>(null), [keep, setKeep] = useState(true);
   const coach = COACHES.find((x) => x.id === to);
+  const from = c.onlyHere ? c.realCoach : c.coachId;
   const go = async () => {
     const athlete = getAthleteUserId(c.athleteId), target = getCoachUserId(to);
     if (!coach || !athlete || !target) return;
     setBusy(true); setBad("");
-    const r = (await allSaved()) ? await moveAthlete(athlete, target) : { ok: false, error: "Not everything is saved yet. Try again in a moment." };
+    const stop = (why: string) => { setBusy(false); setBad(why); };
+    if (!(await allSaved())) return stop("Not everything is saved yet. Try again in a moment.");
+    // Both write a program for this athlete: the coach sees them and chooses, the console never guesses.
+    const now = await lookBeforeMove(athlete, target).catch(() => "There is no connection. Try again in a moment.");
+    if (typeof now === "string") return stop(now);
+    if (!both && now.old.weeks && now.new.weeks) { setBoth(now); setKeep(true); setBusy(false); return; }
+    const r = await moveAthlete(athlete, target, both ? keep : now.new.weeks > 0).catch(() => ({ ok: false, error: "There is no connection. Try again in a moment." }));
     if (!r.ok) { setBusy(false); setBad(r.error ?? "That didn't work."); return; }
     forgetCoach(c.athleteId);
     releaseAthlete(c.athleteId);
@@ -56,8 +64,13 @@ export function MoveModal({ c, onDone, onClose }: { c: ClientRow; onDone: (athle
   return (
     <Modal title={`Move ${c.name}`} sub={`The new coach writes the program and gets the messages. Logs, PRs, program and login stay exactly as they are.`} onClose={onClose}>
       <div className="cc-move" role="radiogroup" aria-label="New coach">
-        {others.map((x) => <button key={x.id} type="button" role="radio" aria-checked={to === x.id} onClick={() => setTo(x.id)}><Avatar src={staffPhoto({ code: x.id, name: x.name })} name={x.name} size={40} /><b>{x.name}</b></button>)}
+        {others.map((x) => <button key={x.id} type="button" role="radio" aria-checked={to === x.id} onClick={() => { setTo(x.id); setBoth(null); }}><Avatar src={staffPhoto({ code: x.id, name: x.name })} name={x.name} size={40} /><b>{x.name}</b></button>)}
       </div>
+      {both && coach && <div className="cc-move cc-move-which" role="radiogroup" aria-label="Which program">
+        <p>Both coaches have a program for {first(c)}. Which one goes on? The other one is kept.</p>
+        {([[true, `${coach.name.split(" ")[0]}'s program`, both.new], [false, `The program of ${COACHES.find((x) => x.id === from)?.name.split(" ")[0] ?? "the coach until now"}`, both.old]] as const).map(([k, name, p]) => (
+          <button key={name} type="button" role="radio" aria-checked={keep === k} onClick={() => setKeep(k)}><b>{name}<small>{[`${p.weeks} ${p.weeks === 1 ? "week" : "weeks"} with training`, p.last && `last one from ${day(Date.parse(p.last))}`, p.at && `changed ${day(Date.parse(p.at))}`].filter(Boolean).join(", ")}</small></b></button>))}
+      </div>}
       {bad && <p className="cc-move-bad" role="alert">{bad}</p>}
       <div className="cc-modal-foot">
         <button type="button" className="cc-xbtn" onClick={onClose}>Cancel</button>

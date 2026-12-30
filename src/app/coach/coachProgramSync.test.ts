@@ -14,11 +14,11 @@ const cloud: { row: Record<string, unknown> | null; failWrites: boolean; failRea
 const fakeClient = {
   from: () => ({
     select: () => ({ eq: () => ({ maybeSingle: async () => (cloud.failReads ? { data: null, error: new Error("offline") } : { data: cloud.row ? { data: structuredClone(cloud.row) } : null, error: null }) }) }),
-    upsert: async (v: { data: Record<string, unknown> }) => {
-      if (cloud.failWrites) return { error: new Error("offline") };
+    upsert: (v: { data: Record<string, unknown> }) => ({ select: async () => {
+      if (cloud.failWrites) return { data: null, error: new Error("offline") };
       cloud.row = structuredClone(v.data);
-      return { error: null };
-    },
+      return { data: [{ updated_at: String(Math.random()) }], error: null };
+    } }),
   }),
   channel: () => ({ on: () => ({ subscribe: () => ({}) }) }),
   auth: { getUser: async () => ({ data: { user: null } }) },

@@ -280,6 +280,53 @@ describe("giving an athlete to another coach", () => {
     expect([await coachOf("TESS"), (await row("HEAD")).coachPrograms.TESS.program.name]).toEqual(["HEAD", "newest"]);
     await put("HEAD", headBefore); await put("TRAIN", trainBefore);
   });
+
+  describe("when the new coach already writes a program (0030)", () => {
+    const to = (who, of, coach, keep) => as(who, "select app_move_athlete_to($1, $2, $3)", [id.get(of), id.get(coach), keep]);
+    const look = async (who, of, coach) => (await as(who, "select app_move_look($1, $2) r", [id.get(of), id.get(coach)])).rows[0].r;
+    const prog = (n, starts, updatedAt) => ({ program: { athleteId: "TESS", name: n, mesocycles: [{ weeks: [...starts.map((startDate) => ({ startDate, days: [{ exercises: [{ name: "SQUAT" }] }] })), { startDate: "2027-05-03", days: [{ rest: true, exercises: [] }] }] }] }, updatedAt });
+    let headBefore, trainBefore;
+    const start = async () => {
+      headBefore = await row("HEAD"); trainBefore = await row("TRAIN");
+      // The old coach's copy is the last one changed, but the new coach has the weeks that are still to come.
+      await put("HEAD", { ...headBefore, coachPrograms: { ...headBefore.coachPrograms, TESS: prog("old coach", ["2026-12-07"], "2026-12-30T10:00:00.000Z") } });
+      await put("TRAIN", { keep: 1, coachPrograms: { YUNA: entry("yuna", "2026-12-01T00:00:00.000Z"), TESS: prog("in use", ["2026-12-07", "2026-12-28", "2027-01-04"], "2026-12-28T10:00:00.000Z") } });
+    };
+    const end = async () => { await db.query("update app_profiles set coach_user_id = $1 where code = 'TESS'", [id.get("HEAD")]); await put("HEAD", headBefore); await put("TRAIN", trainBefore); };
+
+    it("only who may move can look or move, and looking changes nothing", async () => {
+      await start();
+      for (const who of ["TRAIN", "TESS", "NUTRI", null]) { await refused(look(who, "TESS", "TRAIN")); await refused(to(who, "TESS", "TRAIN", true)); }
+      await refused(to("HEAD", "TESS", "LENA", true)); await refused(to("HEAD", "TESS", "TRAIN", null));
+      await refused(as("HEAD", "select app_program_sum('{}'::jsonb)"));
+      expect(await look("HEAD", "TESS", "TRAIN")).toEqual({ old: { at: "2026-12-30T10:00:00.000Z", weeks: 1, last: "2026-12-07" }, new: { at: "2026-12-28T10:00:00.000Z", weeks: 3, last: "2027-01-04" } });
+      expect((await look("HEAD", "TESS", "FOOD")).new).toMatchObject({ weeks: 0, last: null });
+      expect(await coachOf("TESS")).toBe("HEAD");
+      await end();
+    });
+    it("keep: the program of the new coach stays to the letter, also when the other copy was changed later", async () => {
+      await start(); const own = JSON.stringify(await row("TESS")), head = JSON.stringify(await row("HEAD")), train = JSON.stringify(await row("TRAIN"));
+      await to("HEAD", "TESS", "TRAIN", true);
+      expect([await coachOf("TESS"), JSON.stringify(await row("TRAIN")) === train, JSON.stringify(await row("HEAD")) === head, JSON.stringify(await row("TESS")) === own]).toEqual(["TRAIN", true, true, true]);
+      await end();
+    });
+    it("don't keep: the old coach's goes along and the other one is put aside", async () => {
+      await start(); await to("HEAD", "TESS", "TRAIN", false);
+      const t = await row("TRAIN");
+      expect([t.keep, t.coachPrograms.YUNA.program.name, t.coachPrograms.TESS.program.name, t.coachProgramsConflicts.TESS.map((e) => e.program.name)]).toEqual([1, "yuna", "old coach", ["in use"]]);
+      await end();
+    });
+    it("keep without anything to keep: the program goes along", async () => {
+      await start(); await put("TRAIN", {}); await to("HEAD", "TESS", "TRAIN", true);
+      expect((await row("TRAIN")).coachPrograms.TESS.program.name).toBe("old coach");
+      await end();
+    });
+    it("can be run again and touches no data", async () => {
+      const all = async () => JSON.stringify((await db.query("select user_id, data from app_state order by user_id")).rows), before = await all();
+      await db.exec(readFileSync(new URL("../supabase/migrations/0030_move_keeps_program.sql", import.meta.url), "utf8"));
+      expect(await all()).toBe(before);
+    });
+  });
 });
 
 describe("leaving", () => {

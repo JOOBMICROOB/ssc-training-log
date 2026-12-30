@@ -87,6 +87,7 @@ export type ClientRow = {
   hideMaxes: boolean;
   disabled: boolean; // archived by the coach — hidden from board + switcher, reversible
   disabledAt?: number; // when that was
+  realCoach?: string; // whose athlete they are in the database
   onlyHere?: boolean; // put with another coach in this coach's own list, before athletes could really be moved
   shared?: boolean; // in this coach's roster because another coach shared them (not owned)
   owned?: boolean; // this coach owns the athlete (can edit their program)
@@ -316,7 +317,7 @@ export function getClients(coachId?: string, opts?: { includeDisabled?: boolean 
     // This runs at every tap, for everyone: a row is only made again when something in it changed.
     const model = getDashboardModel(a.athleteId), plan = plannedWeeks(a.athleteId), rest = JSON.stringify([a, o, owner, today]), h = made.get(a.athleteId);
     if (h && h.model === model && h.plan === plan && h.rest === rest) { rows.push(h.row); continue; }
-    const row = withPlan({ ...liveRow(model, o, { athleteId: a.athleteId, name: a.name, coachId: owner }), disabledAt: o.disabled ? o.t?.disabled : undefined, onlyHere: owner !== real, shared: a.shared, owned: a.owned, nutrition: a.nutrition, tracking: a.tracking }, today);
+    const row = withPlan({ ...liveRow(model, o, { athleteId: a.athleteId, name: a.name, coachId: owner }), disabledAt: o.disabled ? o.t?.disabled : undefined, onlyHere: owner !== real, realCoach: real, shared: a.shared, owned: a.owned, nutrition: a.nutrition, tracking: a.tracking }, today);
     made.set(a.athleteId, { model, plan, rest, row });
     rows.push(row);
   }
