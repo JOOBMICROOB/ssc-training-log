@@ -64,8 +64,9 @@ describe("the diary", () => {
   it("a Training-only coach sees no food data, not even of their own athlete", async () => {
     for (const t of ["nutri_entries", "nutri_days", "nutri_plans", "nutri_notes", "nutri_recipes"]) expect(await count("TRAIN", t, "YUNA")).toBe(0);
   });
-  it("the nutritionist reads everyone who has Nutrition", async () => {
-    for (const a of ["LENA", "MILAN", "OSCAR", "YUNA"]) expect(await count("NUTRI", "nutri_entries", a)).toBeGreaterThan(0);
+  it("the nutritionist reads who was given to them, and nobody else", async () => {
+    for (const a of ["MILAN", "YUNA"]) expect(await count("NUTRI", "nutri_entries", a)).toBeGreaterThan(0);
+    for (const a of ["LENA", "OSCAR"]) expect(await count("NUTRI", "nutri_entries", a)).toBe(0);
   });
   it("day totals follow the same rights", async () => {
     const of = async (who) => new Set((await rows(who, "select distinct user_id from nutri_day_totals($1, $2)", [shift(-14), today])).map((r) => r.user_id));
@@ -116,10 +117,48 @@ describe("plans", () => {
   });
 });
 
+describe("with the nutritionist", () => {
+  const give = (who, of, on) => as(who, "select app_set_nutrition($1, $2)", [id.get(of), on]);
+  const meal = (who, of) => { const m = randomUUID(); return as(who, "insert into nutri_meal_plans (id, user_id, name, meals, client_at) values ($1, $2, $3, '[]', 1)", [m, id.get(of), "V" + m.slice(0, 8)]); };
+  const guide = (who, of) => as(who, "select nutri_set_coach($1, '{\"rpe\": {}}')", [id.get(of)]), checkin = (who, of) => as(who, "select nutri_set_checkin($1, true)", [id.get(of)]);
+  it("only the nutritionist changes anything; the coaches see all of it and can write a note", async () => {
+    for (const who of ["HEAD", "FOOD"]) { // the own coach (also the head coach), and one it is shared with
+      await refused(addPlan(who, "MILAN", shift(40))); await refused(meal(who, "MILAN")); await refused(guide(who, "MILAN")); await refused(checkin(who, "MILAN"));
+      const p = (await rows(who, "select id, targets from nutri_plans where user_id = $1 and not deleted", [id.get("MILAN")])); expect(p.length).toBeGreaterThan(0);
+      expect((await as(who, "update nutri_meal_plans set note = 'x' where user_id = $1", [id.get("MILAN")])).affectedRows).toBe(0);
+      expect(await count(who, "nutri_entries", "MILAN")).toBeGreaterThan(0); expect(await count(who, "nutri_meal_plans", "MILAN")).toBeGreaterThan(0);
+      await addNote(who, "MILAN", "private", false);
+    }
+    const made = await addPlan("NUTRI", "MILAN", shift(40)); await meal("NUTRI", "MILAN"); await guide("NUTRI", "MILAN"); await checkin("NUTRI", "MILAN");
+    expect((await as("HEAD", "update nutri_plans set message = 'x' where id = $1", [made])).affectedRows).toBe(0);
+    expect((await as("NUTRI", "update nutri_plans set deleted = true where id = $1", [made])).affectedRows).toBe(1);
+    expect((await rows("NUTRI", "select 1 from nutri_notes where user_id = $1 and kind = 'private'", [id.get("MILAN")])).length).toBeGreaterThan(1);
+  });
+  it("giving and taking back moves the right to change along, not the data", async () => {
+    const plans = await count("HEAD", "nutri_plans", "OSCAR");
+    await refused(addPlan("NUTRI", "OSCAR", shift(41))); await give("HEAD", "OSCAR", true);
+    await refused(addPlan("HEAD", "OSCAR", shift(41))); await addPlan("NUTRI", "OSCAR", shift(41));
+    await give("HEAD", "OSCAR", false);
+    await refused(addPlan("NUTRI", "OSCAR", shift(42))); await addPlan("HEAD", "OSCAR", shift(42));
+    expect(await count("HEAD", "nutri_plans", "OSCAR")).toBe(plans + 2);
+  });
+  it("their own coach or the head coach gives and takes back, nobody else", async () => {
+    for (const [who, of] of [["TRAIN", "LENA"], ["NUTRI", "LENA"], ["NUTRI", "MILAN"], ["LENA", "LENA"], ["YUNA", "YUNA"]]) await refused(give(who, of, who !== "NUTRI" || of !== "MILAN"));
+    await give("HEAD", "YUNA", false); expect(await count("NUTRI", "nutri_entries", "YUNA")).toBe(0);
+    await give("TRAIN", "YUNA", true); expect(await count("NUTRI", "nutri_entries", "YUNA")).toBeGreaterThan(0);
+    await give("HEAD", "NUTRI", true); expect((await db.query("select nutrition from app_profiles where code = 'NUTRI'")).rows[0].nutrition).toBe(false); // athletes only
+  });
+  it("0029 can be run again and touches no data", async () => {
+    const snap = async () => JSON.stringify([(await db.query("select * from app_profiles order by code")).rows, (await db.query("select * from nutri_plans order by id")).rows, (await db.query("select * from nutri_settings order by user_id")).rows, (await db.query("select user_id, md5(data::text) m from app_state order by 1")).rows]), before = await snap();
+    const sql = readFileSync(new URL("../supabase/migrations/0029_nutritionist_leads.sql", import.meta.url), "utf8"); await db.exec(sql); await db.exec(sql); expect(await snap()).toBe(before);
+    expect(sql.replace(/--.*$/gm, "").toLowerCase()).not.toMatch(/drop (table|column|schema|function)|truncate|delete from|alter (table|column)/);
+  });
+});
+
 describe("notes", () => {
   it("an athlete never sees private notes; every nutrition coach of theirs does", async () => {
     const seen = await rows("LENA", "select kind from nutri_notes where week is null"); expect(seen.length).toBe(2); expect(seen.every((n) => n.kind === "message")).toBe(true);
-    expect((await rows("FOOD", "select 1 from nutri_notes where kind = 'private'")).length).toBe(1);
+    expect((await rows("FOOD", "select 1 from nutri_notes where kind = 'private' and user_id = $1", [id.get("LENA")])).length).toBe(1);
   });
   it("nobody writes in someone else's name", async () => {
     await refused(addNote("LENA", "LENA", "message", false)); // pretending to be the coach

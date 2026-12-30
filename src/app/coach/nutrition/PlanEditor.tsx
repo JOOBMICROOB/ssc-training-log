@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { addDays, carbsFor, dayTypeOn, kcalText, kgText, planOn, range, targetKcal, targetsOf, uid, weekStart } from "../../../lib/nutrition/calc";
-import { withOwnGoals } from "../../../lib/nutrition/goal";
+import { shares, withOwnGoals, type Macro } from "../../../lib/nutrition/goal";
 import { maintenance, report } from "../../../lib/nutrition/insights";
 import { DAY_TYPE_LABEL, PHASES, type DayType, type Phase, type Plan, type PlanTargets, type Targets } from "../../../lib/nutrition/types";
 import { avg7, classOutlook } from "../../../lib/nutrition/weight";
@@ -10,6 +10,9 @@ import { NumIn, Tabs, day, today as now, useCoach, type View } from "./shared";
 const WD: [number, string][] = [[1, "Mo"], [2, "Tu"], [3, "We"], [4, "Th"], [5, "Fr"], [6, "Sa"], [0, "Su"]];
 const ORDER: DayType[] = ["training", "rest", "heavy", "meet"];
 const round = (n: number, to: number) => Math.round(n / to) * to;
+
+/** What a macro is of the calories, and per kg of bodyweight. */
+const hint = (x: Targets | undefined, m: Macro, w: number | null) => { const s = x && [x.protein, x.carbs, x.fat].every(Number.isFinite) ? shares(x) : null; return [s && `${s[m]}%`, w && x && Number.isFinite(x[m]) && `${kgText(x[m] / w)} per kg`].filter(Boolean).join(", ") || undefined; };
 
 /** Where to begin, from this athlete's own numbers when there are enough of them. */
 export function startingPoint(v: View, phase: Phase, today: string): { t: Targets; burn: number; why: string } | null {
@@ -40,6 +43,8 @@ export function PlanEditor({ v, edit, onClose }: { v: View; edit?: Plan; onClose
     else if (["kcal", "protein", "fat"].some((f) => f in patch) && [x.kcal, x.protein, x.fat].every(Number.isFinite)) x.carbs = carbsFor(x.kcal, x.protein, x.fat);
     return { ...o, [k]: x };
   });
+  // A strength coach starts with just the numbers; everything else is one tap away, and open when it is in use.
+  const [full, setFull] = useState(() => !!c.me.nutritionist || !!edit || varies || !!from?.goal?.kg);
   const vary = (on: boolean) => {
     if (!on) { setT((o) => ({ ...o, base: o.training ?? o.base })); setSplit([]); return; }
     const b = val("base"); setT((o) => ({ ...o, training: o.training ?? b, rest: o.rest ?? b })); setSplit(["training", "rest"]);
@@ -83,25 +88,27 @@ export function PlanEditor({ v, edit, onClose }: { v: View; edit?: Plan; onClose
   return (
     <Modal title={edit ? "Change this plan" : v.data.plans.length ? "New plan" : "First plan"} sub={`${v.client.name}${w ? `, ${kgText(w)} kg on average` : ""}. What ran before stays in the history with its own targets.`} onClose={() => onClose()}>
       <div className="cn-form">
-        <div className="cn-cols">
-          <div className="cn-num"><label htmlFor="cn-start">Starts</label><input id="cn-start" type="date" className="cc-db-search" value={start} min={today} onChange={(e) => e.target.value && setStart(e.target.value)} /><small>{start === today ? "Today" : <button type="button" className="cn-link" onClick={() => setStart(today)}>Today</button>}{" · "}{start === monday ? "Monday" : <button type="button" className="cn-link" onClick={() => setStart(monday)}>Next Monday</button>}</small></div>
-          <div className="cn-num"><label htmlFor="cn-phase">Phase</label><select id="cn-phase" className="cc-db-search" value={phase} onChange={(e) => setPhase(e.target.value as Phase)}>{PHASES.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></div>
-          <div className="cn-num"><label htmlFor="cn-label">Name <span>optional</span></label><input id="cn-label" className="cc-db-search" maxLength={80} value={label} placeholder="Weeks 1 to 4" onChange={(e) => setLabel(e.target.value)} /></div>
+        <div className={`cn-cols${full ? "" : " two"}`}>
+          {full && <div className="cn-num"><label htmlFor="cn-start">Starts</label><input id="cn-start" type="date" className="cc-db-search" value={start} min={today} onChange={(e) => e.target.value && setStart(e.target.value)} /><small>{start === today ? "Today" : <button type="button" className="cn-link" onClick={() => setStart(today)}>Today</button>}{" · "}{start === monday ? "Monday" : <button type="button" className="cn-link" onClick={() => setStart(monday)}>Next Monday</button>}</small></div>}
+          <div className="cn-num"><label htmlFor="cn-phase">{full ? "Phase" : "What is the aim"}</label><select id="cn-phase" className="cc-db-search" value={phase} onChange={(e) => setPhase(e.target.value as Phase)}>{PHASES.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></div>
+          {full && <div className="cn-num"><label htmlFor="cn-label">Name <span>optional</span></label><input id="cn-label" className="cc-db-search" maxLength={80} value={label} placeholder="Weeks 1 to 4" onChange={(e) => setLabel(e.target.value)} /></div>}
+          {!full && <button type="button" className="cc-mini cn-low" onClick={suggest}>Suggest a start</button>}
         </div>
-        <div className="cn-between"><Tabs label="Targets" value={varies ? "days" : "same"} options={[["same", "Same every day"], ["days", "Different per day"]]} onPick={(x) => vary(x === "days")} /><button type="button" className="cc-mini" onClick={suggest}>Suggest a start</button></div>
+        {full && <div className="cn-between"><Tabs label="Targets" value={varies ? "days" : "same"} options={[["same", "Same every day"], ["days", "Different per day"]]} onPick={(x) => vary(x === "days")} /><button type="button" className="cc-mini" onClick={suggest}>Suggest a start</button></div>}
         {why && <p className="cn-info">{why}</p>}
         <div className="cn-grid" role="group" aria-label="Targets">
           {keys.map((k) => { const x = val(k); return <div key={k} className="cn-line">{varies && <b>{DAY_TYPE_LABEL[k as DayType]}</b>}
             <NumIn label="Calories" unit="kcal" value={x?.kcal ?? null} onValue={(n) => set(k, { kcal: n ?? NaN })} hint={w && x?.kcal ? `${kgText(x.kcal / w, 0)} per kg` : undefined} />
-            <NumIn label="Protein" unit="g" value={x?.protein ?? null} onValue={(n) => set(k, { protein: n ?? NaN })} hint={w && x?.protein ? `${kgText(x.protein / w)} per kg` : undefined} />
-            <NumIn label="Fat" unit="g" value={x?.fat ?? null} onValue={(n) => set(k, { fat: n ?? NaN })} hint={w && x?.fat ? `${kgText(x.fat / w)} per kg` : undefined} />
-            <NumIn label="Carbs" unit="g" value={x?.carbs ?? null} onValue={(n) => set(k, { carbs: n ?? NaN })} hint={w && x && Number.isFinite(x.carbs) ? `${kgText(x.carbs / w)} per kg` : "The rest"} />
+            <NumIn label="Protein" unit="g" value={x?.protein ?? null} onValue={(n) => set(k, { protein: n ?? NaN })} hint={hint(x, "protein", w)} />
+            <NumIn label="Fat" unit="g" value={x?.fat ?? null} onValue={(n) => set(k, { fat: n ?? NaN })} hint={hint(x, "fat", w)} />
+            <NumIn label="Carbs" unit="g" value={x?.carbs ?? null} onValue={(n) => set(k, { carbs: n ?? NaN })} hint={hint(x, "carbs", w) ?? "The rest"} />
             <NumIn label="Water" unit="ml" value={x?.water || null} onValue={(n) => set(k, { water: n ?? 0 })} /></div>; })}
         </div>
         {varies && <div className="cn-between"><div className="cc-chips" style={{ margin: 0 }}>{(["heavy", "meet"] as DayType[]).map((k) => <button key={k} type="button" className="cc-chip" aria-current={split.includes(k)} aria-pressed={split.includes(k)} onClick={() => extra(k)}>{split.includes(k) ? "" : "+ "}{DAY_TYPE_LABEL[k]}</button>)}</div>{mean != null && <span className="cc-cell-s n-num">{kcalText(mean)} kcal a day over the first week</span>}</div>}
         {varies && <div className="cn-sched"><label className="cn-check"><input type="checkbox" checked={!own} onChange={(e) => setOwn(!e.target.checked)} />Training days follow the training program</label>{own && <Days label="Training days" list={train} onList={setTrain} />}{split.includes("heavy") && <><span className="cc-cell-s">Heavy days</span><Days label="Heavy days" list={heavy} onList={setHeavy} /></>}</div>}
-        <div className="cn-cols two"><NumIn label="Goal weight" optional unit="kg" value={goalKg} onValue={setGoalKg} hint={v.data.classLimit ? <button type="button" className="cn-link" onClick={() => { setGoalKg(v.data.classLimit); if (v.data.meet) setBy(v.data.meet.date); }}>Use class {v.data.className}{v.data.meet ? ` and ${v.data.meet.name}` : ""}</button> : undefined} /><div className="cn-num"><label htmlFor="cn-by">By <span>optional</span></label><input id="cn-by" type="date" className="cc-db-search" value={by} min={today} onChange={(e) => setBy(e.target.value)} /></div></div>
+        {full && <div className="cn-cols two"><NumIn label="Goal weight" optional unit="kg" value={goalKg} onValue={setGoalKg} hint={v.data.classLimit ? <button type="button" className="cn-link" onClick={() => { setGoalKg(v.data.classLimit); if (v.data.meet) setBy(v.data.meet.date); }}>Use class {v.data.className}{v.data.meet ? ` and ${v.data.meet.name}` : ""}</button> : undefined} /><div className="cn-num"><label htmlFor="cn-by">By <span>optional</span></label><input id="cn-by" type="date" className="cc-db-search" value={by} min={today} onChange={(e) => setBy(e.target.value)} /></div></div>}
         <div className="cn-num"><label htmlFor="cn-msg">Note with the plan <span>the athlete reads this</span></label><textarea id="cn-msg" className="cc-db-search" rows={2} maxLength={2000} value={message} onChange={(e) => setMessage(e.target.value)} /></div>
+        {!full && <button type="button" className="cn-link" onClick={() => setFull(true)}>More options: other start day, rest days, goal weight</button>}
         {warn.map((x) => <p key={x} className="cn-warn">{x}</p>)}
         {err && <p className="cn-warn bad" role="alert">{err}</p>}
       </div>

@@ -1,7 +1,7 @@
 # SSC Training Log — notes for Claude
 
 Powerlifting coaching PWA: an athlete phone app (`/`) and a coach console (`/coach`),
-plus a read-only nutritionist console. React + Vite + TypeScript, Supabase backend,
+plus a console for the nutritionist (sets nutrition, reads training). React + Vite + TypeScript, Supabase backend,
 hosted on Netlify. The owner (Noa, the head coach) talks Dutch — answer in Dutch,
 short and concrete. Athlete-facing UI text is English; one-time notices/popups to
 athletes are Dutch.
@@ -119,7 +119,7 @@ athletes are Dutch.
 - The console opens on Today (`TodayView.tsx`, first tab; phone: first in the bar, Competing moved to More): what asks something of the coach, to check off.
   The rules are in `today.ts` (pure, tested): week 4, two sessions missed, pain from 5. Keep it short: an empty part is not shown, no part for things that need nothing. Messages, check-ins, pain,
   missed sessions and weeks are of the coach's own + shared athletes; shop orders of everyone go to the head coach only. What is only "seen" by the coach is a tick in `coach_private` (`ticked`; a minus, from v150, = taken back).
-  Every item can be filtered (topic, athlete), put in order of time (`byDay`) and cleared; clearing is really done after 8 seconds or on leaving the page (`useClear`), so all of it can be undone: a new kind of item needs a `clears`.
+  "Clear all" on All takes everything, the heavy week beside it too. Every item can be filtered (topic, athlete), put in order of time (`byDay`) and cleared; clearing is really done after 8 seconds or on leaving the page (`useClear`), so all of it can be undone: a new kind of item needs a `clears`.
 - What Today shows is made in `todayItems.tsx` (`KINDS`, `todayItems`); records of squat, bench and deadlift by `newRecords` in `today.ts`, with the rules of
   `deriveRecords`. What an athlete does while a coach works at a computer also comes as a small card (`LiveNotes.tsx`, rules in `news.ts`, tested): never on a
   phone, never what was already there, off in the account menu (`ssc.coach.notes`, per computer).
@@ -147,7 +147,11 @@ athletes are Dutch.
   Rights: `app_profiles.training` / `tracking` / `nutrition_coach` / `admin`, enforced by RLS
   (migrations 0021–0025). Without them in the database the app shows nothing of it.
 - `tracking` = the athlete has the module; only the head coach switches it (Access page). `nutrition` is
-  something else: the nutritionist follows the athlete (0018). Never use the one for the other.
+  something else: the athlete is with the nutritionist (0018). Never use the one for the other.
+- Who changes an athlete's nutrition (0029, `nutri_can_change`): a strength coach with the Nutrition right, until the athlete is given to the nutritionist
+  (`nutrition`); then only the nutritionist, also not the head coach. Everyone else reads along and can leave a coach note (`asks`). In the console `v.by` says whose
+  it is: every new button that changes something hides with it. Given and taken back in `Lead` (athlete's page) or on Access.
+- The nutritionist has one console: the Nutrition module with the training to read beside it (`NutritionConsole.tsx`, `cn-views`). A strength coach gets the short form of `PlanEditor`.
 - First testers since v143. For everyone else the app must look as if Nutrition doesn't exist.
 - Weigh-ins stay in `bwEntries`: never store weight in a `nutri_*` table.
 - One product, many barcodes (can, bottle, Christmas edition): `barcode` + `other_barcodes` (0022);

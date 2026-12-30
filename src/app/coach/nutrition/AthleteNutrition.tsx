@@ -16,14 +16,15 @@ import { CheckinPanel, WeekNotes } from "./CheckinPanel";
 import { GuidePanel } from "./GuidePanel";
 import { MealPlansPanel } from "./MealPlans";
 import { PlanEditor } from "./PlanEditor";
-import { From, Tabs, day, longDay, today as now, useCoach, viewOf, type View } from "./shared";
+import { setAthleteNutrition } from "../../../lib/auth/coachAuth";
+import { firstName, From, nutritionistOf, Tabs, day, longDay, today as now, useCoach, viewOf, type View } from "./shared";
 
 type Span = "week" | "4weeks" | "block";
 type What = "kcal" | "protein" | "carbs" | "fat" | "water";
 const TONE: Record<What, Tone> = { kcal: "green", protein: "blue", carbs: "gold", fat: "violet", water: "cyan" };
 const Key = ({ t }: { t: What }) => <i className={`cn-key c-${TONE[t]}`} aria-hidden="true" />;
 
-export function AthleteNutrition({ client }: { client: ClientRow }) {
+export function AthleteNutrition({ client, onChanged }: { client: ClientRow; onChanged?: () => Promise<unknown> }) {
   const c = useCoach(), v = c.snapshot(), today = now(), it = useMemo(() => viewOf(c, client), [c, v, client]);
   useEffect(() => { if (it) void c.open(it.userId); }, [it?.userId]);
   if (!it) return <div className="cc-page"><p className="cc-sub">This athlete has no account in the cloud yet.</p></div>;
@@ -36,9 +37,28 @@ export function AthleteNutrition({ client }: { client: ClientRow }) {
       </div>
       <div className="cn-page">
         <div className="cn-main"><Intake v={it} /><CheckinPanel v={it} /><WeightPanel v={it} /></div>
-        <div className="cn-side"><WeekNotes v={it} /><PlanPanel v={it} /><GuidePanel v={it} /><MealPlansPanel v={it} /><NotesPanel v={it} /></div>
+        <div className="cn-side">{!c.me.nutritionist && <Lead v={it} onChanged={onChanged} />}<WeekNotes v={it} /><PlanPanel v={it} /><GuidePanel v={it} /><MealPlansPanel v={it} /><NotesPanel v={it} /></div>
       </div>
     </div>
+  );
+}
+
+/* ----------------------------------------------- who coaches the nutrition --- */
+/** The coach does it, or the nutritionist. With the nutritionist the coach follows along. */
+function Lead({ v, onChanged }: { v: View; onChanged?: () => Promise<unknown> }) {
+  const [busy, setBusy] = useState(false), first = v.client.name.split(" ")[0], who = firstName(v.by ?? nutritionistOf());
+  const give = async (on: boolean) => {
+    if (!confirm(on ? `Give the nutrition of ${first} to ${who}? ${first}'s targets, template and check-ins are then up to ${who}; you keep seeing everything.` : `Take over the nutrition of ${first} again? ${who[0].toUpperCase() + who.slice(1)} no longer sees ${first}, also not the training. The plan stays as it is.`)) return;
+    setBusy(true); const r = await setAthleteNutrition(v.userId, on);
+    if (r.ok) { if (on) void notifyAthlete(v.client.athleteId, "You've got a nutritionist", "A nutritionist now follows your training. See their card on your dashboard."); await onChanged?.(); }
+    setBusy(false); showToast(r.ok ? (on ? `${who[0].toUpperCase() + who.slice(1)} coaches the nutrition of ${first} now` : `You coach the nutrition of ${first} again`) : r.error ?? "That didn't work.");
+  };
+  return (
+    <section className={`cc-panel cn-lead${v.by ? " by" : ""}`}>
+      <div className="cn-between"><h2>{v.by ? `${who[0].toUpperCase() + who.slice(1)} coaches this` : "You coach this"}</h2>{v.by && <Icon name="lock" className="sm" />}</div>
+      <p className="cn-say">{v.by ? `You see everything ${first} logs and everything ${who} sets. Changing it is up to ${who}. Something to suggest? Leave a coach note below.` : `You set the targets of ${first}. Would you rather have ${who} do it? You can always keep following.`}</p>
+      <button className="cc-xbtn" disabled={busy} onClick={() => void give(!v.by)}>{busy ? "Saving…" : v.by ? "Take over again" : `Give to ${who}`}</button>
+    </section>
   );
 }
 
@@ -134,13 +154,13 @@ function PlanPanel({ v }: { v: View }) {
   const own = plan ? null : planOn(withOwnGoals([], v.person.settings), today);
   const fresh = (p: Plan) => p.valid_from >= today;
   const remove = async (p: Plan) => { if (!confirm("Remove this plan? The one before it stays in place.")) return; const bad = await c.savePlan({ ...p, deleted: true }); showToast(bad ?? "Plan removed"); };
-  const Card = ({ p, title }: { p: Plan; title: string }) => <div className="cn-plan"><div className="cn-between"><b>{title}</b><span className="cn-tag">{phaseLabel(p.phase)}</span></div><p className="cc-cell-s">{p.label ? `${p.label}, from` : "From"} {longDay(p.valid_from)}{p.goal?.kg ? `, goal ${kgText(+p.goal.kg)} kg${p.goal.by ? ` by ${day(p.goal.by)}` : ""}` : ""}</p><PlanTable p={p} />{p.targets.base.water > 0 && <p className="cc-cell-s n-num">Water {litres(+p.targets.base.water)}</p>}{p.message && <p className="cn-say">{p.message}</p>}{fresh(p) && <div className="cn-acts"><button className="cc-xbtn" onClick={() => setEdit(p)}>Change</button><button className="cc-xbtn" onClick={() => void remove(p)}>Remove</button></div>}</div>;
+  const Card = ({ p, title }: { p: Plan; title: string }) => <div className="cn-plan"><div className="cn-between"><b>{title}</b><span className="cn-tag">{phaseLabel(p.phase)}</span></div><p className="cc-cell-s">{p.label ? `${p.label}, from` : "From"} {longDay(p.valid_from)}{p.goal?.kg ? `, goal ${kgText(+p.goal.kg)} kg${p.goal.by ? ` by ${day(p.goal.by)}` : ""}` : ""}</p><PlanTable p={p} />{p.targets.base.water > 0 && <p className="cc-cell-s n-num">Water {litres(+p.targets.base.water)}</p>}{p.message && <p className="cn-say">{p.message}</p>}{fresh(p) && !v.by && <div className="cn-acts"><button className="cc-xbtn" onClick={() => setEdit(p)}>Change</button><button className="cc-xbtn" onClick={() => void remove(p)}>Remove</button></div>}</div>;
   return (
     <section className="cc-panel">
       <div className="cn-h"><h2>Daily targets</h2><From who="coach" /></div>
-      {plan ? <Card p={plan} title="Now" /> : own ? <><p className="cn-say">No plan yet. {v.client.name.split(" ")[0]} set this goal for themselves; your first plan takes its place.</p><PlanTable p={own} /></> : <p className="cn-say">No plan yet. The athlete can log, and set a goal of their own until you make one.</p>}
+      {plan ? <Card p={plan} title="Now" /> : own ? <><p className="cn-say">No plan yet. {v.client.name.split(" ")[0]} set this goal for themselves; {v.by ? "a first plan" : "your first plan"} takes its place.</p><PlanTable p={own} /></> : <p className="cn-say">No plan yet. The athlete can log, {v.by || c.me.nutritionist ? "and gets targets with the first plan." : "and set a goal of their own until you make one."}</p>}
       {next && <Card p={next} title="Next" />}
-      <button className="cc-mini cc-mini-solid cn-full" onClick={() => setEdit("new")}>{v.data.plans.length ? "New plan" : "Make the first plan"}</button>
+      {!v.by && <button className="cc-mini cc-mini-solid cn-full" onClick={() => setEdit("new")}>{v.data.plans.length ? "New plan" : c.me.nutritionist ? "Make the first plan" : "Recommend calories and macros"}</button>}
       {old.length > 0 && <><button className="cn-link" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Hide earlier plans" : `Earlier plans (${old.length})`}</button>{all && old.map((p) => <Card key={p.id} p={p} title={longDay(p.valid_from)} />)}</>}
       {edit && <PlanEditor v={v} edit={edit === "new" ? undefined : edit} onClose={(msg) => { setEdit(null); if (msg) { showToast(msg); void notifyAthlete(v.client.athleteId, "Your nutrition plan is updated", "Open Nutrition to see your new targets."); } }} />}
     </section>
@@ -149,9 +169,9 @@ function PlanPanel({ v }: { v: View }) {
 
 /* ---------------------------------------------------------------------- notes --- */
 function NotesPanel({ v }: { v: View }) {
-  const c = useCoach(), [tab, setTab] = useState<"message" | "private">("message"), [text, setText] = useState(""), [busy, setBusy] = useState(false), box = useRef<HTMLDivElement>(null);
+  const c = useCoach(), asks = c.asks(v.userId).length, who = v.by && firstName(v.by), [tab, setTab] = useState<"message" | "private">(asks || v.by ? "private" : "message"), [text, setText] = useState(""), [busy, setBusy] = useState(false), box = useRef<HTMLDivElement>(null);
   const list = v.person.notes.filter((n) => n.kind === tab && !n.week).sort((a, b) => a.created_at.localeCompare(b.created_at)), un = v.person.notes.filter((n) => n.from_athlete && !n.seen_at).length;
-  useEffect(() => { if (tab === "message" && un) void c.seen(v.userId); }, [un, tab, v.userId]);
+  useEffect(() => { if ((tab === "message" && un) || (tab === "private" && asks)) void c.seen(v.userId); }, [un, asks, tab, v.userId]);
   useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight; }, [list.length, tab]);
   const send = async () => {
     const t = text.trim(); if (!t || busy) return;
@@ -164,9 +184,9 @@ function NotesPanel({ v }: { v: View }) {
   return (
     <section className="cc-panel">
       <div className="cn-between"><Tabs label="Notes" value={tab} options={[["message", "Messages"], ["private", "Coach notes"]]} onPick={setTab} />{tab === "private" && <From who="private" />}</div>
-      <div className="cn-notes" ref={box}>{!list.length && <p className="cn-say">{tab === "message" ? "No messages yet." : "Only nutrition coaches of this athlete can read these."}</p>}
+      <div className="cn-notes" ref={box}>{!list.length && <p className="cn-say">{tab === "message" ? "No messages yet." : who ? `Only the coaches of this athlete and ${who} can read these.` : "Only nutrition coaches of this athlete can read these."}</p>}
         {list.map((n) => <div key={n.id} className={`cn-bub${n.from_athlete ? "" : " me"}`}><p>{n.text}</p><span className="cc-cell-s">{n.from_athlete ? v.client.name.split(" ")[0] : n.author === c.me.userId ? "You" : n.author_name}, {new Date(n.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}{!n.from_athlete && tab === "message" && n.seen_at ? ", seen" : ""}{n.author === c.me.userId && <button className="cn-link" onClick={() => { if (confirm("Remove this note?")) void c.saveNote({ ...n, deleted: true }).then((bad) => bad && showToast(bad)); }}>Remove</button>}</span></div>)}</div>
-      <textarea className="cc-db-search" rows={3} maxLength={4000} aria-label={tab === "message" ? "Message to the athlete" : "Note for coaches"} placeholder={tab === "message" ? `Message to ${v.client.name.split(" ")[0]}` : "Note for yourself and other nutrition coaches"} value={text} onChange={(e) => setText(e.target.value)} />
+      <textarea className="cc-db-search" rows={3} maxLength={4000} aria-label={tab === "message" ? "Message to the athlete" : "Note for coaches"} placeholder={tab === "message" ? `Message to ${v.client.name.split(" ")[0]}` : who ? `Suggestion or question for ${who}` : "Note for yourself and other nutrition coaches"} value={text} onChange={(e) => setText(e.target.value)} />
       {tab === "message" && <p className="cc-cell-s">The athlete's app doesn't show messages now, so this gives no notification either. Use your usual chat for anything the athlete has to read.</p>}
       <button className="cc-mini cn-full" disabled={!text.trim() || busy} onClick={() => void send()}>{tab === "message" ? "Save message" : "Save note"}</button>
     </section>

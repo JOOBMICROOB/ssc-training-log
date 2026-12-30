@@ -50,7 +50,7 @@ testversie start, en als `PASSWORD` bovenaan `sandbox/seed.mjs`.
 | head@sandbox.test | Training + Nutrition, en beheert de toegang |
 | trainer@sandbox.test | alleen Training |
 | food@sandbox.test | alleen Nutrition, met Lena en Milan gedeeld |
-| nutritionist@sandbox.test | nutritionist: iedereen met Nutrition, programma's enkel lezen |
+| nutritionist@sandbox.test | nutritionist: past de voeding van Milan en Yuna aan, leest hun training; de coaches kijken daar mee |
 
 Wisselen: tik op het **logo** links bovenaan (atleet: op het dashboard en overal in Nutrition).
 In Nutrition is het logo groen. Wie maar een module heeft, kan niet wisselen.

@@ -53,6 +53,11 @@
 
 .cn-pick { display: grid; margin-top: 10px; } .cn-pick b { display: block; margin-bottom: 2px; } .cn-pick button { padding: 12px 10px; border: 0; border-radius: 14px; background: none; text-align: left; cursor: pointer; } .cn-pick button:hover, .cn-pick button:focus-visible { background: var(--n-soft); }
 
+/* who coaches the nutrition, and what the nutritionist looks at */
+.cn-lead .cc-xbtn { margin-top: 10px; } .cn-lead.by { background: var(--n-tint); } .cn-lead.by .cn-say { color: var(--n-ink2); }
+.cn-views { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; width: 100%; max-width: 1560px; margin: 0 auto; padding: 22px 32px 0; } .cn-views + .cc-page { padding-top: 18px; }
+.cn-others { margin-top: 34px; } .cn-others .cc-chips { margin-top: 10px; } .cn-low { align-self: end; min-height: 44px; }
+
 /* forms */
 .cn .cc-modal { width: min(100vw - 40px, 760px); } .cn-wide-modal .cc-modal { width: min(100vw - 40px, 860px); }
 .cn .cc-modal .cc-db-search { background-color: var(--n-soft); }

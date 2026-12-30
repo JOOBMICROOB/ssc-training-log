@@ -12,15 +12,15 @@ export const STAFF = [
   { email: "head@sandbox.test", code: "HEAD", name: "Robin Head", role: "coach", training: true, nutrition_coach: true, admin: true, what: "Head coach: Training + Nutrition, and decides who may do what" },
   { email: "trainer@sandbox.test", code: "TRAIN", name: "Charlie Trainer", role: "coach", training: true, nutrition_coach: false, admin: false, what: "Coach with Training only" },
   { email: "food@sandbox.test", code: "FOOD", name: "Sam Food", role: "coach", training: false, nutrition_coach: true, admin: false, what: "Coach with Nutrition only (Lena and Milan are shared with them)" },
-  { email: "nutritionist@sandbox.test", code: "NUTRI", name: "Kim Nutritionist", role: "nutritionist", training: true, nutrition_coach: true, admin: false, what: "Nutritionist: every athlete with Nutrition, programs read-only" },
+  { email: "nutritionist@sandbox.test", code: "NUTRI", name: "Kim Nutritionist", role: "nutritionist", training: true, nutrition_coach: true, admin: false, what: "Nutritionist: sets the nutrition of Milan and Yuna, reads their training" },
 ];
 export const ATHLETES = [
   { code: "LENA", name: "Lena Prep", coach: "HEAD", training: true, nutrition: true, what: "Both modules. Meet prep, a bit over the −69 class, logs well" },
-  { code: "MILAN", name: "Milan Food", coach: "HEAD", training: false, nutrition: true, what: "Nutrition only. Losing weight, no training program" },
+  { code: "MILAN", name: "Milan Food", coach: "HEAD", training: false, nutrition: true, byKim: true, what: "Nutrition only, coached by Kim: Robin follows along. Losing weight, no training program" },
   { code: "TESS", name: "Tess Training", coach: "HEAD", training: true, nutrition: false, what: "Training only: sees the app exactly as it is today" },
   { code: "OSCAR", name: "Oscar Gain", coach: "HEAD", training: true, nutrition: true, what: "Both. Offseason, logs half the days, sent a message" },
   { code: "NOOR", name: "Noor New", coach: "HEAD", training: true, nutrition: true, what: "Both, brand new: nothing logged yet, no plan" },
-  { code: "YUNA", name: "Yuna Other", coach: "TRAIN", training: true, nutrition: true, what: "Athlete of the other coach: must stay invisible to Sam and Robin's food side" },
+  { code: "YUNA", name: "Yuna Other", coach: "TRAIN", training: true, nutrition: true, byKim: true, what: "Athlete of the other coach: must stay invisible to Sam and Robin's food side" },
 ];
 
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -103,7 +103,7 @@ export async function seed(db) {
   }
   for (const a of ATHLETES) {
     id.set(a.code, await createUser(db, { email: `${a.code.toLowerCase()}@ssc.app`, password: PASSWORD, meta: { role: "athlete", code: a.code, name: a.name, coach_user_id: id.get(a.coach) } }));
-    await db.query("update app_profiles set training = $2, nutrition = $3, tracking = $3 where user_id = $1", [id.get(a.code), a.training, a.nutrition]);
+    await db.query("update app_profiles set training = $2, tracking = $3, nutrition = $4 where user_id = $1", [id.get(a.code), a.training, a.nutrition, !!a.byKim]);
   }
   for (const a of ["LENA", "MILAN"]) await db.query("insert into app_shared_athletes (athlete_user_id, coach_user_id) values ($1, $2)", [id.get(a), id.get("FOOD")]);
 

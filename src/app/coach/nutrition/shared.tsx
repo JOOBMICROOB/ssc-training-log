@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { getAthleteUserId } from "../coachData";
+import { viewDashboard } from "../../../lib/data/athleteData";
+import { getAthleteUserId, NUTRITIONISTS } from "../coachData";
 import { kgText, localIso, parseNum } from "../../../lib/nutrition/calc";
 import type { CoachNutri, Person } from "../../../lib/nutrition/coach";
 import type { AthleteData } from "../../../lib/nutrition/insights";
@@ -15,13 +16,16 @@ export function useCoach(): CoachNutri {
   useSyncExternalStore(c.library.subscribe, c.library.snapshot);
   return c;
 }
-export type View = { client: ClientRow; userId: string; person: Person; side: TrainingSide; data: AthleteData };
+export type View = { client: ClientRow; userId: string; person: Person; side: TrainingSide; data: AthleteData; /** the nutritionist who coaches this athlete, when that isn't me: I follow along, the database refuses my changes (0029) */ by: string | null };
+/** The nutritionist, as the athlete's card says it; without a name just the word. */
+export const nutritionistOf = (athleteId?: string) => (athleteId && viewDashboard(athleteId).nutritionist?.name) || (NUTRITIONISTS.length === 1 ? NUTRITIONISTS[0].name : "") || "the nutritionist";
+export const firstName = (name: string) => (name.startsWith("the ") ? name : name.split(" ")[0]);
 /** One athlete: what they logged and what the coach set, next to their training side. */
 export function viewOf(c: CoachNutri, client: ClientRow): View | null {
   const userId = getAthleteUserId(client.athleteId);
   if (!userId) return null;
   const person = c.person(userId), side = trainingSide(client.athleteId);
-  return { client, userId, person, side, data: { plans: person.plans, totals: person.totals, days: person.days, notes: person.notes, weights: side.weights, info: side.info, classLimit: side.classLimit, className: side.className, meet: side.meet } };
+  return { client, userId, person, side, by: client.nutrition && !c.me.nutritionist ? nutritionistOf(client.athleteId) : null, data: { plans: person.plans, totals: person.totals, days: person.days, notes: person.notes, weights: side.weights, info: side.info, classLimit: side.classLimit, className: side.className, meet: side.meet } };
 }
 export const today = () => localIso();
 export const day = (iso: string, o: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" }) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", o);

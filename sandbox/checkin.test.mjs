@@ -50,7 +50,7 @@ describe("the check-in switch", () => {
     await c.setCheckin(id.get("LENA"), true); await s.pull(); expect(on(s, "LENA")).toBe(true); expect(s.get("nutri_settings", id.get("LENA")).data.favorites).toEqual(favs); s.close();
   });
   it("off: answers and sessions are refused, water still saves, nothing from before is lost", async () => {
-    const c = await coach("HEAD"), d = addDays(today, -1), u = id.get("MILAN"), row = async () => (await api.db.query("select water_ml, checkin from nutri_days where user_id = $1 and date = $2", [u, d])).rows[0];
+    const c = await coach("NUTRI"), d = addDays(today, -1), u = id.get("MILAN"), row = async () => (await api.db.query("select water_ml, checkin from nutri_days where user_id = $1 and date = $2", [u, d])).rows[0];
     let s = await phone("MILAN"); s.setDay(d, { checkin: { mood: 4, supp_note: "All good" } }); await s.push(); const before = (await row()).checkin; expect(before).toMatchObject({ mood: 4, supp_note: "All good" });
     await c.setCheckin(u, false);
     s.setDay(d, { water_ml: 1234, checkin: { mood: 1 } }); await s.sync();

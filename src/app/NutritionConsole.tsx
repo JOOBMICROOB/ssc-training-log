@@ -7,7 +7,6 @@ import { PhotoAsk } from "./coach/PhotoAsk";
 import { staffPhoto } from "../lib/data/staffPhotos";
 import { viewDashboard } from "../lib/data/athleteData";
 import { getClients, setRealAthletes, subscribeCoach } from "./coach/coachData";
-import { ModuleSwitch, useModule } from "./coach/ModuleSwitch";
 import { InstallHint, NetBar } from "./coach/PhoneNav";
 import { usePhone } from "./coach/phone";
 import "./coach/coach-phone.css";
@@ -21,10 +20,11 @@ const NutritionModule = lazy(() => import("./coach/nutrition/NutritionModule"));
 const coachOf = (athleteId: string) => viewDashboard(athleteId).coach?.name ?? "";
 
 /**
- * Read-only console for the nutritionist (Jess). Lists every athlete a coach
- * flagged "nutrition" and shows each one's training program via the normal
- * ProgramPage in read-only mode — she follows along, changes nothing. All
- * writes are blocked server-side too (RLS has no nutritionist write policy).
+ * The console of the nutritionist. With the Nutrition right (0021) it is the Nutrition
+ * module, one place for everything: they set the nutrition of the athletes a coach gave
+ * them, and read their training in the same page. Without that right, or in a database
+ * without the module, only the training is shown. Training is read-only either way: the
+ * database has no write policy for it.
  */
 export function NutritionConsole({ session, rights, onSignOut }: { session: CoachSession; rights?: StaffRights | null; onSignOut: () => void }) {
   const [, force] = useState(0);
@@ -88,19 +88,17 @@ export function NutritionConsole({ session, rights, onSignOut }: { session: Coac
 
   const clients = getClients().filter((c) => c.nutrition);
   const selected = clients.find((c) => c.athleteId === selectedId) ?? clients[0];
-  const [module, setModule] = useModule(!!rights?.nutrition);
-  const switcher = rights?.nutrition ? <ModuleSwitch value={module} onPick={setModule} /> : null;
-  if (module === "nutrition" && ready) {
-    return <Suspense fallback={<div className="cc" />}><NutritionModule onTraining={() => setModule("training")} session={session} rights={rights!} clients={clients} selectedId={selected?.athleteId ?? null} onSelect={setSelectedId} onSync={async () => setRealAthletes(await startNutritionistSync())} onSignOut={onSignOut} switcher={switcher} /></Suspense>;
+  if (rights?.nutrition && ready) {
+    return <Suspense fallback={<div className="cc" />}><NutritionModule session={session} rights={rights} clients={clients} selectedId={selected?.athleteId ?? null} onSelect={setSelectedId} onSync={async () => setRealAthletes(await startNutritionistSync())} onSignOut={onSignOut} photo={photo} onPhoto={pickPhoto}><PhotoAsk have={!!photo} id={session.code} onAdd={pickPhoto} /></NutritionModule></Suspense>;
   }
 
   return (
     <div className="cc">
       <header className="cc-bar">
-        {switcher ?? <div className="cc-brand">
+        <div className="cc-brand">
           <img className="cc-emblem" src="/assets/logo-emblem-white.png" alt="" />
           <span className="cc-brand-txt">Nutrition console</span>
-        </div>}
+        </div>
         <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 12 }}>
           <Avatar src={photo ?? undefined} name={session.name} size={34} />
           <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>

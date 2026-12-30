@@ -25,7 +25,7 @@ export function GuidePanel({ v }: { v: View }) {
     <section className="cc-panel">
       <div className="cn-h"><h2>Guidelines</h2><From who="coach" /></div>
       <p className="cn-say">Calories and macros get a recommended range of 15% either side of the daily targets by themselves.</p>
-      {(Object.keys(TITLE) as Part[]).map((p) => <div key={p} className="cn-guide"><div><b>{TITLE[p]}</b><span className="cc-cell-s n-num">{!ready ? "Loading…" : text(p) || "Not filled in"}</span></div><button className="cc-xbtn" disabled={!ready} aria-label={`Edit ${TITLE[p].toLowerCase()}`} onClick={() => setEdit(p)}>Edit</button></div>)}
+      {(Object.keys(TITLE) as Part[]).map((p) => <div key={p} className="cn-guide"><div><b>{TITLE[p]}</b><span className="cc-cell-s n-num">{!ready ? "Loading…" : text(p) || "Not filled in"}</span></div>{!v.by && <button className="cc-xbtn" disabled={!ready} aria-label={`Edit ${TITLE[p].toLowerCase()}`} onClick={() => setEdit(p)}>Edit</button>}</div>)}
       {edit && (edit === "supplements" ? <SuppEditor v={v} onClose={() => setEdit(null)} /> : <PartEditor v={v} part={edit} onClose={() => setEdit(null)} />)}
     </section>
   );

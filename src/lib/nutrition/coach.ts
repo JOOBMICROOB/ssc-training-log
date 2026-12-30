@@ -38,7 +38,7 @@ export class CoachNutri {
   readonly foods: SharedFoods;
   readonly library: SharedRecipes;
   loaded = false; failed = false;
-  constructor(private sb: Sb, kv: Kv, readonly me: { userId: string; name: string }) { this.foods = new SharedFoods(sb, kv); this.library = new SharedRecipes(sb, kv); }
+  constructor(private sb: Sb, kv: Kv, readonly me: { userId: string; name: string; nutritionist?: boolean }) { this.foods = new SharedFoods(sb, kv); this.library = new SharedRecipes(sb, kv); }
 
   subscribe = (cb: () => void) => { this.subs.add(cb); return () => { this.subs.delete(cb); }; };
   snapshot = () => this.version;
@@ -167,8 +167,10 @@ export class CoachNutri {
     if (!bad) { const who = this.touch(n.user_id, localIso()); who.notes = [...who.notes.filter((x) => x.id !== n.id), ...(n.deleted ? [] : [row])]; this.emit(); }
     return bad;
   }
+  /** What a coach wrote to the nutritionist, not read yet. Only the nutritionist has these. */
+  asks(userId: string): Note[] { return this.me.nutritionist ? this.person(userId).notes.filter((n) => n.kind === "private" && n.author !== this.me.userId && !n.seen_at) : []; }
   async seen(userId: string) {
-    const p = this.person(userId), un = p.notes.filter((n) => n.from_athlete && !n.seen_at), now = new Date().toISOString();
+    const p = this.person(userId), un = [...p.notes.filter((n) => n.from_athlete && !n.seen_at), ...this.asks(userId)], now = new Date().toISOString();
     if (!un.length) return;
     p.notes = p.notes.map((n) => (un.includes(n) ? { ...n, seen_at: now } : n)); this.emit();
     await Promise.all(un.map((n) => Promise.resolve(this.sb.from("nutri_notes").update({ seen_at: now, client_at: Date.now() }).eq("id", n.id)).catch(() => {})));

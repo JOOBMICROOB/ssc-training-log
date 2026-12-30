@@ -8,18 +8,18 @@ import type { Tone } from "../../athlete/nutrition/ui";
 import { Avatar } from "../Avatar";
 import { Icon } from "../Icon";
 import type { ClientRow } from "../coachData";
-import { Tabs, day, today as now, useCoach, viewOf, type View } from "./shared";
+import { firstName, Tabs, day, today as now, useCoach, viewOf, type View } from "./shared";
 
 type Row = View & { plan: Plan | null; flags: Flag[]; r: Report; dots: ("full" | "part" | "none")[]; weight: number | null; pct: number | null };
 type Show = "all" | "look" | "meet";
 /** Who needs a look first. Logging before numbers: an average of two days says nothing. */
-export function Overview({ clients, onOpen }: { clients: ClientRow[]; onOpen: (athleteId: string) => void }) {
+export function Overview({ clients, others = [], onOpen }: { clients: ClientRow[]; /** followed by the nutritionist, without the module */ others?: ClientRow[]; onOpen: (athleteId: string) => void }) {
   const c = useCoach(), today = now(), [days, setDays] = useState<"7" | "28">("7"), [show, setShow] = useState<Show>("all"), v = c.snapshot();
   const rows = useMemo(() => clients.map((cl): Row | null => {
     const it = viewOf(c, cl);
     if (!it) return null;
     const w = avg7(it.data.weights, today), rate = weeklyRate(it.data.weights, today);
-    return { ...it, plan: planOn(it.data.plans, today), flags: flags(it.data, today), r: report(it.data, addDays(today, -+days), addDays(today, -1), today), dots: range(addDays(today, -7), addDays(today, -1)).map((d) => logState(it.data.totals.get(d), targetOn(it.data, d))), weight: w, pct: rate != null && w ? (rate / w) * 100 : null };
+    return { ...it, plan: planOn(it.data.plans, today), flags: [...c.asks(it.userId).slice(-1).map((n) => ({ id: "coach", weight: 92, text: `Note from ${n.author_name.split(" ")[0]}` })), ...flags(it.data, today)], r: report(it.data, addDays(today, -+days), addDays(today, -1), today), dots: range(addDays(today, -7), addDays(today, -1)).map((d) => logState(it.data.totals.get(d), targetOn(it.data, d))), weight: w, pct: rate != null && w ? (rate / w) * 100 : null };
   }).filter((x): x is Row => !!x).sort((a, b) => (b.flags[0]?.weight ?? 0) - (a.flags[0]?.weight ?? 0) || a.client.name.localeCompare(b.client.name)), [c, v, clients, days, today]);
   const look = rows.filter((r) => (r.flags[0]?.weight ?? 0) >= 50), meets = rows.filter((r) => r.data.meet).sort((a, b) => a.data.meet!.date.localeCompare(b.data.meet!.date)), unread = rows.reduce((s, r) => s + r.person.notes.filter((n) => n.from_athlete && !n.seen_at).length, 0);
   const list = show === "look" ? look : show === "meet" ? meets : rows;
@@ -37,11 +37,11 @@ export function Overview({ clients, onOpen }: { clients: ClientRow[]; onOpen: (a
         <Tabs label="Averages over" value={days} options={[["7", "Last 7 days"], ["28", "Last 4 weeks"]]} onPick={setDays} />
       </div>
       {c.failed && <p className="cn-warn" role="alert">The nutrition data couldn't be read. Check your connection and press refresh.</p>}
-      {!c.loaded && !c.failed ? <p className="cc-sub" style={{ marginTop: 26 }}>Loading…</p> : !rows.length ? <div className="cc-panel" style={{ marginTop: 26, maxWidth: 560 }}><div className="cc-side-k">No athletes with Nutrition yet</div><p className="cc-sub">Turn Nutrition on for an athlete: tick Nutrition on their profile in Training, or use Access here.</p></div> : <>
+      {!c.loaded && !c.failed ? <p className="cc-sub" style={{ marginTop: 26 }}>Loading…</p> : !rows.length ? <div className="cc-panel" style={{ marginTop: 26, maxWidth: 560 }}><div className="cc-side-k">No athletes with Nutrition yet</div><p className="cc-sub">Turn Nutrition on for an athlete: the head coach does it under Access.</p></div> : <>
         <div className="cn-row cn-head"><span>Athlete</span><span>Last 7 days</span><span>Calories</span><span>Protein</span><span className="cn-wide">Water</span><span>Weight</span><span>Worth a look</span></div>
         {list.map((r) => (
           <div key={r.client.athleteId} className="cn-row cn-item" role="button" tabIndex={0} aria-label={`Open ${r.client.name}`} onClick={() => onOpen(r.client.athleteId)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(r.client.athleteId); } }}>
-            <div className="cc-person"><Avatar src={r.client.avatar} name={r.client.name} size={42} /><div><b>{r.client.name}</b><span className="cc-cell-s">{r.plan ? phaseLabel(r.plan.phase) : "No plan"}{r.data.meet ? `, ${r.data.meet.name}, ${meetCountdown(r.data.meet, today)}` : ""}</span></div></div>
+            <div className="cc-person"><Avatar src={r.client.avatar} name={r.client.name} size={42} /><div><b>{r.client.name}</b><span className="cc-cell-s">{r.plan ? phaseLabel(r.plan.phase) : "No plan"}{r.by ? `, with ${firstName(r.by)}` : ""}{r.data.meet ? `, ${r.data.meet.name}, ${meetCountdown(r.data.meet, today)}` : ""}</span></div></div>
             <div><span className="cn-dots" role="img" aria-label={`${r.dots.filter((d) => d === "full").length} of 7 days logged`}>{r.dots.map((d, i) => <i key={i} className={d} title={`${day(addDays(today, i - 7), { weekday: "short", day: "numeric", month: "short" })}: ${d === "full" ? "logged" : d === "part" ? "half logged" : "nothing"}`} />)}</span><span className="cc-cell-s">{r.dots.filter((d) => d === "full").length} of 7 logged</span></div>
             <Cell tone="green" part={r.r.kcal != null && r.r.target ? r.r.kcal / r.r.target.kcal : null} u="kcal" v={r.r.kcal == null ? null : kcalText(r.r.kcal)} s={r.r.kcal == null ? "Too little logged" : r.r.target ? `of ${kcalText(r.r.target.kcal)}, on target ${r.r.kcalHit}/${r.r.withTarget}` : "No target"} />
             <Cell tone="blue" part={r.r.protein != null && r.r.target?.protein ? r.r.protein / r.r.target.protein : null} u="protein" v={r.r.protein == null ? null : `${Math.round(r.r.protein)} g`} s={r.r.protein == null ? "" : r.r.target ? `of ${Math.round(r.r.target.protein)} g, reached ${r.r.proteinHit}/${r.r.withTarget}` : ""} />
@@ -52,6 +52,7 @@ export function Overview({ clients, onOpen }: { clients: ClientRow[]; onOpen: (a
         ))}
         {!list.length && <p className="cc-sub" style={{ marginTop: 22 }}>{show === "look" ? "Nobody needs a look right now." : "Nobody with Nutrition is in for a meet."}</p>}
       </>}
+      {others.length > 0 && <section className="cn-others"><h2>Training only</h2><p className="cc-cell-s">They don't log food in the app yet. The head coach turns that on under Access.</p><div className="cc-chips">{others.map((x) => <button key={x.athleteId} className="cc-chip" onClick={() => onOpen(x.athleteId)}>{x.name}</button>)}</div></section>}
     </div>
   );
 }

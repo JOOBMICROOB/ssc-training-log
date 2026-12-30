@@ -31,7 +31,7 @@ describe("the coach's overview", () => {
     const has = async (c) => { expect(await c.load()).toBe(true); return ["LENA", "MILAN", "TESS", "OSCAR", "NOOR", "YUNA"].filter((a) => c.person(id.get(a)).totals.size); };
     expect(await has(await coach("HEAD"))).toEqual(["LENA", "MILAN", "OSCAR"]);
     expect(await has(await coach("FOOD"))).toEqual(["LENA", "MILAN"]);
-    expect(await has(await coach("NUTRI"))).toEqual(["LENA", "MILAN", "OSCAR", "YUNA"]);
+    expect(await has(await coach("NUTRI"))).toEqual(["MILAN", "YUNA"]);
     expect(await has(await coach("TRAIN"))).toEqual([]);
   });
   it("never reads diary lines for the overview, and does not ask twice", async () => {

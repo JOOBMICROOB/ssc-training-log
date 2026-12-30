@@ -180,7 +180,7 @@ export async function startNutritionistSync(): Promise<CoachAthlete[]> {
   return list;
 }
 
-/** Coach ticks/unticks whether an athlete also does nutrition (routed through RLS). */
+/** Give an athlete to the nutritionist or take them back: from then on only the nutritionist changes their nutrition (0029). */
 export async function setAthleteNutrition(athleteUserId: string, val: boolean): Promise<{ ok: boolean; error?: string }> {
   const sb = coachSupabase as unknown as { rpc: (fn: string, args: Record<string, unknown>) => Promise<{ error: { message?: string } | null }> };
   const { error } = await sb.rpc("app_set_nutrition", { athlete: athleteUserId, val });

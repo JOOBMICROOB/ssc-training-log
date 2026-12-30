@@ -39,9 +39,9 @@ export async function loadStaffRights(userId: string): Promise<StaffRights | nul
   const { data, error } = await staff.from("app_profiles").select("training,nutrition_coach,admin").eq("user_id", userId).maybeSingle();
   return error || !data ? null : { training: data.training !== false, nutrition: !!data.nutrition_coach, admin: !!data.admin };
 }
-export type Account = { user_id: string; role: "athlete" | "coach" | "nutritionist"; code: string; name: string; coach_user_id: string | null; training: boolean; tracking: boolean; nutrition_coach: boolean; admin: boolean };
+export type Account = { user_id: string; role: "athlete" | "coach" | "nutritionist"; code: string; name: string; coach_user_id: string | null; training: boolean; tracking: boolean; /** coached by the nutritionist */ nutrition: boolean; nutrition_coach: boolean; admin: boolean };
 export async function listAccounts(): Promise<Account[]> {
-  const { data } = await staff.from("app_profiles").select("user_id,role,code,name,coach_user_id,training,tracking,nutrition_coach,admin");
+  const { data } = await staff.from("app_profiles").select("user_id,role,code,name,coach_user_id,training,tracking,nutrition,nutrition_coach,admin");
   return ((data ?? []) as unknown as Account[]).sort((a, b) => (a.name ?? "").localeCompare(b.name ?? ""));
 }
 export async function setAccess(target: string, what: "training" | "tracking" | "nutrition_coach", val: boolean): Promise<string | null> {

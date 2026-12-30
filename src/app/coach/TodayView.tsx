@@ -79,8 +79,9 @@ export function TodayView({ mine, head, myCoach, onOpenProgram, onOpenAthlete, o
 
   const today = localIso(new Date());
   const items = todayItems(mine, head, myCoach);
-  const here = items.filter((i) => !gone.has(i.key)), total = here.filter((i) => shows(i, "all", "")).length;
-  const list = here.filter((i) => shows(i, kind, who)), heavy = here.filter((i) => i.kind === "heavy").sort((a, b) => a.c.name.localeCompare(b.c.name));
+  const here = items.filter((i) => !gone.has(i.key)), ofWho = here.filter((i) => !who || i.who === who);
+  const list = here.filter((i) => shows(i, kind, who)), heavy = ofWho.filter((i) => i.kind === "heavy").sort((a, b) => a.c.name.localeCompare(b.c.name));
+  const all = kind === "all" ? ofWho : list; // what "Clear all" takes: on All really everything, the heavy week beside it too
   const people = [...new Map(here.map((i) => [i.who, i.c.name])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
   if (who && !people.some(([id]) => id === who)) { const c = items.find((i) => i.who === who)?.c; people.push([who, c?.name ?? "Nobody"]); }
   const rank = (i: Item) => (i.kind === "week" ? i.c.rank : i.kind === "quiet" || i.kind === "order" ? i.at : -i.at); // what waits longest first, news newest first
@@ -94,12 +95,12 @@ export function TodayView({ mine, head, myCoach, onOpenProgram, onOpenAthlete, o
       <InstallHint />
       <div className="cc-td-head">
         <h1>Today</h1>
-        <p className="cc-td-date">{new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }).replace(",", "")}{total > 0 && <>, <b>{total} to look at</b></>}</p>
+        <p className="cc-td-date">{new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }).replace(",", "")}{here.length > 0 && <>, <b>{here.length} to look at</b></>}</p>
       </div>
       <TeamBoard onOpen={(c) => (c.owned || c.shared ? onOpenProgram : onOpenAthlete)(c.athleteId)} onSeeCoach={onSeeCoach} />
       <div className="cc-td-bar">
         <div className="cc-chips" role="group" aria-label="Show">
-          <button type="button" className="cc-chip" aria-current={kind === "all"} onClick={() => setKind("all")}>All<span>{here.filter((i) => shows(i, "all", who)).length}</span></button>
+          <button type="button" className="cc-chip" aria-current={kind === "all"} onClick={() => setKind("all")}>All<span>{ofWho.length}</span></button>
           {KINDS.map((k) => ({ ...k, n: here.filter((i) => shows(i, k.kind, who)).length })).filter((k) => k.n || kind === k.kind).map((k) => (
             <button type="button" key={k.kind} className="cc-chip" aria-current={kind === k.kind} onClick={() => setKind(k.kind)}>{k.short}<span>{k.n}</span></button>
           ))}
@@ -107,7 +108,7 @@ export function TodayView({ mine, head, myCoach, onOpenProgram, onOpenAthlete, o
         <div className="cc-td-tools">
           <select className="cc-sel" aria-label="Athlete" value={who} onChange={(e) => setWho(e.target.value)}><option value="">Everyone</option>{people.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>
           <select className="cc-sel" aria-label="Order" value={order} onChange={(e) => pickOrder(e.target.value as Order)}><option value="topic">By topic</option><option value="new">Newest</option><option value="old">Oldest</option></select>
-          <button type="button" className="cc-mini" disabled={!list.length} onClick={() => clear(list)}>Clear all{list.length > 0 && ` ${list.length}`}</button>
+          <button type="button" className="cc-mini" disabled={!all.length} onClick={() => clear(all)}>Clear all{all.length > 0 && ` ${all.length}`}</button>
         </div>
       </div>
       <div className="cc-td-grid">
