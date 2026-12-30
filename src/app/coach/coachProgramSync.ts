@@ -24,6 +24,7 @@ import {
   LEGACY_PROG_PREFIX, type Program,
 } from "./coachProgram";
 import { viewDashboard } from "../../lib/data/athleteData";
+import { keepRows, keptRows, rowsOpen } from "../../lib/data/rowCache";
 
 /** How many weeks in a program actually hold training (a day with exercises or cardio). */
 const trainingWeeks = (p: Program): number =>
@@ -46,7 +47,7 @@ type CoachData = Record<string, unknown> & {
 
 const untyped = coachSupabase as unknown as {
   from: (t: string) => {
-    select: (c: string) => { eq: (col: string, v: string) => { maybeSingle: () => Promise<{ data: { data?: CoachData } | null; error: unknown }> } };
+    select: (c: string) => { eq: (col: string, v: string) => { maybeSingle: () => Promise<{ data: { data?: CoachData; updated_at?: string } | null; error: unknown }> } };
     upsert: (v: unknown, o?: unknown) => Promise<{ error: unknown }>;
   };
 };
@@ -100,6 +101,19 @@ function clearPending(aid: string, updatedAt: string) {
   if (!cur || cur.updatedAt <= updatedAt) removeKey(pendKey(aid));
 }
 
+/** The row to LOOK at: from this computer when nothing changed since. To write, always `readCoachRow` (the cloud itself). */
+async function lookAtCoachRow(): Promise<CoachData | null> {
+  const id = coachUserId;
+  if (!id || !rowsOpen()) return readCoachRow();
+  const [kept, moment] = await Promise.all([keptRows([id]), untyped.from("app_state").select("updated_at").eq("user_id", id).maybeSingle()]);
+  if (moment.error) throw moment.error;
+  const k = kept.get(id);
+  if (k && k.at === moment.data?.updated_at) return JSON.parse(k.json) as CoachData;
+  const { data, error } = await untyped.from("app_state").select("updated_at,data").eq("user_id", id).maybeSingle();
+  if (error) throw error;
+  if (data?.data && data.updated_at) keepRows(new Map([[id, { at: data.updated_at, json: JSON.stringify(data.data) }]]));
+  return data?.data ?? {};
+}
 export async function readCoachRow(): Promise<CoachData | null> {
   if (!coachUserId) return null;
   const { data, error } = await untyped.from("app_state").select("data").eq("user_id", coachUserId).maybeSingle();
@@ -137,7 +151,7 @@ const sameProgram = (a: Program | undefined, b: Program | undefined) => !!a && !
  * Keep the coach's row lean: drop backup / parked copies that are identical to the
  * current program (nothing to restore) and empty backups. Writes only if it shrank.
  */
-async function compactRow(): Promise<void> {
+async function compactRow(cur: CoachData): Promise<void> {
   let changed = false;
   const shrink = (cur: CoachData): CoachData => {
     changed = false;
@@ -159,8 +173,6 @@ async function compactRow(): Promise<void> {
     return { ...cur, coachProgramsBackups: backups, coachProgramsConflicts: conflicts };
   };
   try {
-    const cur = await readCoachRow();
-    if (!cur) return;
     shrink(cur);
     if (changed) await writeCoachRow(shrink);
   } catch {
@@ -201,7 +213,7 @@ export async function pullCoachPrograms(): Promise<void> {
   if (!coachUserId) return;
   let base: CoachData;
   try {
-    base = (await readCoachRow()) ?? {};
+    base = (await lookAtCoachRow()) ?? {};
   } catch {
     // Offline / auth hiccup: run on whatever this device still has (old per-device
     // copies + unsent edits). Nothing is deleted; these are NOT cloud-based, so
@@ -240,8 +252,10 @@ export async function pullCoachPrograms(): Promise<void> {
 
   if (!migrationTried) {
     migrationTried = true;
+    const old = Object.keys(tsBefore).length > 0;
     await migrateLegacy(base, tsBefore);
-    await compactRow();
+    if (old) { const now = await readCoachRow().catch(() => null); if (now) await compactRow(now); }
+    else void compactRow(base); // only tidying up: nobody waits for it
   }
   // An old per-device copy that couldn't be moved yet (still on disk) for an athlete
   // the cloud has nothing for: show it rather than a stale seed.
@@ -418,21 +432,24 @@ const lastWeekStart = (p: Program): string =>
  */
 export async function repairProgramsFromPublished(athleteIds: string[]): Promise<string[]> {
   if (!coachUserId || !cloudLoaded) return [];
-  let base: CoachData;
-  try { base = (await readCoachRow()) ?? {}; } catch { return []; }
   const legacy = readPrefixed<Program>(LEGACY_PROG_PREFIX);
   const fixes: Record<string, Program> = {};
-  for (const aid of athleteIds) {
-    if (touched.has(aid)) continue;
+  const short = athleteIds.flatMap((aid) => {
+    if (touched.has(aid)) return [];
     const pub = viewDashboard(aid).publishedWeeks ?? {};
     const latest = Object.keys(pub)
       .filter((k) => (pub[k]?.week ?? []).some((d) => d && !d.rest && (d.exercises?.length ?? 0) > 0))
       .sort()
       .at(-1);
-    if (!latest) continue;
+    if (!latest) return [];
     const held = loadProgram(aid); // exactly what the builder / viewer show
-    if (coversWeek(held, latest)) continue;
-
+    return coversWeek(held, latest) ? [] : [{ aid, latest, held }];
+  });
+  if (!short.length) return []; // nearly always: then the row, with every program in it, isn't read again
+  let base: CoachData;
+  try { base = (await readCoachRow()) ?? {}; } catch { return []; }
+  for (const { aid, latest, held } of short) {
+    if (touched.has(aid)) continue;
     const cands: Entry[] = [];
     for (const b of Object.values(base.coachProgramsBackups ?? {})) {
       if (b?.local?.[aid]) cands.push(b.local[aid]);

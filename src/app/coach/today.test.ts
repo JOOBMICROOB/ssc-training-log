@@ -127,7 +127,7 @@ it("other coaches' athletes: only what changed is read again, and one bad part d
   cloud.breaks = ""; cloud.asked = [];
   cloud.rows[1].updated_at = "2";
   await hydrateAthletesReadonly(list);
-  expect(cloud.asked).toEqual(["moments u1,u2,u3,u4,u5,u6", "rows u2,u5,u6"]);
+  expect(cloud.asked).toEqual(["moments u1,u2,u3,u4,u5,u6", "rows u2,u6"]);
   expect(teamRead.failed).toBe(false);
 });
 

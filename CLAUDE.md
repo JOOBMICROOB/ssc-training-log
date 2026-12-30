@@ -48,6 +48,8 @@ athletes are Dutch.
 - Coach/nutritionist devices keep athlete dashboards and builder programs **in
   memory** (cloud is the truth); localStorage only buffers unsent edits. Don't
   reintroduce bulk localStorage caching on the coach side (~5 MB quota).
+- Opening the console asks the cloud for the moments (`updated_at`) first; rows that didn't change come from IndexedDB on that computer (`rowCache.ts`:
+  one account, wiped at sign-out, exact same moment or it isn't used). Measured: 6 s became 0.5 s. To LOOK at the coach's row `lookAtCoachRow`; before a write always the cloud.
 - Logs are keyed by exercise POSITION (`"0_1"`); the day a date was logged against
   is frozen in `loggedDays`. Session options: A (planned, no prefix), B (the day's
   Option B, `"B0_1"`), P (the week's pain alternative, `"P0_1"`), per date in

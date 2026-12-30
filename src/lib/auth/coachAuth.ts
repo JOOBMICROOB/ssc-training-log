@@ -2,7 +2,8 @@ import { stopPrivate, archivedSince } from "../../app/coach/coachPrivate";
 import { readCoachRow, writeCoachRow } from "../../app/coach/coachProgramSync";
 import { createClient } from "@supabase/supabase-js";
 import { coachSupabase } from "../supabase";
-import { hydrateAthletes, hydrateAthletesReadonly, hydrateShared, stopSync, enableCoachSync } from "../data/athleteData";
+import { hydrateAthletes, hydrateAthletesReadonly, hydrateShared, stopSync, enableCoachSync, isLoaded, viewDashboard } from "../data/athleteData";
+import { onlyRows, wipeRows } from "../data/rowCache";
 
 /**
  * Coach-side auth + roster sync for the console.
@@ -135,6 +136,7 @@ export async function startCoachSync(coachUserId: string): Promise<CoachAthlete[
   const active = editable.filter((a) => archivedSince(a.athleteId) === undefined);
   const resting = editable.filter((a) => !active.includes(a)).map((a) => ({ ...a, aside: true }));
   // Nobody waits for the other coaches' athletes: they come in while the console is already open.
+  void onlyRows([coachUserId, ...list.map((a) => a.userId)]);
   void hydrateAthletesReadonly([...others, ...resting].map((a) => ({ ...a, since: archivedSince(a.athleteId) })));
   await Promise.all([
     hydrateAthletes(active),
@@ -154,6 +156,7 @@ export async function startNutritionCoachSync(coachUserId: string): Promise<Coac
   const list = profs
     .filter((r) => (r as Record<string, unknown>).tracking && (r.coach_user_id === coachUserId || sharedIds.has(r.user_id)))
     .map((r): CoachAthlete => ({ athleteId: r.code, userId: r.user_id, name: r.name, ownerId: r.coach_user_id ?? null, owned: r.coach_user_id === coachUserId, shared: sharedIds.has(r.user_id), nutrition: !!(r as Record<string, unknown>).nutrition, tracking: true }));
+  void onlyRows([coachUserId, ...list.map((a) => a.userId)]);
   await hydrateAthletesReadonly(list);
   return list;
 }
@@ -176,6 +179,7 @@ export async function startNutritionistSync(): Promise<CoachAthlete[]> {
     nutrition: true,
     tracking: !!(r as Record<string, unknown>).tracking,
   }));
+  void onlyRows(list.map((a) => a.userId));
   await Promise.all([hydrateAthletesReadonly(list), hydrateShared(false)]); // shared: the photos of the coaches
   return list;
 }
@@ -209,10 +213,16 @@ export async function getNutritionistPhoto(): Promise<string | null> {
   return typeof photo === "string" ? photo : null;
 }
 
-/** Push Jess's current name + photo onto every athlete she follows. */
-export async function stampNutritionist(photo: string | null): Promise<void> {
+/**
+ * Push the nutritionist's current name + photo onto every athlete they follow. It writes the whole row of each of them (and
+ * so sends it to every coach who follows along), so with the list given only when something really changed.
+ */
+export async function stampNutritionist(photo: string | null, followed?: CoachAthlete[]): Promise<void> {
+  const KEY = "ssc.nutritionist.card", now = followed && JSON.stringify([photo?.length ?? 0, photo?.slice(-60) ?? "", followed.map((a) => a.userId).sort()]);
   try {
-    await stateSb().rpc("app_stamp_nutritionist", { photo });
+    if (followed && localStorage.getItem(KEY) === now && followed.every((a) => !isLoaded(a.athleteId) || (viewDashboard(a.athleteId).nutritionist?.photo ?? null) === photo)) return;
+    const { error } = await stateSb().rpc("app_stamp_nutritionist", { photo });
+    if (now && !error) localStorage.setItem(KEY, now);
   } catch {
     /* RPC not deployed yet — card just stays "Coming soon" until 0019 is run */
   }
@@ -281,6 +291,7 @@ export async function sharesForAthlete(athleteUserId: string): Promise<string[]>
 export async function signOutCoach(): Promise<void> {
   await stopPrivate(); // while still signed in
   stopSync();
+  await wipeRows();
   await coachSupabase.auth.signOut().catch(() => {});
 }
 
@@ -342,9 +353,9 @@ const BROADCASTS: { id: string; until: string; title: string; body: string }[] =
 let broadcastsRunning = false;
 export type BroadcastResult = { title: string; sent: number; off: number; failed: number };
 export async function sendBroadcastsOnce(ownedCodes: string[]): Promise<BroadcastResult[]> {
-  if (broadcastsRunning || !ownedCodes.length) return [];
-  broadcastsRunning = true; // roster re-syncs (focus etc.) must not race a second send
   const today = new Date().toISOString().slice(0, 10);
+  if (broadcastsRunning || !ownedCodes.length || !BROADCASTS.some((b) => today <= b.until)) return []; // nothing to send: the row with every program isn't read for it
+  broadcastsRunning = true; // roster re-syncs (focus etc.) must not race a second send
   const dueOf = (sent: string[] | undefined) => BROADCASTS.filter((b) => today <= b.until && !(sent ?? []).includes(b.id));
   try {
     const row = await readCoachRow();

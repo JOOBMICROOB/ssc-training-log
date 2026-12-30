@@ -39,6 +39,7 @@ import { addSeason, CALENDAR_2027, meetAhead, meetIsOver, type Meet, officialNam
 import { epleyE1rm } from "../calc/epley";
 import { DONE_FROM, walkStreak, type Streak, type StreakDay } from "../calc/streak";
 import { mergeBlockNotes, type BlockNote } from "../program/blockNotes";
+import { readRows, type ReadRows } from "./rowCache";
 import { mergeGyms, liveGyms, mainGymId, isGymSpecific, type Gym, type GymState, type GymType } from "../program/gyms";
 
 /**
@@ -244,9 +245,12 @@ const inMemory = (athleteId: string) => staffMode && athleteId !== ownAthleteId;
 function readDash(athleteId: string): string | null {
   return inMemory(athleteId) ? memDash.get(athleteId) ?? null : localStorage.getItem(key(athleteId));
 }
+// Which version of the cloud a copy in memory is, to the letter. Any change here, an own edit too, makes it unknown again.
+const heldAt = new Map<string, string>();
 /** Throws like localStorage.setItem would (callers already guard it). */
-function writeDash(athleteId: string, data: unknown) {
-  const json = JSON.stringify(data);
+function writeDash(athleteId: string, data: unknown) { writeDashText(athleteId, JSON.stringify(data)); }
+function writeDashText(athleteId: string, json: string) {
+  heldAt.delete(athleteId);
   if (inMemory(athleteId)) memDash.set(athleteId, json);
   else localStorage.setItem(key(athleteId), json);
 }
@@ -1941,7 +1945,10 @@ async function hydrateTarget(athleteId: string, userId: string, seedIfEmpty: boo
     await sb.from("app_state").upsert({ user_id: userId, data: getDashboard(athleteId) }, { onConflict: "user_id" });
   }
 
-  if (keepChannel) return;
+  if (!keepChannel) followRow(athleteId, userId, seedIfEmpty, raw);
+}
+/** Changes in this athlete's row come in by themselves from now on. */
+function followRow(athleteId: string, userId: string, seedIfEmpty: boolean, raw: RawClient) {
   const channel = raw
     .channel(`app_state:${userId}`)
     .on(
@@ -1986,18 +1993,39 @@ export async function hydrateFromServer(athleteId: string): Promise<void> {
 
 /** Coach-side: connect each of the coach's athletes' rows (read + live). */
 export async function hydrateAthletes(list: { athleteId: string; userId: string }[]): Promise<void> {
-  // A few at a time — firing every athlete's query + live channel at once spikes the
-  // database (and a resync must not hammer it).
-  const queue = [...list];
-  const worker = async () => {
-    for (let a = queue.shift(); a; a = queue.shift()) await hydrateTarget(a.athleteId, a.userId, false, coachRaw).catch(() => {});
-  };
-  await Promise.all(Array.from({ length: Math.min(4, queue.length) }, worker));
+  if (!list.length) return;
+  const raw = coachRaw, byUser = new Map(list.map((a) => [a.userId, a.athleteId]));
+  for (const { athleteId, userId } of list) {
+    const old = syncTargets[athleteId], same = old?.userId === userId && old.raw === raw;
+    if (!same) old?.channel?.unsubscribe();
+    syncTargets[athleteId] = { userId, channel: same ? old!.channel : null, raw };
+  }
+  try {
+    await readRows(rowsOf, [...byUser.keys()], {
+      lanes: 3,
+      held: (u) => heldHere(byUser.get(u)!),
+      row: (u, json, at) => {
+        const id = byUser.get(u)!;
+        // The coach takes the cloud as it is; an edit that didn't get through yet stays on top of it.
+        try { if (pendingPush.has(id)) writeDash(id, mergeDashboard(JSON.parse(json) as DashboardData, getDashboard(id))); else { writeDashText(id, json); heldAt.set(id, at); } } catch { /* storage full/unavailable */ }
+      },
+      some: () => listeners.forEach((cb) => cb()),
+    });
+  } catch (e) { console.warn("[sync] athletes not read", e); }
+  // Following along live starts a few at a time: ~40 at once is a peak for the database. Nobody waits for it.
+  void (async () => {
+    for (const [i, { athleteId, userId }] of list.entries()) {
+      if (i && i % 4 === 0) await new Promise((r) => setTimeout(r, 80));
+      const t = syncTargets[athleteId];
+      if (t && t.userId === userId && t.raw === raw && !t.channel) followRow(athleteId, userId, false, raw);
+    }
+  })();
 }
+const rowsOf: ReadRows = (cols, ids) => (coachRaw as unknown as { from: (t: string) => { select: (c: string) => { in: (col: string, v: string[]) => ReturnType<ReadRows> } } }).from("app_state").select(cols).in("user_id", ids);
+const heldHere = (athleteId: string) => (isLoaded(athleteId) ? heldAt.get(athleteId) : undefined);
 
 /** How the last reading of the other coaches' athletes went: who the database gave nothing for, and whether it failed. */
 export const teamRead = { asked: 0, got: 0, failed: false };
-const readAt = new Map<string, string>(); // user → the version this device holds
 /** Is there really a dashboard of this athlete here, or only an empty one to fill the screen? */
 export const isLoaded = (athleteId: string): boolean => !!readDash(athleteId);
 
@@ -2005,34 +2033,21 @@ export const isLoaded = (athleteId: string): boolean => !!readDash(athleteId);
  * Coach-side, READ-ONLY: pull other coaches' athletes' state once (no live
  * channel) so the Team + Clients pages can show everyone's scores. These rows are
  * never edited here (RLS blocks writes to non-owned athletes anyway).
- * First only the moments of the last change, then the rows that changed, a few at a time: all of them in one
- * question (some 10 MB) can run into the database's time limit, and then nobody came in.
+ * First only the moments of the last change, then the rows that changed (`readRows`).
  */
 export async function hydrateAthletesReadonly(list: { athleteId: string; userId: string; /** archived at (ms): only read when something changed after that */ since?: number; /** not one of the other coaches' */ aside?: boolean }[]): Promise<void> {
   const team = new Set(list.filter((a) => !a.aside).map((a) => a.userId));
   if (team.size || !list.length) Object.assign(teamRead, { asked: team.size, got: 0, failed: false });
   if (!list.length) return;
-  type Rows = { data: { user_id: string; updated_at: string; data?: DashboardData }[] | null; error: unknown };
-  const read = (cols: string, ids: string[]) => (coachRaw as unknown as { from: (t: string) => { select: (c: string) => { in: (col: string, v: string[]) => PromiseLike<Rows> } } }).from("app_state").select(cols).in("user_id", ids);
   const byUser = new Map(list.map((a) => [a.userId, a.athleteId])), since = new Map(list.map((a) => [a.userId, a.since ?? -1]));
   try {
-    const { data: moments, error } = await read("user_id,updated_at", [...byUser.keys()]);
-    if (error) throw error;
-    if (team.size) teamRead.got = (moments ?? []).filter((r) => team.has(r.user_id)).length;
-    const todo = (moments ?? []).filter((r) => Date.parse(r.updated_at) > since.get(r.user_id)! && (readAt.get(r.user_id) !== r.updated_at || !isLoaded(byUser.get(r.user_id)!))).map((r) => r.user_id);
-    const parts = Array.from({ length: Math.ceil(todo.length / 4) }, (_, i) => todo.slice(i * 4, i * 4 + 4));
-    const worker = async () => {
-      for (let ids = parts.shift(); ids; ids = parts.shift()) {
-        const { data, error } = await read("user_id,updated_at,data", ids);
-        if (error) { if (team.size) teamRead.failed = true; console.warn("[sync] team not read", error); continue; }
-        for (const row of data ?? []) {
-          if (!row.data) continue;
-          try { writeDash(byUser.get(row.user_id)!, row.data); readAt.set(row.user_id, row.updated_at); } catch { /* storage full/unavailable */ }
-        }
-        listeners.forEach((cb) => cb());
-      }
-    };
-    await Promise.all([worker(), worker()]);
+    const { found, failed } = await readRows(rowsOf, [...byUser.keys()], {
+      held: (u) => heldHere(byUser.get(u)!),
+      want: (u, at) => Date.parse(at) > since.get(u)!,
+      row: (u, json, at) => { const id = byUser.get(u)!; try { writeDashText(id, json); heldAt.set(id, at); } catch { /* storage full/unavailable */ } },
+      some: () => listeners.forEach((cb) => cb()),
+    });
+    if (team.size) Object.assign(teamRead, { got: found.filter((u) => team.has(u)).length, failed });
   } catch (e) {
     if (team.size) teamRead.failed = true;
     console.warn("[sync] team not read", e);
@@ -2049,7 +2064,7 @@ export function releaseAthlete(athleteId: string) {
 
 /** Drop all cloud connections (on sign-out). */
 export function stopSync() {
-  readAt.clear();
+  heldAt.clear();
   for (const id of Object.keys(syncTargets)) {
     syncTargets[id].channel?.unsubscribe();
     delete syncTargets[id];

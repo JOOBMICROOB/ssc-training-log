@@ -44,6 +44,7 @@ import {
 import { showToast } from "./athlete/toast";
 import { openStaffSession, signInCoach, signOutCoach, startCoachSync, startNutritionCoachSync, listCoaches, listNutritionists, sendBroadcastsOnce, type CoachSession, type CoachAthlete } from "../lib/auth/coachAuth";
 import { NutritionConsole } from "./NutritionConsole";
+import { openRows, wipeRows } from "../lib/data/rowCache";
 import { loadStaffRights, type StaffRights } from "../lib/nutrition/access";
 import { ModuleSwitch, useModule } from "./coach/ModuleSwitch";
 import { freshenPrivate, startPrivate, syncPrivate } from "./coach/coachPrivate";
@@ -127,6 +128,7 @@ export function CoachConsole() {
     const early = coachSupabase.auth.getSession().then(async ({ data }) => { const id = data.session?.user.id; return id ? { id, rights: await loadStaffRights(id) } : null; }).catch(() => null);
     const answer = await withTimeout(openStaffSession(), SESSION_TIMEOUT_MS), s = answer === undefined ? "unreachable" : answer;
     if (s === "unreachable") { setSession(s); return; }
+    if (s) await openRows(s.userId); // what this computer read last time: only what changed is read again
     let repair: (() => void) | null = null;
     const may = s ? (await withTimeout(early.then((e) => (e?.id === s.userId && e.rights ? e.rights : loadStaffRights(s.userId))), LOAD_TIMEOUT_MS)) ?? null : null;
     setRights(may);
@@ -160,7 +162,7 @@ export function CoachConsole() {
     return () => window.removeEventListener("online", again);
   }, [session]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    const { data } = coachSupabase.auth.onAuthStateChange((event) => { if (event === "SIGNED_OUT") setSession((s) => (s && typeof s === "object" ? null : s)); });
+    const { data } = coachSupabase.auth.onAuthStateChange((event) => { if (event !== "SIGNED_OUT") return; void wipeRows(); setSession((s) => (s && typeof s === "object" ? null : s)); });
     return () => data.subscription.unsubscribe();
   }, []);
 

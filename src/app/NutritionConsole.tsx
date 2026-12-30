@@ -73,7 +73,7 @@ export function NutritionConsole({ session, rights, onSignOut }: { session: Coac
       setRealAthletes(list);
       setPhoto(p);
       setReady(true);
-      void stampNutritionist(p); // refresh the card on every athlete (incl. newly flagged)
+      void stampNutritionist(p, list); // refresh the card on every athlete (incl. newly flagged)
     };
     void sync();
     const onVis = () => { if (document.visibilityState === "visible") void sync(); };

@@ -8,7 +8,7 @@ vi.mock("../supabase", () => {
   const client = {
     channel: () => channel,
     from: () => ({
-      select: () => ({ eq: () => ({ maybeSingle: async () => (cloud.reads ? { data: structuredClone(cloud.row), error: null } : { data: null, error: lost }) }) }),
+      select: () => ({ in: async () => (cloud.reads ? { data: [{ user_id: "u1", updated_at: String(cloud.wrote), ...structuredClone(cloud.row) }], error: null } : { data: null, error: lost }), eq: () => ({ maybeSingle: async () => (cloud.reads ? { data: structuredClone(cloud.row), error: null } : { data: null, error: lost }) }) }),
       upsert: async (v: { data: Record<string, unknown> }) => { if (!cloud.writes) return { error: lost }; cloud.wrote++; cloud.row = { data: structuredClone(v.data) }; return { error: null }; },
     }),
   };
