@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { amountText, itemNutrients, kcalText, fineText, foodItem, quickAmounts } from "../../../lib/nutrition/calc";
 import { eanProblem } from "../../../lib/nutrition/ean";
 import { emptyFood, findDouble, foodErrors, foodWarnings, type FoodDraft } from "../../../lib/nutrition/foods";
+import { isLookedUp } from "../../../lib/nutrition/catalog";
 import type { Food, Item, MealSlot } from "../../../lib/nutrition/types";
 import { useNutri } from "./state";
 import { I, Num, Sheet, SheetHead, Verified } from "./ui";
@@ -20,6 +21,7 @@ export function AmountSheet({ item, title, cta, meals, meal, onMeal, onSave, onD
   const food = item.food_id ? foods.get(item.food_id) ?? store.get("nutri_foods", item.food_id) : undefined;
   const [amount, setAmount] = useState<number | null>(+item.amount), [img, setImg] = useState<string | null>(food?.image ?? null);
   useEffect(() => { if (food && !food.owner && !food.image) void foods.image(food.id).then((x) => x && setImg(x)); }, [food?.id]);
+  const [learned, setLearned] = useState(false); useEffect(() => { let on = true; void foods.catalog.learned.get(item.food_id ?? "")?.then((x) => on && setLearned(x)); return () => { on = false; }; }, [item.food_id]);
   const n = itemNutrients(item, amount ?? 0), ok = amount != null && amount > 0 && amount <= 20000;
   const quick = quickAmounts(item, food); // two at most: any other amount is typed
   const fav = !!item.food_id && (settings.favorites ?? []).includes(item.food_id);
@@ -28,6 +30,7 @@ export function AmountSheet({ item, title, cta, meals, meal, onMeal, onSave, onD
     <Sheet label={item.name} onClose={onClose}>{(close) => <>
       <SheetHead title={title ?? item.name} sub={<>{title ? item.name : item.brand || (item.recipe_id ? "Recipe" : "")}<TestTag f={food} /><Verified f={food} text /></>} onClose={() => close()} extra={item.food_id ? <button className="n-round" aria-label="Favourite" aria-pressed={fav} style={fav ? { color: "var(--c-coral)" } : undefined} onClick={star}><I n="care" cls={fav ? "nu-full-ic" : ""} /></button> : undefined} />
       {img && <img src={img} alt="" style={{ width: "100%", height: 140, objectFit: "contain", borderRadius: 18, marginTop: 8 }} />}
+      {isLookedUp(food) && <p className="nu-info"><I n="scan" sm /><span><b>{learned ? "New: found at Open Food Facts" : "From Open Food Facts"}</b>{learned && "It wasn't in our list yet and is saved there now. "}Nobody has checked it yet, so compare the numbers with the label.</span></p>}
       <form onSubmit={(e) => { e.preventDefault(); if (ok) close(() => onSave({ ...item, amount: amount! })); }}>
         <div style={{ marginTop: 14 }}><Num big value={amount} onValue={setAmount} label="Amount" unit={item.unit === "serving" ? "×" : item.unit} /></div>
         <div className="nu-chips">{quick.map(([t, v]) => <button key={t} type="button" className={amount === v ? "on" : ""} onClick={() => setAmount(v)}>{t}</button>)}</div>
@@ -79,7 +82,7 @@ export function ItemRow({ item, sub, food, onOpen, onAdd }: { item: Item; sub?: 
   const n = itemNutrients(item);
   return (
     <div className="n-row sm" style={{ gap: 8 }}>
-      <button className="t" style={{ textAlign: "left", minHeight: 44 }} onClick={onOpen}><b>{item.name}<TestTag f={food} /><Verified f={food} /></b><span className="n-s n-num">{sub ?? [item.brand, amountText(item), `${kcalText(n.kcal)} kcal`].filter(Boolean).join(" · ")}</span></button>
+      <button className="t" style={{ textAlign: "left", minHeight: 44 }} onClick={onOpen}><b>{item.name}<TestTag f={food} />{isLookedUp(food) && <span className="nu-test nu-out">Looked up</span>}<Verified f={food} /></b><span className="n-s n-num">{sub ?? [item.brand, amountText(item), `${kcalText(n.kcal)} kcal`].filter(Boolean).join(" · ")}</span></button>
       <button className="n-round sm" aria-label={`Add ${item.name}, ${amountText(item)}`} onClick={onAdd}><I n="plus" /></button>
     </div>
   );

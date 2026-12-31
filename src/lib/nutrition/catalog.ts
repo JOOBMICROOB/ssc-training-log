@@ -5,19 +5,23 @@ import { partsOf, plain } from "./foodWords";
 import type { Kv } from "./kv";
 import type { Sb } from "./store";
 import type { Food } from "./types";
-import { withVerified } from "./foods";
+import { withVerified, type FoodDraft } from "./foods";
+import type { Found } from "./lookup";
 
 /**
  * The big product list (0033). It stays in the cloud: a phone asks for one barcode or for the best hits of a search, and
  * keeps only what was picked. Our own products are searched first and always win.
  */
 export const SOURCE = "Open Food Facts";
-type Row = Omit<CatalogRow, never> & { id: string };
+/** Came in by scanning (0034), not from the sheet: written in `hash` by the database, in `source` on the phone. Nobody of ours checked it. */
+export const LOOKED_UP = "looked-up", LOOKED = `${SOURCE}, looked up`;
+export const isLookedUp = (f?: Pick<Food, "source"> | null) => f?.source === LOOKED;
+type Row = CatalogRow & { id: string; hash?: string };
 const n = (x: unknown) => (x == null ? null : +x);
 export const asFood = (r: Row): Food => ({
   id: r.id, owner: null, name: r.name, brand: r.brand, barcode: r.codes[0] ?? null, other_barcodes: r.codes.slice(1), category: r.category, image: null, unit: r.unit,
   package_size: null, package_label: "", serving_size: n(r.serving_size), serving_label: r.serving_label, kcal: +r.kcal, protein: +r.protein, carbs: +r.carbs, fat: +r.fat,
-  sat_fat: n(r.sat_fat), sugars: n(r.sugars), fiber: n(r.fiber), salt: n(r.salt), micros: {}, source: withVerified(SOURCE, !!r.verified), is_test: false, archived: false, client_at: 0,
+  sat_fat: n(r.sat_fat), sugars: n(r.sugars), fiber: n(r.fiber), salt: n(r.salt), micros: {}, source: r.hash === LOOKED_UP ? LOOKED : withVerified(SOURCE, !!r.verified), is_test: false, archived: false, client_at: 0,
 });
 /** "magere kwark" → [["magere", "low fat"…], ["kwark", "quark"]]: what the database looks for. */
 export const wordsOf = (q: string): string[][] => partsOf(q.replace(/%/g, " ")).flatMap((p) => (p.english.length && p.typed.length === 1 ? [[p.typed[0], ...p.english.map((e) => e.join(" "))]] : p.typed.map((w) => [w])));
@@ -27,7 +31,12 @@ const KEEP = 300;
 export class Catalog {
   private picked = new Map<string, Food>();
   private asked = new Map<string, Food[]>();
-  constructor(private sb: Sb, private kv: Kv) {}
+  /** Barcodes that are known somewhere, but not with all their values: what there is, to fill in the form. */
+  readonly half = new Map<string, Partial<FoodDraft>>();
+  /** Found outside in this visit → whether it is in our list now. */
+  readonly learned = new Map<string, Promise<boolean>>();
+  /** `look`: where a barcode is asked that isn't in the list (lookup.ts). */
+  constructor(private sb: Sb, private kv: Kv, private look?: (code: string) => Promise<Found>) {}
   async open() { try { for (const f of (await this.kv.get<Food[]>("catalog")) ?? []) if (!this.picked.has(f.id)) this.picked.set(f.id, f); } catch { /* asked again when needed */ } }
   get(id: string) { return this.picked.get(id); }
   byBarcode(code: string) { for (const f of this.picked.values()) if (f.barcode === code || f.other_barcodes?.includes(code)) return f; return undefined; }
@@ -47,15 +56,32 @@ export class Catalog {
     if (r) { this.asked.set(k, r); if (this.asked.size > 60) this.asked.delete(this.asked.keys().next().value!); }
     return r;
   }
-  /** The product, null when nobody has it, "offline" when we can't know. */
-  async scan(code: string): Promise<Food | null | "offline"> {
+  /** The product, null when nobody has it, "offline" when we can't know, "away" when it isn't in our list and the place outside gives no answer. `outside` is called when the search goes there. */
+  async scan(code: string, outside?: () => void): Promise<Food | null | "offline" | "away"> {
     const had = this.byBarcode(code); if (had) return had;
-    const r = await this.ask("nutri_catalog_scan", { code }); return r ? r[0] ?? null : "offline";
+    const r = await this.ask("nutri_catalog_scan", { code }); if (!r) return "offline"; if (r[0]) return r[0];
+    if (this.look) outside?.();
+    return this.further(code);
   }
+  private async further(code: string): Promise<Food | null | "away"> {
+    const x = this.look ? await this.look(code) : null; if (!x || x === "away") return x;
+    if ("food" in x) { this.learned.set(x.food.id, this.learn(code, x.food)); return x.food; }
+    this.half.set(code, x.half); return null;
+  }
+  /** Saved in our list for everyone. Without 0034, or when it fails, it is only on this phone and the next scan tries again. */
+  private async learn(code: string, f: Food): Promise<boolean> {
+    const { name, brand, category, unit, serving_size, serving_label, kcal, protein, carbs, fat, sat_fat, sugars, fiber, salt } = f;
+    try { const { data, error } = await this.sb.rpc("nutri_catalog_learn", { code, product: { name, brand, category, unit, serving_size, serving_label, kcal, protein, carbs, fat, sat_fat, sugars, fiber, salt, search: plain(`${name} ${brand}`) } }); return !error && data === true; } catch { return false; }
+  }
+  /** What came in by scanning, for the coaches. Null = no connection. */
+  recent() { return this.ask("nutri_catalog_recent", {}); }
   /** Favourites that were picked on another device. True when something came in. */
   async fetch(ids: string[]): Promise<boolean> {
     const un = ids.filter((i) => isCatalogId(i) && !this.picked.has(i)); if (!un.length) return false;
-    const r = await this.ask("nutri_catalog_get", { ids: un }); r?.forEach((f) => this.keep(f)); return !!r?.length;
+    const r = await this.ask("nutri_catalog_get", { ids: un }); r?.forEach((f) => this.keep(f)); if (!r) return false;
+    let got = r.length > 0; // scanned on the other device, and not in the list
+    for (const id of un.filter((i) => !this.picked.has(i)).slice(0, 10)) { const code = codeOfId(id), f = code ? await this.further(code) : null; if (f === "away") break; if (f) { this.keep(f); got = true; } }
+    return got;
   }
 }
 
@@ -63,6 +89,7 @@ export class Catalog {
 const PREFIX = "ca7a1090-0000-4000-8000-";
 /** The id is the main barcode itself, so the same product has the same id after every update. */
 export const catalogId = (code: string) => PREFIX + Number(code).toString(16).padStart(12, "0");
+const codeOfId = (id: string) => { const s = String(parseInt(id.slice(PREFIX.length), 16)); return normalizeEan(s.padStart(s.length <= 8 ? 8 : 13, "0")); };
 export const isCatalogId = (id: string) => id.startsWith(PREFIX);
 
 export const CATEGORY: Record<string, string> = Object.fromEntries(([
@@ -126,8 +153,8 @@ export function prepareCatalog(table: string[][]): Prepared {
     }),
   };
 }
-/** Only what is different from what the database has. */
+/** Only what is different from what the database has. What came in by scanning stays, unless the sheet has that barcode now. */
 export function catalogDiff(rows: CatalogPut[], now: Record<string, string>) {
-  const ids = new Set(rows.map((r) => r.id));
-  return { fresh: rows.filter((r) => !(r.id in now)), changed: rows.filter((r) => r.id in now && now[r.id] !== r.hash), gone: Object.keys(now).filter((id) => !ids.has(id)) };
+  const ids = new Set(rows.map((r) => r.id)), codes = new Set(rows.flatMap((r) => r.codes)), stays = (id: string) => now[id] === LOOKED_UP && !codes.has(codeOfId(id) ?? "");
+  return { fresh: rows.filter((r) => !(r.id in now)), changed: rows.filter((r) => r.id in now && now[r.id] !== r.hash), gone: Object.keys(now).filter((id) => !ids.has(id) && !stays(id)) };
 }

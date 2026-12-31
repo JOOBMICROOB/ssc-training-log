@@ -1,4 +1,5 @@
 import { Catalog } from "./catalog";
+import { lookUp } from "./lookup";
 import type { Kv } from "./kv";
 import { SharedRows } from "./sharedRows";
 import type { Sb } from "./store";
@@ -12,7 +13,7 @@ export class SharedFoods extends SharedRows<Food> {
   constructor(sb: Sb, kv: Kv) {
     super(sb, kv, "nutri_foods", "id,owner,name,brand,barcode,other_barcodes,category,unit,package_size,package_label,serving_size,serving_label,kcal,protein,carbs,fat,sat_fat,sugars,fiber,salt,micros,source,is_test,archived,client_at,updated_at", "foods",
       (q) => (q as unknown as { is: (k: string, v: null) => typeof q }).is("owner", null));
-    this.catalog = new Catalog(sb, kv);
+    this.catalog = new Catalog(sb, kv, lookUp);
   }
   async open() { await this.catalog.open(); await super.open(); }
   get(id: string) { return super.get(id) ?? this.catalog.get(id); }

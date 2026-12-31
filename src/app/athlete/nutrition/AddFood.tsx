@@ -54,13 +54,14 @@ export function AddFood({ date, meal: slot, onPick, onClose }: { date?: string; 
       ? <div key={r.id} className="n-row sm" style={{ gap: 8 }}><button className="t" style={{ textAlign: "left" }} onClick={() => setSaved(r)}><b>{r.name}</b><span className="n-s n-num">{r.items.length} items · {kcalText(whole.kcal)} kcal</span></button><button className="n-round sm" aria-label={`Add ${r.name}`} onClick={() => put(r.items)}><I n="plus" /></button></div>
       : <ItemRow key={r.id} item={it} sub={`Recipe · 1 serving · ${kcalText(it.nutrients.kcal)} kcal`} onOpen={() => setOpen(it)} onAdd={() => put([it])} />;
   };
-  const [looking, setLooking] = useState(""), [offline, setOffline] = useState(false);
+  const [looking, setLooking] = useState<"" | "list" | "outside">(""), [offline, setOffline] = useState<"" | "offline" | "away">("");
   const code = async (ean: string) => {
     const f = foods.byBarcode(ean) ?? mine.find((x) => x.barcode === ean); setMiss("");
     if (f) { setOpen(asItem(f)); return; }
-    setLooking(ean); const r = await foods.catalog.scan(ean); setLooking("");
-    if (r && r !== "offline") { foods.catalog.keep(r); setOpen(asItem(r)); } else { setOffline(r === "offline"); setMiss(ean); }
+    setLooking("list"); const r = await foods.catalog.scan(ean, () => setLooking("outside")); setLooking("");
+    if (r && typeof r !== "string") { foods.catalog.keep(r); setOpen(asItem(r)); } else { setOffline(r ?? ""); setMiss(ean); }
   };
+  const half = miss && !offline ? foods.catalog.half.get(miss) : undefined;
   const addedNow = entries.filter((e) => added.includes(e.id)), kcal = sum(addedNow).kcal;
   return (
     <Sheet full label="Add food" onClose={onClose}>{(close) => <>
@@ -71,8 +72,8 @@ export function AddFood({ date, meal: slot, onPick, onClose }: { date?: string; 
         <button className="n-round" aria-label="Scan a barcode" onClick={() => setScan(true)}><I n="scan" /></button>
       </div>
       <div className="n-view">
-        {looking && <p className="n-lead" role="status" style={{ padding: "4px 0 14px" }}>Looking up {looking}…</p>}
-        {miss && <div className="n-note" style={{ marginBottom: 14 }}><b className="n-sub">{offline ? "No internet to look this up" : `Barcode ${miss} isn't in the list yet`}</b><p className="n-s" style={{ margin: "4px 0 12px" }}>{offline ? "What you logged before works without internet. This product is new on this phone: try again in a moment, or fill it in from the label." : "Add it once from the label and it is there the next time you scan it."}</p>{offline && <button className="n-btn" style={{ marginBottom: 8 }} onClick={() => void code(miss)}>Try Again</button>}<button className="n-btn q" onClick={() => setForm({ barcode: miss, source: "Scanned label" })}>Add this product</button></div>}
+        {looking && <p className="nu-info nu-look" role="status"><i />{looking === "list" ? "Looking in our list…" : "Not in our list. Looking it up at Open Food Facts…"}</p>}
+        {miss && <div className="n-note" style={{ marginBottom: 14 }}><b className="n-sub">{offline === "offline" ? "No internet to look this up" : offline ? "Not in our list, and Open Food Facts gives no answer" : half ? `${half.name || half.brand || "This product"}: not all values are known` : `Barcode ${miss} isn't in our list or at Open Food Facts`}</b><p className="n-s" style={{ margin: "4px 0 12px" }}>{offline === "away" ? "Try again in a moment, or fill it in from the label." : offline ? "What you logged before works without internet. This product is new on this phone: try again in a moment, or fill it in from the label." : half ? "Hold it next to the label and fill in what is missing. The next time you scan it, it is there." : "Add it once from the label and it is there the next time you scan it."}</p>{offline && <button className="n-btn" style={{ marginBottom: 8 }} onClick={() => void code(miss)}>Try Again</button>}<button className="n-btn q" onClick={() => setForm({ ...half, barcode: miss, source: "Scanned label" })}>{half ? "Check and Save" : "Add this product"}</button></div>}
         {q.trim() ? <>
           {date && date <= today && q.trim().length > 1 && /^wat|\bwater\b/i.test(q.trim()) && <AddWater date={date} onAdded={() => setAdded((a) => [...a, "water"])} />}
           {recipeHits.map(recipeRow)}{hits.map((f) => row(asItem(f)))}

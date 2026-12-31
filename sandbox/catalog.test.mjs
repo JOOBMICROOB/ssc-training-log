@@ -39,3 +39,29 @@ it("what left the sheet is not found any more, but a favourite still opens; comi
   await put("HEAD", [B]); expect(await find("LENA", ["zero"])).toEqual(["Proefcola zero"]);
 });
 it("running the migration again changes nothing", async () => { await db.exec(readFileSync(new URL("../supabase/migrations/0033_food_catalog.sql", import.meta.url), "utf8")); expect(await find("LENA", ["zero"])).toEqual(["Proefcola zero"]); });
+
+/* 0034: what is scanned and found outside */
+const OUT = { name: "Van buiten", brand: "Merk", category: "Drinks", unit: "ml", kcal: 42, protein: 0, carbs: 10, fat: 0, search: "van buiten merk" };
+const learn = async (who, code, over = {}) => (await as(who, "select nutri_catalog_learn($1, $2::text::jsonb) as ok", [code, JSON.stringify({ ...OUT, ...over })])).rows[0].ok;
+const C1 = "5449000000996", C2 = "3017624010701";
+it("a scanned product is in the list for everyone, marked and never verified, whatever the phone says", async () => {
+  expect(await learn("LENA", C1, { verified: true, hash: "h", id: A.id, codes: ["5400000000010"], gone: true })).toBe(true); expect(await scan("NUTRI", C1)).toBe("Van buiten"); expect(await find("LENA", ["buiten"])).toEqual(["Van buiten"]);
+  const r = (await as("LENA", "select id, verified, hash, codes from nutri_catalog_scan($1)", [C1])).rows[0]; expect(r).toMatchObject({ verified: false, hash: "looked-up", codes: [C1], id: `ca7a1090-0000-4000-8000-${Number(C1).toString(16).padStart(12, "0")}` });
+});
+it("it never changes what is there: in the list, in our own products, or taken out of the sheet", async () => {
+  expect(await learn("OSCAR", C1, { name: "Iets anders" })).toBe(false); expect(await scan("LENA", C1)).toBe("Van buiten"); expect(await learn("LENA", "5400000000027")).toBe(false);
+  await put("HEAD", [P(Number(C2).toString(16), "Weg", [C2])]); const wid = `ca7a1090-0000-4000-8000-${Number(C2).toString(16).padStart(12, "0")}`; await as("HEAD", "select nutri_catalog_drop($1::text::jsonb)", [JSON.stringify([wid])]);
+  expect(await learn("LENA", C2)).toBe(false); expect(await scan("LENA", C2)).toBeUndefined();
+});
+it("not for others, not without a real barcode, not with impossible values", async () => {
+  for (const who of ["TESS", "TRAIN", null]) await refused(learn(who, "20692285"));
+  for (const code of ["123", "5449000000997", "abc", "' or 1=1"]) await refused(learn("LENA", code));
+  for (const over of [{ kcal: 5000 }, { protein: 60, carbs: 60 }, { fat: null }, { name: "" }, { name: null }]) await refused(learn("LENA", "20692285", over));
+  for (const who of ["LENA", "HEAD", null]) await refused(as(who, "select * from nutri_catalog_added"));
+});
+it("the coaches see what came in, without who; at most 60 a day per person", async () => {
+  expect((await as("NUTRI", "select * from nutri_catalog_recent()")).rows.map((r) => [r.name, "by" in r])).toEqual([["Van buiten", false]]); await refused(as("LENA", "select * from nutri_catalog_recent()"));
+  const ean = (n) => { const b = `54${String(n).padStart(10, "0")}`; let s = 0; for (let i = 0; i < 12; i++) s += +b[11 - i] * (i % 2 ? 1 : 3); return b + ((10 - (s % 10)) % 10); };
+  let yes = 0; for (let i = 0; i < 65; i++) if (await learn("LENA", ean(900 + i))) yes++; expect(yes).toBe(59); expect(await learn("OSCAR", ean(990))).toBe(true);
+});
+it("0034 twice changes nothing", async () => { await db.exec(readFileSync(new URL("../supabase/migrations/0034_catalog_lookups.sql", import.meta.url), "utf8")); expect(await scan("LENA", C1)).toBe("Van buiten"); });

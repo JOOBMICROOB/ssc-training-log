@@ -154,6 +154,8 @@
 /* Log Food: which meal */
 .nu-which { flex: none; display: flex; align-items: center; gap: 12px; margin: 0 22px 12px; } .nu-which .nu-sel { flex: 1; font-weight: 600; } .nu-which .c-ic { flex: none; }
 .nu-info { display: flex; gap: 9px; margin: 14px 0 4px; padding: 11px 14px; border-radius: 15px; background: var(--c-blue-p); color: var(--c-blue-t); font-size: 14px; line-height: 1.4; } .nu-info .n-i { margin-top: 3px; stroke-width: 2.6; }
+.nu-info b { display: block; font-weight: 600; } .nu-out { background: var(--c-blue-p); color: var(--c-blue-t); }
+.nu-look { align-items: center; margin: 4px 0 14px; } .nu-look i { flex: none; width: 16px; height: 16px; box-sizing: border-box; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: nu-turn .8s linear infinite; } @keyframes nu-turn { to { transform: rotate(1turn); } } @media (prefers-reduced-motion: reduce) { .nu-look i { animation: none; } }
 .nu-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } .n .nu-quick .nu-wbtn .nu-sr { min-height: 0; padding: 0; } .n .nu-quick .nu-wbtn .nu-sr:focus-visible { inset: 6px; width: auto; height: auto; clip-path: none; justify-content: center; background: var(--cp); }
 /* Water: hold the card, quick amounts, the total */
 .nu-wbtn { touch-action: pan-y; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; } .nu-wbtn.down { transform: scale(.965); transition-duration: .45s; } .n .nu-quick .nu-wbtn .t { padding-right: 10px; }

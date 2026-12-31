@@ -153,7 +153,7 @@ athletes are Dutch.
 - A module next to Training, for athletes (`src/app/athlete/nutrition/`) and coaches
   (`src/app/coach/nutrition/`), both lazy chunks; logic in `src/lib/nutrition/` (no UI, tested).
   Rights: `app_profiles.training` / `tracking` / `nutrition_coach` / `admin`, enforced by RLS
-  (migrations 0021–0025, 0029, 0031, 0032). Without them in the database the app shows nothing of it.
+  (migrations 0021–0025, 0029, 0031–0034). Without them in the database the app shows nothing of it.
 - `tracking` = the athlete has the module; only the head coach switches it (Access page). `nutrition` is
   something else: the athlete is with the nutritionist (0018). Never use the one for the other.
 - Who changes an athlete's nutrition (0029, `nutri_can_change`): a strength coach with the Nutrition right, until the athlete is given to the nutritionist
@@ -167,6 +167,8 @@ athletes are Dutch.
 - The big product list (0033, `nutri_catalog`, about 100,000 products from the nutritionist's sheet) never goes to a phone: `Catalog` (`catalog.ts`) asks the database for one barcode or the 25 best hits, and keeps
   only what was picked (`foods.get` finds it, `foods.list` doesn't have it). Our own `nutri_foods` always win. The sheet goes in under Food database, Big product list (`CatalogImport.tsx`, `xlsx.ts`): never through Import, that list is on every
   phone. Which barcodes are one product is decided in `catalogMerge.ts` (tested: cola, zero, Nutella): same brand, same name AND near values; in doubt they stay apart. Never put the sheet in the repo.
+- A scanned barcode that is in no list is asked at Open Food Facts (`lookup.ts`, one barcode at a time, nothing about the athlete), shown as such, and saved in the big list for everyone by `nutri_catalog_learn`
+  (0034: an athlete can only add an unknown barcode, never change one). Such a row has `hash` = `looked-up`, is never verified, and an update from the sheet leaves it alone (`catalogDiff`). Missing or impossible values only fill in the form.
 - Two kinds of plan: `nutri_plans` = daily targets, `nutri_meal_plans` = the versions with meals (0023).
   Logging a plan meal makes ordinary diary lines with `plan_meal`; never copy plans into recipes.
 - Check-ins, endurance and sweat tests: only a coach switches them on (`checkin_on`, enforced by the

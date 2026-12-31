@@ -15,7 +15,7 @@ import { Menu, MenuItem } from "../Menu";
 import { Modal } from "../ProgramModals";
 import { CatalogImport } from "./CatalogImport";
 import { useCatalog } from "../../athlete/nutrition/useCatalog";
-import { SOURCE } from "../../../lib/nutrition/catalog";
+import { SOURCE, isLookedUp } from "../../../lib/nutrition/catalog";
 import { NumIn, useCoach } from "./shared";
 
 type Show = "big" | "active" | "archived" | "test" | "double" | "athletes";
@@ -35,9 +35,10 @@ export function FoodDatabase({ clients }: { clients: ClientRow[] }) {
     if (!q.trim()) return [...p].sort((a, b) => (show === "double" ? foodKey(a).localeCompare(foodKey(b)) : a.name.localeCompare(b.name)));
     return searchFoods(p.map((f) => ({ ...f, archived: false })), q, new Map(), 500).map((f) => pool.find((x) => x.id === f.id)!);
   }, [pool, q, cat, code, show]);
-  const big = useCatalog(c.foods.catalog, show === "big" && !code ? q : ""), [scanned, setScanned] = useState<Food[]>([]), [sheet, setSheet] = useState(false);
-  useEffect(() => { setScanned([]); let on = true; if (show === "big" && code) void c.foods.catalog.scan(code).then((f) => on && setScanned(f && f !== "offline" ? [f] : [])); return () => { on = false; }; }, [show, code]);
-  const mineToo = (f: Food) => fresh({ ...f, id: uid(), source: withVerified(f.source || SOURCE, false) }); // a copy of our own, which wins from then on
+  const big = useCatalog(c.foods.catalog, show === "big" && !code ? q : ""), [scanned, setScanned] = useState<Food[]>([]), [stage, setStage] = useState<Stage>(""), [sheet, setSheet] = useState(false);
+  useEffect(() => { setScanned([]); setStage(show === "big" && code ? "list" : ""); let on = true; if (show === "big" && code) void c.foods.catalog.scan(code, () => on && setStage("outside")).then((f) => { if (!on) return; setStage(typeof f === "string" ? f : f ? "" : "none"); setScanned(f && typeof f !== "string" ? [f] : []); }); return () => { on = false; }; }, [show, code]);
+  const [came, setCame] = useState<Food[]>([]); useEffect(() => { let on = true; if (show === "big" && !q.trim()) void c.foods.catalog.recent().then((l) => on && l && setCame(l)); return () => { on = false; }; }, [show, q, v]);
+  const mineToo = (f: Food) => fresh({ ...f, id: uid(), source: withVerified(isLookedUp(f) ? SOURCE : f.source || SOURCE, false) }); // a copy of our own, which wins from then on
   const open = (f: Food) => setEdit(show === "athletes" ? { food: null, draft: { ...f, source: "athlete" }, from: f } : { food: f });
   const cats = [...new Set(pool.map((f) => f.category || "Other"))].sort(), tests = active.filter((f) => f.is_test).length;
   const fresh = (draft: Partial<FoodDraft> = {}) => setEdit({ food: null, draft: { ...emptyFood(), ...draft } });
@@ -59,7 +60,7 @@ export function FoodDatabase({ clients }: { clients: ClientRow[] }) {
         <button type="button" className="cc-mini cc-mini-solid" onClick={() => fresh(code ? { barcode: code } : { name: q.trim() })}>New product</button>
       </form>
       <div className="cc-chips">{([["active", "Our own products"], ["big", "Big product list"], ["athletes", `Made by athletes (${mine.length})`], ["double", `Possible doubles (${doubles.length})`], ["test", `Test products (${tests})`], ["archived", "Archived"]] as [Show, string][]).map(([k, t]) => <button key={k} className="cc-chip" aria-current={show === k} onClick={() => { setShow(k); setLimit(60); }}>{t}</button>)}</div>
-      {show === "big" ? <BigList hits={code ? scanned : big.hits} busy={big.state === "busy"} q={q} onOwn={mineToo} onSheet={() => setSheet(true)} /> : <>
+      {show === "big" ? <BigList hits={!q.trim() ? came : code ? scanned : big.hits} busy={big.state === "busy"} stage={code ? stage : ""} q={q} onOwn={mineToo} onSheet={() => setSheet(true)} /> : <>
       {show === "athletes" && <p className="cc-sub">Products athletes typed in themselves. Open one, check it against the label, and Save and Verify puts it in the database for everyone.</p>}
       {code && !list.length ? <div className="cc-panel" style={{ marginTop: 18, maxWidth: 520 }}><b>Barcode {code} isn't in the database yet.</b><div className="cn-acts"><button className="cc-xbtn" onClick={() => setShow("big")}>Look in the big list</button><button className="cc-mini" onClick={() => { fresh({ barcode: code }); setQ(""); }}>Add as a new product</button><button className="cc-xbtn" onClick={() => setLink({ codes: [code] })}>Another size of a product we have</button></div></div>
         : /^\d{6,}$/.test(q.replace(/\s/g, "")) && eanProblem(q) ? <p className="cn-info">{eanProblem(q)}</p>
@@ -80,12 +81,16 @@ export function FoodDatabase({ clients }: { clients: ClientRow[] }) {
 }
 
 /** The big list: to look in, and to take one product over when something has to be different for our athletes. */
-function BigList({ hits, busy, q, onOwn, onSheet }: { hits: Food[]; busy: boolean; q: string; onOwn: (f: Food) => void; onSheet: () => void }) {
+type Stage = "" | "list" | "outside" | "none" | "offline" | "away";
+const STAGE: Record<Exclude<Stage, "">, string> = { list: "Looking in the big list…", outside: "Not in the big list. Looking it up at Open Food Facts…", none: "Not in the big list or at Open Food Facts, or it is in our own products.", offline: "No internet to look this up.", away: "Not in the big list, and Open Food Facts gives no answer. Try again in a moment." };
+function BigList({ hits, busy, stage, q, onOwn, onSheet }: { hits: Food[]; busy: boolean; stage: Stage; q: string; onOwn: (f: Food) => void; onSheet: () => void }) {
   return <>
-    <div className="cn-between" style={{ marginTop: 14 }}><p className="cc-sub" style={{ margin: 0 }}>Every athlete finds these when searching or scanning, after our own products. The sheet is where they are kept.</p><button className="cc-mini" onClick={onSheet}>Update from the Sheet</button></div>
-    {!q.trim() ? <p className="cc-sub" style={{ marginTop: 22 }}>Search a product or brand above, or scan a barcode. The list is too long to show as a whole, so it stays empty until you search.</p> : !hits.length ? <p className="cc-sub" role="status" style={{ marginTop: 22 }}>{busy ? "Searching…" : "Nothing found, or it is in our own products."}</p>
+    <div className="cn-between" style={{ marginTop: 14 }}><p className="cc-sub" style={{ margin: 0 }}>Every athlete finds these when searching or scanning, after our own products. The sheet is where they are kept. A scanned barcode that isn't in here is looked up at Open Food Facts and added by itself.</p><button className="cc-mini" onClick={onSheet}>Update from the Sheet</button></div>
+    {!q.trim() && <p className="cc-sub" style={{ marginTop: 22 }}>Search a product or brand above, or scan a barcode. The list is too long to show as a whole.</p>}
+    {!q.trim() && hits.length > 0 && <h2 style={{ margin: "26px 0 0" }}>Added by scanning{hits.length < 100 ? ` (${hits.length})` : ", the last 100"}</h2>}
+    {!q.trim() && !hits.length ? null : !hits.length ? <p className="cc-sub" role="status" style={{ marginTop: 22 }}>{stage ? STAGE[stage] : busy ? "Searching…" : "Nothing found, or it is in our own products."}</p>
       : <div className="cn-scroll"><table className="cn-table cn-foods n-num"><thead><tr><th>Product</th><th>Category</th><th>Barcode</th><th>kcal</th><th>Protein</th><th>Carbs</th><th>Fat</th><th /></tr></thead><tbody>
-        {hits.map((f) => <tr key={f.id}><td><b className="cn-vname">{f.name}<Verified f={f} /></b><span className="cc-cell-s">{f.brand || "No brand"}</span></td><td>{f.category}</td><td>{f.barcode}{!!f.other_barcodes?.length && <span className="cc-cell-s">and {f.other_barcodes.length} more</span>}</td><td>{kcalText(f.kcal)}</td><td>{fineText(f.protein)}</td><td>{fineText(f.carbs)}</td><td>{fineText(f.fat)}</td><td><button className="cc-xbtn" onClick={() => onOwn(f)}>Make Our Own</button></td></tr>)}
+        {hits.map((f) => <tr key={f.id}><td><b className="cn-vname">{f.name}<Verified f={f} /></b>{isLookedUp(f) && <span className="cn-tag" style={{ marginLeft: 8 }}>Looked up</span>}<span className="cc-cell-s">{f.brand || "No brand"}</span></td><td>{f.category}</td><td>{f.barcode}{!!f.other_barcodes?.length && <span className="cc-cell-s">and {f.other_barcodes.length} more</span>}</td><td>{kcalText(f.kcal)}</td><td>{fineText(f.protein)}</td><td>{fineText(f.carbs)}</td><td>{fineText(f.fat)}</td><td><button className="cc-xbtn" style={{ whiteSpace: "nowrap" }} onClick={() => onOwn(f)}>Make Our Own</button></td></tr>)}
       </tbody></table><p className="cc-cell-s">Values per 100 g or 100 ml. Make Our Own copies a product, so you can change it; the update from the sheet never touches it.</p></div>}
   </>;
 }

@@ -134,3 +134,4 @@ Op vraag van Noa: meer kleur en leven, zoals Duolingo, met behoud van het Specif
 - Samenvoegen (`catalogMerge.ts`): zelfde merk, zelfde naam en bijna dezelfde waarden. Bij twijfel blijven producten apart en staan ze op de lijst "Same name, other values".
 - Bijwerken: Food database, Big product list, Update from the Sheet. Alleen wat veranderde gaat naar de database. Wat uit de sheet verdwijnt, wordt verborgen en niet gewist.
 - De sheet zelf komt nooit in de repo (die is publiek).
+- Een gescande barcode die nergens in staat, wordt opgezocht bij Open Food Facts en vanzelf in de lijst bewaard (migratie 0034). Atleten kunnen alleen een onbekende barcode toevoegen, hoogstens 60 per dag, nooit iets wijzigen. Een nieuwe sheet laat die producten staan.
