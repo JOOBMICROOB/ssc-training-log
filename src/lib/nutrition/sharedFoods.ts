@@ -1,4 +1,5 @@
 import { Catalog } from "./catalog";
+import { codesOf } from "./foods";
 import { lookUp } from "./lookup";
 import type { Kv } from "./kv";
 import { SharedRows } from "./sharedRows";
@@ -16,7 +17,8 @@ export class SharedFoods extends SharedRows<Food> {
     this.catalog = new Catalog(sb, kv, lookUp);
   }
   async open() { await this.catalog.open(); await super.open(); }
-  get(id: string) { return super.get(id) ?? this.catalog.get(id); }
+  /** Picked from the big list, and checked by a coach since: then ours, under the id it was picked with (favourites, recent). */
+  get(id: string) { const own = super.get(id); if (own) return own; const f = this.catalog.get(id), ours = f && codesOf(f).map((c) => this.codes.get(c)).find(Boolean); return ours ? { ...ours, id } : f; }
   protected changed() { const l = this.list(); this.codes = new Map([...l.flatMap((f) => (f.other_barcodes ?? []).map((c) => [c, f] as const)), ...l.filter((f) => f.barcode).map((f) => [f.barcode!, f] as const)]); super.changed(); }
   byBarcode(code: string) { return this.codes.get(code); }
 }

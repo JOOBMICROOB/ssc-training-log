@@ -49,10 +49,10 @@ export class Catalog {
   private async ask(f: string, a: unknown): Promise<Food[] | null> {
     try { const { data, error } = await this.sb.rpc(f, a); return error ? (error.code === "PGRST202" ? [] : null) : ((data as Row[]) ?? []).map(asFood); } catch { return null; } // without 0033 there is no list, that is no fault
   }
-  /** Null = no connection. */
+  /** Null = no connection. What came in by scanning is not among the hits until a coach checked it: only who scans it gets it. */
   async find(q: string): Promise<Food[] | null> {
     const k = plain(q), had = this.asked.get(k); if (had) return had;
-    const r = await this.ask("nutri_catalog_find", { words: wordsOf(q) });
+    const r = (await this.ask("nutri_catalog_find", { words: wordsOf(q) }))?.filter((f) => !isLookedUp(f)) ?? null;
     if (r) { this.asked.set(k, r); if (this.asked.size > 60) this.asked.delete(this.asked.keys().next().value!); }
     return r;
   }

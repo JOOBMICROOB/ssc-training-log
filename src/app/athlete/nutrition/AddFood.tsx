@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { addDays, foodItem, kcalText, recipeItem, sum } from "../../../lib/nutrition/calc";
-import { canSearch } from "../../../lib/nutrition/catalog";
+import { canSearch, isCatalogId } from "../../../lib/nutrition/catalog";
 import { matches } from "../../../lib/nutrition/foodWords";
 import { searchFoods } from "../../../lib/nutrition/foods";
 import { foodCounts, itemKey, itemOf, lastMeal, recentItems } from "../../../lib/nutrition/suggest";
@@ -48,6 +48,8 @@ export function AddFood({ date, meal: slot, onPick, onClose }: { date?: string; 
     const rows = n.add(items, date!, to); setAdded((a) => [...a, ...rows.map((r) => r.id)]);
   };
   const row = (i: Item) => <ItemRow key={itemKey(i)} item={i} food={i.food_id ? foods.get(i.food_id) ?? big.known(i.food_id) : undefined} onOpen={() => { hold(i); setOpen(i); }} onAdd={() => put([i])} />;
+  /** Eaten before from the big list: with the values of today, a coach may have checked them since. */
+  const asNow = (i: Item): Item => { const f = i.food_id && isCatalogId(i.food_id) ? foods.get(i.food_id) : undefined; return f && f.unit === i.unit ? { ...foodItem(f), amount: i.amount } : i; };
   const recipeRow = (r: Recipe) => {
     const it = recipeItem(r), whole = sum(r.items);
     return r.kind === "meal"
@@ -86,7 +88,7 @@ export function AddFood({ date, meal: slot, onPick, onClose }: { date?: string; 
           {date && date <= today && <AddWater date={date} onAdded={() => setAdded((a) => [...a, "water"])} />}
           {before && <button className="nu-copy" onClick={() => put(before.items.map(itemOf))}><I n="copy" /><span>{meal?.name}, same as {before.date === addDays(date!, -1) ? "the day before" : shortDate(before.date)} <span className="n-s n-num">{kcalText(sum(before.items).kcal)} kcal</span></span></button>}
           <Seg label="Show" value={tab} options={[["recent", "Recent"], ["fav", "Favourites"], ["meals", "Recipes"]]} onPick={setTab} style={{ margin: "10px 0 8px" }} />
-          {tab === "recent" && (recent.length ? recent.map(row) : <p className="n-lead" style={{ padding: "14px 0" }}>What you eat often shows up here, with the amount you had last time. Search or scan to start.</p>)}
+          {tab === "recent" && (recent.length ? recent.map((i) => row(asNow(i))) : <p className="n-lead" style={{ padding: "14px 0" }}>What you eat often shows up here, with the amount you had last time. Search or scan to start.</p>)}
           {tab === "fav" && (favs.length ? favs.map((f) => row(asItem(f))) : <p className="n-lead" style={{ padding: "14px 0" }}>No favourites yet. Open a food and tap the heart.</p>)}
           {tab === "fav" && mine.length > 0 && <><h3 className="n-sub" style={{ margin: "18px 0 2px" }}>Foods of my own</h3>{[...mine].sort((a, b) => a.name.localeCompare(b.name)).map((f) => row(asItem(f)))}</>}
           {tab === "meals" && (() => { const mine = own.filter((r) => !onPick || r.kind === "recipe"); return <>{mine.map(recipeRow)}{!onPick && <button className="nu-copy" onClick={() => setEdit(newRecipe(n.userId, "meal"))}><I n="plus" />New saved meal</button>}{library.length > 0 && <><h3 className="n-sub" style={{ margin: "18px 0 2px" }}>From the library</h3>{library.map(recipeRow)}</>}{!mine.length && !library.length && <p className="n-lead" style={{ padding: "14px 0" }}>No meals or recipes yet. Save a meal from your diary, or make a recipe under Recipes.</p>}</>; })()}

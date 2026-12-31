@@ -169,6 +169,7 @@ athletes are Dutch.
   phone. Which barcodes are one product is decided in `catalogMerge.ts` (tested: cola, zero, Nutella): same brand, same name AND near values; in doubt they stay apart. Never put the sheet in the repo.
 - A scanned barcode that is in no list is asked at Open Food Facts (`lookup.ts`, one barcode at a time, nothing about the athlete), shown as such, and saved in the big list for everyone by `nutri_catalog_learn`
   (0034: an athlete can only add an unknown barcode, never change one). Such a row has `hash` = `looked-up`, is never verified, and an update from the sheet leaves it alone (`catalogDiff`). Missing or impossible values only fill in the form.
+  Kept apart until a coach checks it (Food database, "Scanned, to check"): only a scan gives it, never a search (`Catalog.find`). Save and Verify makes it a product of our own; `SharedFoods.get` then shows ours under the old id.
 - Two kinds of plan: `nutri_plans` = daily targets, `nutri_meal_plans` = the versions with meals (0023).
   Logging a plan meal makes ordinary diary lines with `plan_meal`; never copy plans into recipes.
 - Check-ins, endurance and sweat tests: only a coach switches them on (`checkin_on`, enforced by the

@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { Catalog, catalogDiff, catalogId, LOOKED, LOOKED_UP } from "./catalog";
+import { Catalog, catalogDiff, catalogId, isLookedUp, LOOKED, LOOKED_UP } from "./catalog";
 import { memoryKv } from "./kv";
 import { lookUp, readProduct, type Found } from "./lookup";
+import { SharedFoods } from "./sharedFoods";
 import type { Sb } from "./store";
+import type { Food } from "./types";
 
 const CODE = "5449000000996", N = (kcal: number | null, p: number, c: number, f: number, more = {}) => ({ "energy-kcal_100g": kcal, proteins_100g: p, carbohydrates_100g: c, fat_100g: f, ...more });
 const food = (x: Found) => (x && x !== "away" && "food" in x ? x.food : null), half = (x: Found) => (x && x !== "away" && "half" in x ? x.half : null);
@@ -51,6 +53,13 @@ describe("where a scan looks", () => {
     const now = { [catalogId(CODE)]: LOOKED_UP, [catalogId("3017624010701")]: "h" }, row = (codes: string[]) => ({ id: catalogId(codes[0]), codes, hash: "n" }) as never;
     expect(catalogDiff([row(["20692285"])], now).gone).toEqual([catalogId("3017624010701")]);
     expect(catalogDiff([row(["20692285", CODE])], now).gone).toContain(catalogId(CODE)); expect(catalogDiff([row([CODE])], now).changed).toHaveLength(1);
+  });
+  it("what nobody checked is not among the hits of a search", async () => {
+    const r = { ...food(FOUND)!, codes: [CODE] }, c = new Catalog({ rpc: async () => ({ data: [{ ...r, name: "Uit de sheet", hash: "x" }, { ...r, hash: LOOKED_UP }], error: null }) } as unknown as Sb, memoryKv()); expect((await c.find("buiten"))!.map((f) => f.name)).toEqual(["Uit de sheet"]);
+  });
+  it("checked by a coach: the phone that scanned it shows ours from then on, under the same id", () => {
+    const f = new SharedFoods({ rpc: async () => ({ data: [], error: null }) } as unknown as Sb, memoryKv()), x = food(FOUND)!; f.catalog.keep(x); expect(isLookedUp(f.get(x.id))).toBe(true);
+    (f as unknown as { codes: Map<string, Food> }).codes.set(CODE, { ...x, id: "own", kcal: 111, source: "Open Food Facts, checked against the label" }); expect(f.get(x.id)).toMatchObject({ id: x.id, kcal: 111 }); expect(isLookedUp(f.get(x.id))).toBe(false);
   });
   it("half a product is kept for the form", async () => { const m = make([], null, { half: { name: "Half" } }); expect(await m.c.scan(CODE)).toBeNull(); expect(m.c.half.get(CODE)).toEqual({ name: "Half" }); });
   it("a favourite that was scanned on another phone comes back", async () => { const m = make([]); expect(await m.c.fetch([catalogId(CODE)])).toBe(true); expect(m.asked).toEqual([CODE]); expect(m.c.get(catalogId(CODE))).toMatchObject({ name: "Van buiten" }); });
