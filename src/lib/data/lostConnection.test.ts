@@ -9,7 +9,7 @@ vi.mock("../supabase", () => {
   type Ch = { open: boolean; on: () => Ch; subscribe: () => Ch; unsubscribe: () => void };
   const byName = new Map<string, Ch>(), named = (n: string): Ch => { let c = byName.get(n); if (!c) { const x: Ch = { open: false, on: () => { if (x.open) throw new Error(`cannot add callbacks to ${n} after subscribe()`); return x; }, subscribe: () => { x.open = true; return x; }, unsubscribe: () => { byName.delete(n); } }; byName.set(n, (c = x)); } return c; };
   const client = {
-    auth: { getUser: async () => ({ data: { user: { id: "u1" } } }) },
+    auth: { getSession: async () => ({ data: { session: { user: { id: "u1" } } }, error: null }) },
     channel: (n: string) => (cloud.strict ? named(n) : channel),
     from: () => ({
       select: () => ({ in: async () => (cloud.reads ? { data: [{ user_id: "u1", updated_at: String(cloud.wrote), ...structuredClone(cloud.row) }], error: null } : { data: null, error: lost }), eq: () => ({ maybeSingle: async () => (cloud.reads ? { data: structuredClone(cloud.row), error: null } : { data: null, error: lost }) }) }),

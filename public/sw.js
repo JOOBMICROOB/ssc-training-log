@@ -8,7 +8,7 @@
 
    Navigations + the app's HTML are network-first (a new deploy always wins);
    content-hashed assets are cache-first (immutable). Supabase is never cached. */
-const CACHE = "ssc-shell-v156";
+const CACHE = "ssc-shell-v157";
 const SHELL = ["/manifest.webmanifest", "/icon-192.png", "/icon-512.png"];
 
 // The page plus the exact JS/CSS it was built with, stored together: an update
@@ -18,16 +18,15 @@ async function keep(url) {
   const cache = await caches.open(CACHE);
   const page = await fetch(url, { cache: "reload" });
   if (!page.ok) throw new Error("no page");
-  const files = [...(await page.clone().text()).matchAll(/(?:src|href)="(\/assets\/[^"]+\.(?:js|css))"/g)].map((m) => m[1]);
-  await cache.addAll(files);
+  await cache.addAll(filesOf(await page.clone().text()));
   await cache.put(url, page);
 }
 self.addEventListener("install", (e) => {
-  // Where the browser can (Chrome): a page is asked from the network at once, next to this worker, so a worker that is slow to
+  // Where the browser can (Chrome): the console's page is asked from the network at once, next to this worker, so a worker that is slow to
   // start or stuck never keeps the page waiting. Without internet the answer still comes from here. The database skips this worker.
   if (e.addRoutes) e.waitUntil(Promise.resolve(e.addRoutes([
     { condition: { urlPattern: { hostname: "*.supabase.co" } }, source: "network" },
-    { condition: { requestMode: "navigate" }, source: "race-network-and-fetch-handler" },
+    { condition: { requestMode: "navigate", urlPattern: { pathname: "/coach*" } }, source: "race-network-and-fetch-handler" },
   ])).catch(() => {}));
   e.waitUntil((async () => {
     await (await caches.open(CACHE)).addAll(SHELL);
@@ -39,16 +38,26 @@ self.addEventListener("install", (e) => {
   })());
 });
 const isCoach = (path) => /^\/coach(\/|\.html|$)/.test(path);
-/** The coach console on a bad connection: after 4 seconds of waiting the stored page opens instead. */
-async function coachPage(e) {
-  const stored = await caches.match("/coach.html");
+const filesOf = (html) => [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+\.(?:js|css))"/g)].map((m) => m[1]);
+/**
+ * Opening the app. A new version comes from the network, but only complete: the page is there quickly, its code can hang for
+ * minutes in a gym and then the screen stays empty. Not all here within a few seconds = the version that is on this device.
+ */
+async function openPage(e, name, ms) {
+  const stored = await caches.match(name);
   const online = fetch(e.request);
   if (!stored) { // the first time on this device: from now on it opens without internet too
-    e.waitUntil(online.then((res) => (res.ok ? keep("/coach.html") : undefined)).catch(() => {}));
+    e.waitUntil(online.then((res) => (res.ok ? keep(name) : undefined)).catch(() => {}));
     return online;
   }
-  online.catch(() => {});
-  return Promise.race([online.catch(() => stored), new Promise((r) => setTimeout(() => r(stored), 4000))]);
+  const complete = online.then(async (res) => {
+    if (!res.ok) return stored;
+    const cache = await caches.open(CACHE);
+    await Promise.all(filesOf(await res.clone().text()).map(async (f) => (await caches.match(f)) || cache.add(f)));
+    return res;
+  }).catch(() => stored);
+  e.waitUntil(complete);
+  return Promise.race([complete, new Promise((r) => setTimeout(() => r(stored), ms))]);
 }
 
 self.addEventListener("activate", (e) => {
@@ -101,9 +110,9 @@ self.addEventListener("fetch", (e) => {
   if (/^\/(auth|rest|functions|realtime)\/v1\//.test(url.pathname)) return; // the same, in the local sandbox
 
   // App navigations + HTML → network-first so a fresh deploy is picked up the
-  // moment the phone is online; offline, the page that was stored with its files.
+  // moment the phone is online; offline or on a hanging connection the page that was stored with its files.
   if (req.mode === "navigate" || (url.origin === self.location.origin && url.pathname.endsWith(".html"))) {
-    e.respondWith(isCoach(url.pathname) ? coachPage(e) : fetch(req).catch(() => caches.match("/index.html")));
+    e.respondWith(isCoach(url.pathname) ? openPage(e, "/coach.html", 4000) : openPage(e, "/index.html", 3000));
     return;
   }
 

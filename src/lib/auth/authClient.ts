@@ -69,6 +69,8 @@ export async function signIn(athleteId: string, accessCode: string): Promise<Sig
   // Authenticate against Supabase (id -> synthetic email, access code -> password).
   const { error } = await supabase.auth.signInWithPassword({ email: idToEmail(id), password: code });
   if (error) {
+    // No signal is not a wrong code.
+    if (error.name === "AuthRetryableFetchError" || (typeof navigator !== "undefined" && navigator.onLine === false)) return { ok: false, error: "No connection right now. Check your internet and try again." };
     return { ok: false, error: "That ID and code don't match. Check both and try again." };
   }
 

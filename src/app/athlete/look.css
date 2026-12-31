@@ -326,3 +326,11 @@ html[data-mode="dark"] body { background: var(--n-bg); }
 .nx-msg { min-height: 20px; margin: 8px 0; color: var(--n-bad) !important; }
 /* A product with checked values (Verified in nutrition/ui.tsx), for athlete and coach. */
 .n-ver { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; vertical-align: -2px; color: var(--c-green-t); font-size: 13px; font-weight: 600; } .n-ver i { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--c-green-p); } .n-ver svg { width: 11px; height: 11px; stroke-width: 3.6; }
+
+/* What is only on this phone for now (syncNote.ts), and a part of the app that isn't downloaded yet. */
+.n-sync{display:flex;align-items:center;gap:12px;margin:0 22px 10px;padding:10px 14px;border-radius:14px;background:var(--n-soft);color:var(--n-ink);font-size:14px;line-height:1.4}
+.n-sync[hidden]{display:none}
+.n-sync span{flex:1}
+.n-sync button{flex:none;min-height:44px;padding:0 14px;border:0;border-radius:12px;background:var(--n-btn);color:var(--n-on-btn,#fff);font:600 14px/1 inherit;font-family:inherit}
+.n-lost{display:flex;flex-direction:column;gap:12px;justify-content:center;height:100%;padding:0 22px}
+.n-lost h2,.n-lost p{margin:0}

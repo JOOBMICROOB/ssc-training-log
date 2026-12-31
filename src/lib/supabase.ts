@@ -11,6 +11,21 @@ if (!url || !anonKey) {
 }
 
 /**
+ * In a gym a request can hang without ever failing: the bars are there, nothing comes through. After a while it counts as
+ * failed, so what waits behind it can be tried again. The answer is read here too, because that can hang just as well.
+ */
+const inTime = (readMs: number, writeMs: number): typeof fetch => async (input, init) => {
+  const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase(), stop = new AbortController(), given = init?.signal;
+  const pass = () => stop.abort(given?.reason);
+  if (given?.aborted) pass(); else given?.addEventListener("abort", pass, { once: true });
+  const timer = setTimeout(() => stop.abort(new DOMException("No answer in time", "TimeoutError")), method === "GET" || method === "HEAD" || /\/auth\/v1\//.test(String(input instanceof Request ? input.url : input)) ? readMs : writeMs);
+  try {
+    const res = await fetch(input, { ...init, signal: stop.signal }), none = method === "HEAD" || res.status === 204 || res.status === 205 || res.status === 304;
+    return new Response(none ? null : await res.arrayBuffer(), { status: res.status, statusText: res.statusText, headers: res.headers });
+  } finally { clearTimeout(timer); given?.removeEventListener("abort", pass); }
+};
+
+/**
  * Shared Supabase client.
  * - persistSession + autoRefreshToken keep everyone logged in across visits
  *   (the brief's "no re-entering credentials each time").
@@ -22,6 +37,7 @@ export const supabase = createClient<Database>(url, anonKey, {
     autoRefreshToken: true,
     detectSessionInUrl: true,
   },
+  global: { fetch: inTime(20_000, 60_000) },
 });
 
 /**
@@ -38,4 +54,5 @@ export const coachSupabase = createClient<Database>(url, anonKey, {
     detectSessionInUrl: false,
     storageKey: "sb-coach-auth",
   },
+  global: { fetch: inTime(60_000, 90_000) }, // whole lists of athletes at once
 });

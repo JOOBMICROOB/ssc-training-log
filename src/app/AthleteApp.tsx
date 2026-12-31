@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Component, lazy, Suspense, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import "./athlete/design.css";
 import "./athlete/look.css";
 import "./athlete/color.css";
@@ -14,7 +14,8 @@ import { wireCompetitions } from "./athlete/wireCompetitions";
 import type { MainLift } from "../lib/program/program";
 import { keepBadge } from "../lib/push/badge";
 import { getSession, signOut, subscribe, type AthleteSession } from "../lib/auth/authClient";
-import { finalizeWeeklyAdherence, hydrateFromServer, autoLockStaleSessions, isBlankDashboard } from "../lib/data/athleteData";
+import { finalizeWeeklyAdherence, hasPendingSync, hydrateFromServer, autoLockStaleSessions, isBlankDashboard } from "../lib/data/athleteData";
+import { syncNote } from "./athlete/syncNote";
 import { wirePullToRefresh } from "./athlete/pullToRefresh";
 import { pushSupported, pushPermission, enablePush } from "../lib/push/push";
 import { keepLook } from "./athlete/appearance";
@@ -77,6 +78,18 @@ const NAV: NavItem[] = [
 /** Which way a page lies from another: the pages of the menu from left to right, what opens from Home behind them. */
 const PLACE: Record<Screen, number> = { login: 0, dashboard: 0, training: 1, lift: 2, bodyweight: 3, shop: 4, competitions: 4 };
 const HYDRATE_WAIT_MS = 6000; // offline / slow: show what we have after this
+
+/** Nutrition is a download of its own. Right after an update without internet it isn't here yet: then training has to stay within reach. */
+class NeedsNet extends Component<{ onTraining?: () => void; children: ReactNode }, { error: Error | null }> {
+  state = { error: null as Error | null };
+  static getDerivedStateFromError(error: Error) { return { error }; }
+  render() {
+    const e = this.state.error;
+    if (!e) return this.props.children;
+    if (!/import|module|fetch|load|preload/i.test(e.message)) throw e;
+    return <div className="n-stage n"><div className="n-lost" role="alert"><h2>Nutrition needs internet once</h2><p className="n-s">The app was just updated. After this it works without internet again.</p><button className="n-btn" onClick={() => window.location.reload()}>Try Again</button>{this.props.onTraining && <button className="n-btn q" onClick={this.props.onTraining}>Go to Training</button>}</div></div>;
+  }
+}
 
 export function AthleteApp() {
   const [session, setSession] = useState<AthleteSession | null>(() => getSession());
@@ -187,6 +200,7 @@ export function AthleteApp() {
     host.querySelector(".n-logo")?.addEventListener("click", go("dashboard"));
 
     let cleanup: (() => void) | undefined;
+    const quiet = session ? syncNote(host, session.athleteId, () => void signOut()) : undefined;
 
     // Pull-to-refresh → a real cloud resync (and it retries any logs that failed to
     // upload earlier). Deliberately NOT on the training screen: logging a session
@@ -246,7 +260,7 @@ export function AthleteApp() {
         id.className = "n-s";
         id.textContent = session.athleteId;
         btn.appendChild(id);
-        btn.addEventListener("click", () => { if (confirm("Log out of the app?")) void signOut(); });
+        btn.addEventListener("click", () => { if (confirm(hasPendingSync() ? "Not everything has reached your coach yet. It stays on this phone and is sent the next time you log in here.\n\nLog out anyway?" : "Log out of the app?")) void signOut(); });
         rows.appendChild(btn);
       }
     }
@@ -277,7 +291,7 @@ export function AthleteApp() {
       cleanup = wireTraining(host, session.athleteId);
     }
 
-    return () => { cleanup?.(); ptrCleanup?.(); };
+    return () => { cleanup?.(); ptrCleanup?.(); quiet?.(); };
   }, [screen, showFrame, inNutrition, both, session, selectedLift]);
 
   return (
@@ -295,9 +309,11 @@ export function AthleteApp() {
         />
       ) : inNutrition ? (
         <div className="n-phone">
-          <Suspense fallback={<div className="n-stage" />}>
-            <NutritionApp key={modules.userId} athleteId={session.athleteId} userId={modules.userId} onSwitch={both ? () => pickModule("training") : undefined} />
-          </Suspense>
+          <NeedsNet onTraining={both ? () => pickModule("training") : undefined}>
+            <Suspense fallback={<div className="n-stage" />}>
+              <NutritionApp key={modules.userId} athleteId={session.athleteId} userId={modules.userId} onSwitch={both ? () => pickModule("training") : undefined} />
+            </Suspense>
+          </NeedsNet>
         </div>
       ) : (
         <div className="n-phone">

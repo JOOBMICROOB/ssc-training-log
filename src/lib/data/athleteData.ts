@@ -40,6 +40,7 @@ import { epleyE1rm } from "../calc/epley";
 import { DONE_FROM, walkStreak, type Streak, type StreakDay } from "../calc/streak";
 import { mergeBlockNotes, type BlockNote } from "../program/blockNotes";
 import { readRows, type ReadRows } from "./rowCache";
+import { before, rebase, same } from "./unsent";
 import { mergeGyms, liveGyms, mainGymId, isGymSpecific, type Gym, type GymState, type GymType } from "../program/gyms";
 
 /**
@@ -243,17 +244,31 @@ let ownAthleteId: string | null = null;
 const memDash = new Map<string, string>();
 const inMemory = (athleteId: string) => staffMode && athleteId !== ownAthleteId;
 function readDash(athleteId: string): string | null {
-  return inMemory(athleteId) ? memDash.get(athleteId) ?? null : localStorage.getItem(key(athleteId));
+  return inMemory(athleteId) ? memDash.get(athleteId) ?? null : spill.get(athleteId) ?? localStorage.getItem(key(athleteId));
 }
+// A phone without room left: what is logged stays here while the app is open, and still goes to the cloud.
+const spill = new Map<string, string>();
 // Which version of the cloud a copy in memory is, to the letter. Any change here, an own edit too, makes it unknown again.
 const heldAt = new Map<string, string>();
-/** Throws like localStorage.setItem would (callers already guard it). */
 function writeDash(athleteId: string, data: unknown) { writeDashText(athleteId, JSON.stringify(data)); }
 function writeDashText(athleteId: string, json: string) {
   heldAt.delete(athleteId);
   if (inMemory(athleteId)) memDash.set(athleteId, json);
-  else localStorage.setItem(key(athleteId), json);
+  else try { localStorage.setItem(key(athleteId), json); spill.delete(athleteId); } catch { spill.set(athleteId, json); }
 }
+// What an athlete's row was before the first change that didn't reach the cloud yet. There is one = something still has to be
+// sent. On a phone it is stored, so closing the app in a gym without signal loses nothing; on a coach's computer in memory.
+const baseKey = (athleteId: string) => `ssc.base.${athleteId}`;
+const baseMem = new Map<string, string>();
+const baseOf = (athleteId: string): string | null => baseMem.get(athleteId) ?? (inMemory(athleteId) ? null : localStorage.getItem(baseKey(athleteId)));
+function setBase(athleteId: string, json: string | null) {
+  baseMem.delete(athleteId);
+  if (json != null && inMemory(athleteId)) { baseMem.set(athleteId, json); return; }
+  try { if (json == null) localStorage.removeItem(baseKey(athleteId)); else localStorage.setItem(baseKey(athleteId), json); }
+  catch { if (json != null) { try { localStorage.removeItem(baseKey(athleteId)); } catch { /* nothing there */ } baseMem.set(athleteId, json); } }
+}
+const unsent = (athleteId: string): boolean => baseOf(athleteId) != null;
+const edits: Record<string, number> = {}; // changes on this device since the page opened
 /** Switch to staff mode: move every other athlete's cached dashboard out of
  *  localStorage into memory, freeing the quota for good. */
 function enterStaffMode() {
@@ -376,13 +391,12 @@ function hold(athleteId: string): Held | null {
 export const viewDashboard = (athleteId: string): DashboardData => hold(athleteId)?.data ?? getDashboard(athleteId);
 
 function save(athleteId: string, data: DashboardData) {
-  try {
-    writeDash(athleteId, data);
-  } catch {
-    /* storage may be unavailable */
-  }
-  pushToServer(athleteId, data);
+  if (!unsent(athleteId)) { setBase(athleteId, JSON.stringify(getDashboard(athleteId))); dirtyAt[athleteId] = Date.now(); }
+  edits[athleteId] = (edits[athleteId] ?? 0) + 1;
+  writeDash(athleteId, data);
+  pushToServer(athleteId);
   listeners.forEach((cb) => cb());
+  tellSync();
 }
 
 /**
@@ -1685,7 +1699,8 @@ type SyncTarget = { userId: string; channel: ReturnType<typeof supabase.channel>
 const syncTargets: Record<string, SyncTarget> = {};
 // The generated Database type predates app_state/app_profiles; use an untyped
 // view for those table calls until `supabase gen types` is re-run.
-type UntypedClient = { from: (t: string) => { upsert: (v: unknown, o?: unknown) => Promise<{ error: unknown }>; select: (c: string) => { eq: (col: string, v: string) => { maybeSingle: () => Promise<{ data: { data?: DashboardData } | null; error: unknown }> } } } };
+type Changed = { data: { updated_at?: string }[] | null; error: unknown };
+type UntypedClient = { from: (t: string) => { upsert: (v: unknown, o?: unknown) => Promise<{ error: unknown }> & { select?: (c: string) => Promise<Changed> }; update: (v: unknown) => { eq: (col: string, v: string) => { eq: (col: string, v: string) => { select: (c: string) => Promise<Changed> } } }; select: (c: string) => { eq: (col: string, v: string) => { maybeSingle: () => Promise<{ data: { data?: DashboardData; updated_at?: string } | null; error: unknown }> } } } };
 const untyped = (c: RawClient) => c as unknown as UntypedClient;
 
 // The athlete app uses `supabase`; the coach console switches these to its own
@@ -1836,33 +1851,85 @@ export function mergeDashboard(server: Partial<DashboardData>, incoming: Dashboa
   };
 }
 
-// A logged set that fails to upload (offline / weak signal / lapsed auth) must
-// never be stranded on the phone. Failed pushes are remembered here and retried
-// automatically — on reconnect, on the next app open, and on a short timer — so
-// the athlete's data always catches up to the cloud.
-const pendingPush = new Set<string>();
-let onlineHooked = false;
+// --- on a bad connection ------------------------------------------------------
+// What is logged is on the phone at once and never waits for the network. What still has to go (`unsent`) goes as soon as it
+// can: when the connection is back, when the app comes to the front again, on a timer and at the next opening.
+let own: { athleteId: string; ok: boolean } | null = null; // the athlete signed in on this phone, and did the first sync get through
+let hooked = false, hiddenAt = 0;
+const failedTries: Record<string, number> = {}; // in a row, per athlete: each retry waits twice as long
+const retryTimer: Record<string, unknown> = {};
+const dirtyAt: Record<string, number> = {};
+const knownAt: Record<string, string | undefined> = {}; // the moment of the cloud's row that is in the copy here
+let signInAgain = false; // the cloud doesn't know this phone any more: nothing gets through until they log in
+const syncListeners = new Set<() => void>();
+const tellSync = () => syncListeners.forEach((cb) => cb());
+const SLOW_MS = 8000;
+
 function hookOnline() {
-  if (onlineHooked || typeof window === "undefined") return;
-  onlineHooked = true;
-  window.addEventListener("online", () => void flushPendingSync());
+  if (hooked || typeof window === "undefined") return;
+  hooked = true;
+  window.addEventListener("online", () => { wake(); tellSync(); });
+  window.addEventListener("offline", tellSync);
+  if (typeof document === "undefined") return;
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") { hiddenAt = Date.now(); return; }
+    wake(Date.now() - hiddenAt > 60_000); // a phone in a pocket hears nothing: ask what changed
+  });
 }
-const failedTries: Record<string, number> = {}; // in a row, per athlete: each retry waits twice as long, at most 5 minutes
+/** A good moment to try again at once: everything that waits, and the first sync when that never got through. */
+function wake(look = false) {
+  for (const k of Object.keys(failedTries)) delete failedTries[k];
+  if (own && (!own.ok || look)) void hydrateFromServer(own.athleteId, own.ok).catch(() => {});
+  else flushPendingSync();
+}
 function queuePending(athleteId: string) {
-  const tries = (failedTries[athleteId] = (failedTries[athleteId] ?? 0) + 1), delay = Math.min(6000 * 2 ** (tries - 1), 300_000);
-  pendingPush.add(athleteId);
+  const tries = (failedTries[athleteId] = (failedTries[athleteId] ?? 0) + 1), delay = Math.min(6000 * 2 ** (tries - 1), own?.athleteId === athleteId ? 60_000 : 300_000);
   hookOnline();
-  window.setTimeout(() => {
-    if (pendingPush.has(athleteId)) pushToServer(athleteId, getDashboard(athleteId));
+  if (retryTimer[athleteId] != null) window.clearTimeout?.(retryTimer[athleteId] as number);
+  retryTimer[athleteId] = window.setTimeout(() => {
+    delete retryTimer[athleteId];
+    if (own?.athleteId === athleteId && !own.ok) void hydrateFromServer(athleteId).catch(() => {});
+    else if (unsent(athleteId)) pushToServer(athleteId);
   }, delay);
+  tellSync();
 }
-/** Re-push every athlete whose last upload failed. Safe to call anytime. */
+const waitingIds = () => [...new Set([...Object.keys(syncTargets), ...baseMem.keys(), ...Object.keys(edits)])].filter(unsent);
+/** Send again what didn't get through. Safe to call anytime. */
 export function flushPendingSync() {
-  for (const id of [...pendingPush]) pushToServer(id, getDashboard(id));
+  for (const id of waitingIds()) pushToServer(id);
 }
-/** True if any local change is still waiting to reach the cloud (for UI hints). */
+/** True while any change here is still on its way to the cloud. */
 export function hasPendingSync(): boolean {
-  return pendingPush.size > 0;
+  return waitingIds().length > 0;
+}
+/** What the athlete may know: "waiting" = on this phone and not at the coach yet, and that takes longer than usual. */
+export function syncState(athleteId: string): "ok" | "waiting" | "signin" {
+  if (!unsent(athleteId)) return "ok";
+  if (signInAgain) return "signin";
+  const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+  return offline || (failedTries[athleteId] ?? 0) > 0 || Date.now() - (dirtyAt[athleteId] ?? 0) > SLOW_MS ? "waiting" : "ok";
+}
+export function subscribeSync(cb: () => void): () => void {
+  syncListeners.add(cb);
+  const slow = window.setInterval(cb, 4000); // "takes longer than usual" is a matter of time
+  return () => { syncListeners.delete(cb); window.clearInterval(slow); };
+}
+
+/** The cloud's row with what was changed here on top. */
+function onTop(athleteId: string, server: DashboardData, mine = getDashboard(athleteId)): DashboardData {
+  const base = baseOf(athleteId);
+  return mergeDashboard(server, base ? rebase<DashboardData>(JSON.parse(base) as DashboardData, mine, server) : mine);
+}
+/** A row from the cloud comes in: from the first sync, a refresh, or live. An answer that was overtaken by a newer one is ignored. */
+function takeIn(athleteId: string, server: DashboardData, at: string | undefined, self: boolean): DashboardData | null {
+  if (before(at, knownAt[athleteId])) return null;
+  const waiting = unsent(athleteId);
+  const next = waiting ? onTop(athleteId, server) : self ? mergeDashboard(getDashboard(athleteId), server) : server;
+  writeDash(athleteId, next);
+  if (waiting) setBase(athleteId, JSON.stringify(server));
+  if (at) knownAt[athleteId] = at;
+  listeners.forEach((cb) => cb());
+  return next;
 }
 
 // True only for the un-hydrated BLANK default: the placeholder name AND no real
@@ -1879,73 +1946,105 @@ function isUntouchedBlank(data: DashboardData): boolean {
 /** Nothing on this device yet for this athlete (first sync still has to land). */
 export const isBlankDashboard = (athleteId: string): boolean => isUntouchedBlank(getDashboard(athleteId));
 
-// Serialize pushes per athlete so read-merge-write steps never race each other.
-const pushChain: Record<string, Promise<void>> = {};
-function pushToServer(athleteId: string, data: DashboardData) {
+// One push at a time per athlete; what is logged meanwhile goes along in the next one, together.
+const pushing = new Set<string>();
+function pushToServer(athleteId: string) {
   // Safety net: never push a TRULY blank/un-hydrated dashboard — the default name
   // AND no real content at all. That's the eviction-blank that reset profiles to
   // defaults. A real athlete whose profile fields are being corrected (name still
   // the placeholder, but with logs/weeks/PRs) must still push, so corrections land.
-  if (isUntouchedBlank(data)) return;
-  const t = syncTargets[athleteId];
-  if (!t) { queuePending(athleteId); return; } // not synced yet → remember + retry
-  const sb = untyped(t.raw);
-  const run = async () => {
-    try {
-      // supabase-js reports a lost connection in `error`, it doesn't throw. Unread is not the same as
-      // empty: without the cloud's copy nothing may be written over it, and a refused write isn't saved.
-      const { data: row, error: unread } = await sb.from("app_state").select("data").eq("user_id", t.userId).maybeSingle();
-      if (unread) throw unread;
-      const merged = row?.data ? mergeDashboard(row.data as Partial<DashboardData>, data) : data;
-      const { error: unsaved } = await sb.from("app_state").upsert({ user_id: t.userId, data: merged }, { onConflict: "user_id" });
-      if (unsaved) throw unsaved;
-      // Reflect the merged truth locally so this device stops carrying stale fields.
-      try {
-        writeDash(athleteId, merged);
-      } catch {
-        /* ignore */
-      }
-      pendingPush.delete(athleteId); // upload landed
-      delete failedTries[athleteId];
-      listeners.forEach((cb) => cb());
-    } catch (e) {
-      if ((e as { code?: string })?.code === "42501") { pendingPush.delete(athleteId); return; } // not this account's to write: trying again won't help
-      console.warn("[sync] push failed — will retry", e);
-      queuePending(athleteId); // remember it and try again later
+  if (isUntouchedBlank(getDashboard(athleteId))) return;
+  if (!syncTargets[athleteId]) { queuePending(athleteId); return; } // not synced yet → remember + retry
+  if (pushing.has(athleteId)) return;
+  pushing.add(athleteId);
+  void send(athleteId).then(() => true, (e: unknown) => e).then((r) => {
+    pushing.delete(athleteId);
+    if (r === true) { delete failedTries[athleteId]; signInAgain = signInAgain && own?.athleteId !== athleteId; tellSync(); return; }
+    if ((r as { code?: string })?.code === "42501") {
+      // Not this account's to write: trying again won't help a coach. On the athlete's own phone it means the login ran out: keep everything.
+      if (own?.athleteId !== athleteId) { setBase(athleteId, null); return; }
+      signInAgain = true;
     }
-  };
-  pushChain[athleteId] = (pushChain[athleteId] ?? Promise.resolve()).then(run, run);
+    console.warn("[sync] push failed — will retry", r);
+    queuePending(athleteId);
+  });
+}
+/** Read, put ours on top, write; as long as something new was logged meanwhile once more. */
+async function send(athleteId: string): Promise<void> {
+  for (let clash = 0; ;) {
+    const t = syncTargets[athleteId];
+    if (!t) throw new Error("not connected");
+    const table = () => untyped(t.raw).from("app_state");
+    // supabase-js reports a lost connection in `error`, it doesn't throw. Unread is not the same as
+    // empty: without the cloud's copy nothing may be written over it, and a refused write isn't saved.
+    const { data: row, error: unread } = await table().select("data,updated_at").eq("user_id", t.userId).maybeSingle();
+    if (unread) throw unread;
+    if (!row && knownAt[athleteId]) throw Object.assign(new Error("the row can't be seen"), { code: "42501" }); // it was there: this phone is no longer signed in
+    const n = edits[athleteId] ?? 0, mine = getDashboard(athleteId), merged = row?.data ? onTop(athleteId, row.data, mine) : mine;
+    let at: string | undefined;
+    if (row?.updated_at) {
+      // Only when nobody else wrote since we read it: a slow upload takes long enough for the coach to publish in between.
+      const { data: done, error } = await table().update({ data: merged }).eq("user_id", t.userId).eq("updated_at", row.updated_at).select("updated_at");
+      if (error) throw error;
+      at = done?.[0]?.updated_at;
+      if (!at) {
+        if (++clash < 4) continue;
+        const { error: refused } = await table().upsert({ user_id: t.userId, data: merged }, { onConflict: "user_id" }); // tells whether we may write at all
+        if (refused) throw refused;
+      }
+    } else {
+      const { error } = await table().upsert({ user_id: t.userId, data: merged }, { onConflict: "user_id" });
+      if (error) throw error;
+    }
+    clash = 0;
+    const heard = before(at, knownAt[athleteId]); // something newer came in live already, with ours in it
+    if ((edits[athleteId] ?? 0) === n) {
+      if (!heard) { writeDash(athleteId, merged); if (at) knownAt[athleteId] = at; }
+      setBase(athleteId, null);
+      listeners.forEach((cb) => cb());
+      return;
+    }
+    if (!heard) {
+      const now = getDashboard(athleteId);
+      writeDash(athleteId, mergeDashboard(merged, rebase<DashboardData>(mine, now, merged)));
+      setBase(athleteId, JSON.stringify(merged));
+      if (at) knownAt[athleteId] = at;
+    }
+    dirtyAt[athleteId] = Date.now();
+    listeners.forEach((cb) => cb());
+  }
 }
 
-async function hydrateTarget(athleteId: string, userId: string, seedIfEmpty: boolean, raw: RawClient): Promise<void> {
+/** Returns whether the cloud answered. */
+async function hydrateTarget(athleteId: string, userId: string, seedIfEmpty: boolean, raw: RawClient): Promise<boolean> {
   // Already live for this same user + client: the channel keeps it current, so a
   // resync only re-reads the row instead of tearing down and re-joining realtime.
   const existing = syncTargets[athleteId];
   const keepChannel = !!existing?.channel && existing.userId === userId && existing.raw === raw;
   if (!keepChannel) existing?.channel?.unsubscribe();
   syncTargets[athleteId] = { userId, channel: keepChannel ? existing!.channel : null, raw };
-  const sb = untyped(raw);
+  const read = (cols: string) => untyped(raw).from("app_state").select(cols).eq("user_id", userId).maybeSingle();
 
-  const { data: row, error } = await sb.from("app_state").select("data").eq("user_id", userId).maybeSingle();
+  // Asked again and nothing changed: one line instead of the whole row.
+  if (knownAt[athleteId] && isLoaded(athleteId)) {
+    const { data: now } = await read("updated_at");
+    if (now?.updated_at && now.updated_at === knownAt[athleteId]) { if (!keepChannel) followRow(athleteId, userId, seedIfEmpty, raw); return true; }
+  }
+  const { data: row, error } = await read("data,updated_at");
   if (!error && row?.data) {
-    const server = row.data as DashboardData;
+    const server = row.data as DashboardData, had = unsent(athleteId);
     // Own data: keep any local-only logs the server hasn't seen yet, but let the
     // server win on profile/scalars. Coach view: take the server as-is.
     // An edit that didn't get through yet stays on top of it.
-    const next = pendingPush.has(athleteId) ? mergeDashboard(server, getDashboard(athleteId)) : seedIfEmpty ? mergeDashboard(getDashboard(athleteId), server) : server;
-    try {
-      writeDash(athleteId, next);
-    } catch {
-      /* ignore */
-    }
-    listeners.forEach((cb) => cb());
-    if (seedIfEmpty && JSON.stringify(next) !== JSON.stringify(server)) pushToServer(athleteId, next);
-  } else if (!error && seedIfEmpty) {
+    const next = takeIn(athleteId, server, row.updated_at, seedIfEmpty);
+    if (next && seedIfEmpty && !had && !same(next, server)) { setBase(athleteId, JSON.stringify(server)); dirtyAt[athleteId] = Date.now(); pushToServer(athleteId); }
+  } else if (!error && seedIfEmpty && !knownAt[athleteId]) {
     // First login on the server: push whatever this device has (seed or local).
-    await sb.from("app_state").upsert({ user_id: userId, data: getDashboard(athleteId) }, { onConflict: "user_id" });
+    await untyped(raw).from("app_state").upsert({ user_id: userId, data: getDashboard(athleteId) }, { onConflict: "user_id" });
   }
 
   if (!keepChannel) followRow(athleteId, userId, seedIfEmpty, raw);
+  return !error;
 }
 /** Changes in this athlete's row come in by themselves from now on. */
 function followRow(athleteId: string, userId: string, seedIfEmpty: boolean, raw: RawClient) {
@@ -1958,15 +2057,8 @@ function followRow(athleteId: string, userId: string, seedIfEmpty: boolean, raw:
       "postgres_changes",
       { event: "*", schema: "public", table: "app_state", filter: `user_id=eq.${userId}` },
       (payload) => {
-        const remote = (payload.new as { data?: DashboardData } | null)?.data;
-        if (!remote) return;
-        const next = pendingPush.has(athleteId) ? mergeDashboard(remote, getDashboard(athleteId)) : seedIfEmpty ? mergeDashboard(getDashboard(athleteId), remote) : remote;
-        try {
-          writeDash(athleteId, next);
-        } catch {
-          /* ignore */
-        }
-        listeners.forEach((cb) => cb());
+        const row = payload.new as { data?: DashboardData; updated_at?: string } | null;
+        if (row?.data) takeIn(athleteId, row.data, row.updated_at, seedIfEmpty);
       },
     )
     .subscribe();
@@ -1978,12 +2070,19 @@ function followRow(athleteId: string, userId: string, seedIfEmpty: boolean, raw:
  * Athlete self-sync after sign-in: pull their row into localStorage (or seed the
  * server from local on first login), then keep both in step. Safe to call again.
  */
-export async function hydrateFromServer(athleteId: string): Promise<void> {
-  const { data: userRes } = await supabase.auth.getUser();
-  const uid = userRes.user?.id ?? null;
-  if (!uid) return; // no session → stay local-only
+export async function hydrateFromServer(athleteId: string, onlyOwn = false): Promise<void> {
+  own = { athleteId, ok: own?.athleteId === athleteId && own.ok };
+  hookOnline();
+  const late = () => { if (own?.athleteId === athleteId) { own.ok = false; queuePending(athleteId); } }; // everything works from the phone; tried again by itself
+  // Who this is stands on the phone; only a login that ran out asks the network.
+  const { data: s, error: noSession } = await supabase.auth.getSession().catch((e: unknown) => ({ data: { session: null }, error: e as { name?: string } }));
+  const uid = s.session?.user.id ?? null;
+  if (!uid) { signInAgain = !noSession || /^Auth(?!Retryable|Unknown)/.test(noSession.name ?? ""); late(); return; } // no signal is not the same as signed out
   leaveStaffMode(athleteId);
-  await hydrateTarget(athleteId, uid, true, supabase);
+  const answered = await hydrateTarget(athleteId, uid, true, supabase).catch(() => false);
+  if (own?.athleteId !== athleteId) return; // signed out meanwhile
+  if (!answered) { late(); return; }
+  own.ok = true; signInAgain = false; delete failedTries[athleteId];
   // Lock every already-logged session to the template it currently reads against,
   // so a later coach edit can't misalign its position-keyed logs. freezeExistingLogs
   // returns the same object reference when there's nothing to add.
@@ -1991,7 +2090,7 @@ export async function hydrateFromServer(athleteId: string): Promise<void> {
   const migrated = freezeExistingLogs(before);
   if (migrated !== before) save(athleteId, migrated);
   flushPendingSync(); // re-push anything a previous session failed to upload
-  await hydrateShared(false); // pull the shared competition list too
+  if (!onlyOwn) await hydrateShared(false); // pull the shared competition list too
 }
 
 /** Coach-side: connect each of the coach's athletes' rows (read + live). */
@@ -2010,7 +2109,8 @@ export async function hydrateAthletes(list: { athleteId: string; userId: string 
       row: (u, json, at) => {
         const id = byUser.get(u)!;
         // The coach takes the cloud as it is; an edit that didn't get through yet stays on top of it.
-        try { if (pendingPush.has(id)) writeDash(id, mergeDashboard(JSON.parse(json) as DashboardData, getDashboard(id))); else { writeDashText(id, json); heldAt.set(id, at); } } catch { /* storage full/unavailable */ }
+        if (before(at, knownAt[id])) return;
+        if (unsent(id)) takeIn(id, JSON.parse(json) as DashboardData, at, false); else { writeDashText(id, json); heldAt.set(id, at); knownAt[id] = at; }
       },
       some: () => listeners.forEach((cb) => cb()),
     });
@@ -2047,7 +2147,7 @@ export async function hydrateAthletesReadonly(list: { athleteId: string; userId:
     const { found, failed } = await readRows(rowsOf, [...byUser.keys()], {
       held: (u) => heldHere(byUser.get(u)!),
       want: (u, at) => Date.parse(at) > since.get(u)!,
-      row: (u, json, at) => { const id = byUser.get(u)!; try { writeDashText(id, json); heldAt.set(id, at); } catch { /* storage full/unavailable */ } },
+      row: (u, json, at) => { const id = byUser.get(u)!; writeDashText(id, json); heldAt.set(id, at); },
       some: () => listeners.forEach((cb) => cb()),
     });
     if (team.size) Object.assign(teamRead, { got: found.filter((u) => team.has(u)).length, failed });
@@ -2060,7 +2160,7 @@ export async function hydrateAthletesReadonly(list: { athleteId: string; userId:
 
 /** This athlete is no longer followed live (archived, or with another coach). What is still on its way goes first. */
 export function releaseAthlete(athleteId: string) {
-  if (pendingPush.has(athleteId)) return;
+  if (unsent(athleteId)) return;
   syncTargets[athleteId]?.channel?.unsubscribe();
   delete syncTargets[athleteId];
 }
@@ -2068,6 +2168,9 @@ export function releaseAthlete(athleteId: string) {
 /** Drop all cloud connections (on sign-out). */
 export function stopSync() {
   heldAt.clear();
+  own = null; signInAgain = false;
+  for (const o of [knownAt, failedTries]) for (const k of Object.keys(o)) delete o[k];
+  for (const k of Object.keys(retryTimer)) { window.clearTimeout?.(retryTimer[k] as number); delete retryTimer[k]; }
   for (const id of Object.keys(syncTargets)) {
     syncTargets[id].channel?.unsubscribe();
     delete syncTargets[id];

@@ -45,6 +45,10 @@ athletes are Dutch.
   **Any field more than one device writes needs a real merge** (per-key timestamps
   + tombstones), otherwise a stale device silently overwrites it. A blank /
   un-hydrated dashboard must never be pushed over a real one.
+- Bad connection (`badConnection.test.ts`, `unsent.ts`): a device sends only what IT changed. At the first unsent change `save()` keeps what the cloud had (`ssc.base.<id>`, stored on a phone, so closing the app loses nothing);
+  `onTop` puts the difference on the cloud's row, and the write only lands when nobody wrote in between (`updated_at`). So never push a whole dashboard yourself and never write `app_state` of an athlete around `save()`. One push at a time,
+  what is logged meanwhile goes along together. Every request has a time limit (`supabase.ts`). The athlete sees one line when something waits (`syncNote.ts`, `syncState`); "Log in again" when the login ran out: then nothing is dropped.
+- `public/sw.js` opens the app from the phone when a new version isn't completely here within 3 seconds; a new version never reloads the training page while it is open (`main.tsx`).
 - Coach/nutritionist devices keep athlete dashboards and builder programs **in
   memory** (cloud is the truth); localStorage only buffers unsent edits. Don't
   reintroduce bulk localStorage caching on the coach side (~5 MB quota).
