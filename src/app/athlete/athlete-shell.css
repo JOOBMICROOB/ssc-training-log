@@ -3,6 +3,8 @@
 /* Installed on the home screen there is no browser toolbar: 100vh is the whole screen
    there, while iOS can resolve 100dvh too short and leave a strip uncovered. */
 @media (display-mode: standalone) { :root { --app-h: 100vh; } }
+/* Android: 100vh there also counts the phone's own bar with buttons, which lies over the page (seenHeight.ts). */
+html.droid { --app-h: min(100dvh, var(--seen, 100dvh)); }
 
 .athlete-shell {
   min-height: 100vh;
@@ -48,7 +50,7 @@
 .n-login p { margin: 14px 0 0; text-align: center; color: rgba(255, 255, 255, .82); }
 .n-login p.err { color: #FFC9C9; font-weight: 500; }
 .n-login a { color: #fff; }
-@media (max-width: 520px) { .n-login { width: 100%; min-height: 100vh; border-radius: 0; } }
+@media (max-width: 520px) { .n-login { width: 100%; min-height: var(--app-h); border-radius: 0; } }
 
 /* ---- portrait lock (phone held sideways): who doesn't test Nutrition yet ---- */
 .rotate-guard { display: none; }
@@ -81,9 +83,11 @@
 
 /* ---- a phone held sideways: the page is turned back, so the app stays upright (upright.ts) ----
    Width and height trade places, and so do the notch and the rounded corners. */
+html.droid:not(.turned):not(.kb) :is(.n-shade, .n-full, .n-open) { bottom: auto; height: var(--app-h); }
+@media (max-width: 520px) { html.droid:not(.turned):not(.kb) .n.nu-full { bottom: auto; height: var(--app-h); } }
 html.turned { --app-w: 100dvh; --app-h: 100vw; --sat: env(safe-area-inset-left); --sab: 14px; --nav-b: 14px; height: 100%; overflow: hidden; background: var(--n-top); }
 html.turn-r { --sat: env(safe-area-inset-right); }
-@media (display-mode: standalone) { html.turned { --app-w: 100vh; } }
+@media (display-mode: standalone) { html.turned:not(.droid) { --app-w: 100vh; } }
 html.turned body.athlete-route { position: fixed; top: 50%; left: 50%; width: var(--app-w); height: var(--app-h); min-height: 0; margin: 0; overflow: hidden; transform: translate(-50%, -50%) rotate(-90deg); }
 html.turn-r body.athlete-route { transform: translate(-50%, -50%) rotate(90deg); }
 html.turned #root { height: var(--app-h); min-height: 0; overflow: hidden; }

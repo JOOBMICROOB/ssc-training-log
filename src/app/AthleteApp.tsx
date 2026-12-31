@@ -23,6 +23,7 @@ import { showToast } from "./athlete/toast";
 import { icon } from "./athlete/icons";
 import { enablePressFeedback, pageOut, screenIn } from "./athlete/motion";
 import { NavBar, type NavItem } from "./athlete/NavBar";
+import { watchSeenHeight } from "./athlete/seenHeight";
 import { keepUpright } from "./athlete/upright";
 import { Opening, type Module } from "./athlete/Opening";
 import { cachedModules, loadModules, type Modules } from "../lib/nutrition/access";
@@ -170,6 +171,7 @@ export function AthleteApp() {
 
   // Staying upright is being tested together with Nutrition; everyone else keeps the prompt below.
   const upright = !!modules?.nutrition;
+  useLayoutEffect(watchSeenHeight, []);
   useLayoutEffect(() => (upright ? keepUpright() : undefined), [upright]);
 
   // While a full-bleed frame is showing, lock the document (html/body) so the page
