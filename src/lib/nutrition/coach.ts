@@ -3,6 +3,7 @@ import { addDays, localIso, uid } from "./calc";
 import { isLive, publishSteps, type Drafts, type Step } from "./drafts";
 import { sortPlans } from "./mealPlans";
 import type { CatalogPut } from "./catalog";
+import type { Report } from "./reports";
 import { SharedFoods, SharedRecipes } from "./sharedFoods";
 import { fetchAll, type Sb } from "./store";
 import type { DayRow, DayTotals, Entry, Food, Guide, LibraryRecipe, MealPlan, Note, Plan, Session, Settings, SettingsData } from "./types";
@@ -41,6 +42,8 @@ export class CoachNutri {
   readonly foods: SharedFoods;
   readonly library: SharedRecipes;
   loaded = false; failed = false;
+  /** Products of which an athlete says the values are wrong (0035), the oldest first. */
+  reports: Report[] = [];
   constructor(private sb: Sb, kv: Kv, readonly me: { userId: string; name: string; nutritionist?: boolean }) { this.foods = new SharedFoods(sb, kv); this.library = new SharedRecipes(sb, kv); }
 
   subscribe = (cb: () => void) => { this.subs.add(cb); return () => { this.subs.delete(cb); }; };
@@ -76,6 +79,7 @@ export class CoachNutri {
   load(force = false): Promise<boolean> {
     if (!force && this.loaded && Date.now() - this.at < FRESH_MS) return Promise.resolve(true);
     return (this.busy ??= (async () => {
+      void this.readReports();
       const today = localIso(), from = addDays(today, -OVERVIEW_DAYS);
       try {
         const [totals, days, plans, notes, settings, drafts] = await Promise.all([
@@ -106,6 +110,17 @@ export class CoachNutri {
       this.emit();
       return !this.failed;
     })());
+  }
+
+  /** Without 0035 in the database there are none. */
+  async readReports() {
+    try { const { data, error } = await this.sb.rpc("nutri_reports_open", {}); if (error) return; this.reports = (data as Report[]) ?? []; this.emit(); } catch { /* the next time */ }
+  }
+  /** Settled: the product was changed, or its values are right. Every report of that product at once. */
+  async reportDone(foodId: string, how: "changed" | "right"): Promise<string | null> {
+    try { const { error } = await this.sb.rpc("nutri_report_done", { food: foodId, how }); if (error) return friendly(error.message); } catch (e) { return friendly((e as Error).message ?? ""); }
+    this.reports = this.reports.filter((r) => r.food_id !== foodId); this.emit();
+    return null;
   }
 
   /** One athlete's longer history: totals, days, all messages and settings. */

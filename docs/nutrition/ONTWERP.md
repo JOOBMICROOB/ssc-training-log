@@ -135,3 +135,4 @@ Op vraag van Noa: meer kleur en leven, zoals Duolingo, met behoud van het Specif
 - Bijwerken: Food database, Big product list, Update from the Sheet. Alleen wat veranderde gaat naar de database. Wat uit de sheet verdwijnt, wordt verborgen en niet gewist.
 - De sheet zelf komt nooit in de repo (die is publiek).
 - Een gescande barcode die nergens in staat, wordt opgezocht bij Open Food Facts en vanzelf in de lijst bewaard (migratie 0034). Atleten kunnen alleen een onbekende barcode toevoegen, hoogstens 60 per dag, nooit iets wijzigen. Een nieuwe sheet laat die producten staan. Ze staan apart onder "Scanned, to check" en komen pas in de zoekresultaten als een coach ze nakeek.
+- Hoeveelheid kiezen op de liniaal van Training, per portie, per 100 g of per keukenmaat (gemiddelden in `measures.ts`, Jess moet ze nog nakijken). Foute waarden melden met een voorstel, een coach beslist (migratie 0035, tabel `nutri_reports`).

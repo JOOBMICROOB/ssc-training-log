@@ -130,7 +130,7 @@ function Meal({ m, list, date, onEdit, onMenu }: { m: MealSlot; list: Entry[]; d
         <button className="n-round sm" style={{ background: "none" }} aria-label={`More for ${m.name}`} onClick={onMenu}><I n="more" /></button></div>
       <Fold open={open}>
         {list.map((e) => <button key={e.id} className={`n-row sm${Date.now() - e.sort < 1500 ? " new" : ""}`} onClick={() => onEdit(e)}><span className="t"><b>{e.name}</b><span className="n-s n-num">{amountText(e)}</span></span><span className="v n-num">{kcalText(itemNutrients(e).kcal)}</span></button>)}
-        {before && <button className="nu-copy" onClick={() => n.add(before.items.map(itemOf), date, m.id)}><I n="copy" /><span>Same as {before.date === addDays(date, -1) ? "yesterday" : shortDate(before.date)} <span className="n-s n-num">{kcalText(sum(before.items).kcal)} kcal</span></span></button>}
+        {before && <button className="nu-copy" onClick={() => n.add(before.items.map((e) => n.now(itemOf(e))), date, m.id)}><I n="copy" /><span>Same as {before.date === addDays(date, -1) ? "yesterday" : shortDate(before.date)} <span className="n-s n-num">{kcalText(sum(before.items).kcal)} kcal</span></span></button>}
         {!list.length && !before && <p className="n-s nu-nothing">What you log for {m.name.toLowerCase()} shows here.</p>}
       </Fold>
     </section>
@@ -138,7 +138,7 @@ function Meal({ m, list, date, onEdit, onMenu }: { m: MealSlot; list: Entry[]; d
 }
 function EditEntry({ e, onClose }: { e: Entry; onClose: () => void }) {
   const n = useNutri(), [meal, setMeal] = useState(e.meal);
-  return <AmountSheet item={itemOf(e)} cta="Save" meals={mealsOf(n, [e])} meal={meal} onMeal={setMeal} onSave={(it) => n.change(e, { amount: it.amount, meal })} onDelete={() => n.remove([e], `${e.name} removed`)} onClose={onClose} />;
+  return <AmountSheet item={itemOf(e)} cta="Save" meals={mealsOf(n, [e])} meal={meal} onMeal={setMeal} onSave={(it) => n.change(e, { amount: it.amount, serving_size: it.serving_size, serving_label: it.serving_label, meal })} onDelete={() => n.remove([e], `${e.name} removed`)} onClose={onClose} />;
 }
 
 /** Where a copy goes: which day and, for one meal, which meal. */

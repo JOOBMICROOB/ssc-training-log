@@ -1,5 +1,5 @@
 import { staffPhoto } from "../../../lib/data/staffPhotos";
-import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { CoachSession } from "../../../lib/auth/coachAuth";
 import type { StaffRights } from "../../../lib/nutrition/access";
 import { CoachNutri } from "../../../lib/nutrition/coach";
@@ -33,6 +33,7 @@ const KEY = "ssc.coach.nutriPage";
 /** The coach's Nutrition environment: own pages, same account, same athletes. */
 export default function NutritionModule({ session, rights, clients, selectedId, onSelect, onSync, onSignOut, switcher, onTraining, onPhoto, photo: ownPhoto, children }: { /** the nutritionist: also the athletes without the module, and their training to read */ onPhoto?: () => void; photo?: string | null; children?: ReactNode; onTraining?: () => void; session: CoachSession; rights: StaffRights; clients: ClientRow[]; selectedId: string | null; onSelect: (athleteId: string) => void; onSync: () => Promise<unknown>; onSignOut: () => void; switcher?: ReactNode }) {
   const c = useMemo(() => { if (kept?.userId !== session.userId) kept = { userId: session.userId, it: new CoachNutri(coachSupabase as unknown as Sb, idbKv("ssc-foods-coach"), { userId: session.userId, name: session.name, nutritionist: session.role === "nutritionist" }) }; return kept!.it; }, [session.userId]);
+  useSyncExternalStore(c.subscribe, c.snapshot); const waits = c.reports.length;
   const [page, setPage] = useState<Page>(() => { try { const p = sessionStorage.getItem(KEY) as Page | null; return p === "athlete" || p === "foods" || p === "recipes" ? p : "overview"; } catch { return "overview"; } }), [busy, setBusy] = useState(false), [q, setQ] = useState("");
   useEffect(() => { try { sessionStorage.setItem(KEY, page); } catch { /* fine */ } window.scrollTo(0, 0); }, [page]);
   useEffect(() => { void (c.foods.loaded ? Promise.resolve() : c.foods.open()).then(() => c.foods.sync()); if (!c.library.loaded) void c.library.open(); void c.load(); const on = () => { if (document.visibilityState === "visible") void c.load(); }; document.addEventListener("visibilitychange", on); return () => document.removeEventListener("visibilitychange", on); }, [c]);
@@ -46,7 +47,7 @@ export default function NutritionModule({ session, rights, clients, selectedId, 
     <CoachCtx.Provider value={c}><div className="cc cn">
       <header className="cc-bar">
         {switcher ?? <img className="cc-emblem cn-emblem" src="/assets/logo-emblem-white.png" alt="Specific Strength Coaching" />}
-        <nav className="cc-seg cc-center">{pages.map(([p, t]) => <button key={p} className="cc-tab" aria-current={page === p} onClick={() => setPage(p)}>{t}</button>)}</nav>
+        <nav className="cc-seg cc-center">{pages.map(([p, t]) => <button key={p} className="cc-tab" aria-current={page === p} onClick={() => setPage(p)}>{t}{p === "foods" && waits > 0 && <span className="cn-count" title={`${waits} reported`}>{waits}</span>}</button>)}</nav>
         {selected && <Menu className="cc-athlete-chip" title="Switch athlete" button={<><Avatar src={selected.avatar} name={selected.name} size={34} /><span className="cc-chip-name">{selected.name}</span><Icon name="down" className="sm" /></>}>{(close) => <>{mine.length > 8 && <input className="cc-db-search" placeholder="Search athletes…" value={q} onChange={(e) => setQ(e.target.value)} />}<div className="cc-athlete-menu-list">{mine.filter((x) => x.name.toLowerCase().includes(q.toLowerCase())).map((x) => <button key={x.athleteId} className={`cc-athlete-menu-item${x.athleteId === selected.athleteId ? " cc-current" : ""}`} onClick={() => { onSelect(x.athleteId); setQ(""); close(); if (page === "overview" || page === "access" || page === "recipes") setPage("athlete"); }}><Avatar src={x.avatar} name={x.name} size={26} /><span>{x.name}</span></button>)}</div></>}</Menu>}
         <button className={`cc-round cc-refresh${busy ? " cc-refreshing" : ""}`} aria-label={busy ? "Refreshing" : "Refresh"} title="Read the latest from the cloud" disabled={busy} onClick={() => void refresh()}><Icon name="redo" /></button>
         <Menu className="cc-athlete-chip cc-account" title={`${session.name}, account`} button={<Avatar src={photo} name={session.name} size={44} />}>{(close) => <><div className="cc-menu-who">{session.name}</div>{onPhoto && <MenuItem icon="brush" onClick={() => { close(); onPhoto(); }}>Change my photo</MenuItem>}<MenuItem icon="book" onClick={() => { close(); setPage("manual"); }}>User manual (Dutch)</MenuItem><MenuItem icon="moon" onClick={() => { close(); openAppearance(); }}>Appearance</MenuItem><MenuItem icon="out" onClick={() => { close(); signOut(); }}>Sign out</MenuItem></>}</Menu>
@@ -63,7 +64,7 @@ export default function NutritionModule({ session, rights, clients, selectedId, 
         items={[
           { label: "Overview", icon: "list", on: page === "overview", go: () => setPage("overview") },
           { label: "Athlete", icon: "food", on: page === "athlete", go: () => setPage("athlete") },
-          { label: "Foods", icon: "scan", on: page === "foods", go: () => setPage("foods") },
+          { label: "Foods", icon: "scan", n: waits, on: page === "foods", go: () => setPage("foods") },
           { label: "Recipes", icon: "book", on: page === "recipes", go: () => setPage("recipes") },
         ]}
         moreOn={page === "access" || page === "manual"}

@@ -133,3 +133,9 @@
 .cn-waits { background: var(--n-warnbg); color: var(--n-warn); white-space: nowrap; } .cn-tags { display: inline-flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; } .cn-guide .cn-waits { margin-left: 8px; } .cn-plan > .cn-waits { display: inline-block; margin: 6px 6px 0 0; }
 .cn-unsent small { display: block; font: 400 13px/1.35 var(--n-f); opacity: .8; } .cn-unsent > span { min-width: 0; } .cc .cn-unsent .cn-discard { background: none; color: inherit; box-shadow: none; }
 .cc .cn-unsent .cc-mini { min-height: 44px; }
+
+/* Reported: old and new value of a product an athlete says is wrong */
+.cn-count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: 7px; padding: 0 6px; border-radius: 10px; background: var(--n-accent); color: var(--n-on-btn); font: 700 12px/1 var(--n-f); font-style: normal; } .cc-tabbar button { position: relative; } .cc-tabbar .cn-count { position: absolute; top: 4px; left: calc(50% + 6px); margin: 0; min-width: 18px; height: 18px; padding: 0 5px; }
+.cn-reports { display: grid; gap: 12px; margin-top: 18px; max-width: 980px; } .cn-reports .cc-panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; gap: 18px; align-items: center; } .cn-reports .cc-panel > div:first-child b { display: block; } .cn-reports .cn-acts { margin: 0; flex-wrap: nowrap; } .cn-reports .cn-acts button { white-space: nowrap; }
+.cn-changes { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; padding: 0; list-style: none; } .cn-changes s { margin: 0 4px 0 6px; color: var(--n-ink3); } .cn-reports .cn-say { margin: 6px 0 2px; }
+@media (max-width: 859px) { .cn-reports .cc-panel { grid-template-columns: minmax(0, 1fr); gap: 12px; } .cn-reports .cn-acts button { flex: 1; min-height: 44px; } }

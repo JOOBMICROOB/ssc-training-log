@@ -44,6 +44,7 @@ export const ICONS = {
   flame: '<path d="M12.5 3.5c.3 3.2-1.9 4.6-3.6 6.7A6.6 6.6 0 0 0 7 14.6a5.4 5.4 0 0 0 5.4 5.6 5.5 5.5 0 0 0 5.6-5.7c0-2.5-1.2-4.1-2.6-5.5-.1 1.3-.6 2.1-1.5 2.6.4-3.1-.1-6-1.4-8.1z"/>',
   up2: '<path d="M12 19V5M6 11l6-6 6 6"/>',
   chart: '<path d="M5 20V11M12 20V5M19 20v-6"/>',
+  flag: '<path d="M6 20.5V4M6 5h12l-3 4 3 4H6"/>',
   gear: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
 } as const;
 export type IconName = keyof typeof ICONS;

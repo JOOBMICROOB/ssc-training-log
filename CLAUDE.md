@@ -182,6 +182,9 @@ athletes are Dutch.
   and averages follow by themselves. A coach's plan always wins; with one, or when the nutritionist follows the athlete (`followed`), it is locked (`goalLocked`).
 - Food goes in with one button, Log Food (`AddFood.tsx`); the athlete always chooses the meal (`WhichMeal`). Breakfast, lunch and dinner are always in the diary, a snack (`isSnack`) only
   with something in it. Own foods and saved meals are changed there too (Favourites, Recipes), not on the Recipes page. The water options open by holding the dots.
+- How much (`AmountSheet`): counted in a serving, 100 g or a kitchen measure on the ruler of Training (`CountRuler.tsx`), which is not even: `count.ts` (1 to 5 has half of it). What is logged is always the weight; a measure goes along in the
+  line's own `serving_size` / `serving_label` (`measureIn`). Averages per kind of food in `measures.ts`. What was eaten before is added again with the values of today: `n.now`, never the old copy.
+- "Values not right?" (0035, `reports.ts`): an athlete's suggestion changes nothing until a coach saves it (Food database, Reported). Only through the three functions; a product of the big list becomes ours then.
 - Verified product: `isVerified` / `withVerified` (`foods.ts`), written in `source` ("…, checked against the label"). Only a coach switches it, in the product; nothing sets it by itself.
 - Library recipes (`nutri_library`) are the coaches'; an athlete's own stay in `nutri_recipes`.
 - For athletes with `tracking` the app never turns with the phone (the others still get the rotate prompt): `src/app/athlete/upright.ts` turns the page back. Code that

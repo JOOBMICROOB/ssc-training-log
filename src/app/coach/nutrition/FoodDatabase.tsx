@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { isPhone } from "../phone";
 import { fineText, kcalText } from "../../../lib/nutrition/calc";
 import { eanProblem, normalizeEan } from "../../../lib/nutrition/ean";
@@ -15,15 +15,17 @@ import { Menu, MenuItem } from "../Menu";
 import { Modal } from "../ProgramModals";
 import { CatalogImport } from "./CatalogImport";
 import { useCatalog } from "../../athlete/nutrition/useCatalog";
-import { SOURCE, isLookedUp } from "../../../lib/nutrition/catalog";
+import { SOURCE, asFood, isLookedUp } from "../../../lib/nutrition/catalog";
+import { changesIn, type Report } from "../../../lib/nutrition/reports";
 import { NumIn, useCoach } from "./shared";
 
-type Show = "big" | "check" | "active" | "archived" | "test" | "double" | "athletes";
+type Show = "big" | "check" | "reports" | "active" | "archived" | "test" | "double" | "athletes";
 const num = (f: Food): Food => ({ ...f, kcal: +f.kcal, protein: +f.protein, carbs: +f.carbs, fat: +f.fat, sat_fat: f.sat_fat == null ? null : +f.sat_fat, sugars: f.sugars == null ? null : +f.sugars, fiber: f.fiber == null ? null : +f.fiber, salt: f.salt == null ? null : +f.salt, package_size: f.package_size == null ? null : +f.package_size, serving_size: f.serving_size == null ? null : +f.serving_size });
 
 export function FoodDatabase({ clients }: { clients: ClientRow[] }) {
-  const c = useCoach(), v = c.foods.snapshot(), [q, setQ] = useState(""), [cat, setCat] = useState(""), [show, setShow] = useState<Show>("active"), [edit, setEdit] = useState<{ food: Food | null; draft?: FoodDraft; from?: Food; check?: boolean } | null>(null), [link, setLink] = useState<{ codes: string[]; food?: Food } | null>(null), [incoming, setIncoming] = useState(false), [scan, setScan] = useState(false), [limit, setLimit] = useState(60), [mine, setMine] = useState<Food[]>([]), field = useRef<HTMLInputElement>(null);
-  useEffect(() => { void c.foods.sync(true); }, [c]);
+  const c = useCoach(); useSyncExternalStore(c.subscribe, c.snapshot);
+  const v = c.foods.snapshot(), [q, setQ] = useState(""), [cat, setCat] = useState(""), [show, setShow] = useState<Show>(c.reports.length ? "reports" : "active"), [edit, setEdit] = useState<{ food: Food | null; draft?: FoodDraft; from?: Food; check?: boolean; report?: Report } | null>(null), [link, setLink] = useState<{ codes: string[]; food?: Food } | null>(null), [incoming, setIncoming] = useState(false), [scan, setScan] = useState(false), [limit, setLimit] = useState(60), [mine, setMine] = useState<Food[]>([]), field = useRef<HTMLInputElement>(null);
+  useEffect(() => { void c.foods.sync(true); void c.readReports(); }, [c]);
   const ids = clients.map((x) => getAthleteUserId(x.athleteId)).filter((x): x is string => !!x).join();
   useEffect(() => { let on = true; void c.athleteFoods(ids ? ids.split(",") : []).then((l) => on && setMine(l.map(num))); return () => { on = false; }; }, [ids, v]);
   const every = useMemo(() => c.foods.every().map(num), [v]), active = every.filter((f) => !f.archived);
@@ -41,6 +43,11 @@ export function FoodDatabase({ clients }: { clients: ClientRow[] }) {
   useEffect(() => { setScanned([]); setStage(show === "big" && code ? "list" : ""); let on = true; if (show === "big" && code) void c.foods.catalog.scan(code, () => on && setStage("outside")).then((f) => { if (!on) return; setStage(typeof f === "string" ? f : f ? "" : "none"); setScanned(f && typeof f !== "string" ? [f] : []); }); return () => { on = false; }; }, [show, code]);
   const mineToo = (f: Food) => fresh({ ...f, id: uid(), source: withVerified(isLookedUp(f) ? SOURCE : f.source || SOURCE, false) }); // a copy of our own, which wins from then on
   const open = (f: Food) => setEdit(show === "check" ? { food: null, draft: { ...f, id: uid(), source: SOURCE }, check: true } : show === "athletes" ? { food: null, draft: { ...f, source: "athlete" }, from: f } : { food: f });
+  /** Opens with what the athlete suggests filled in. One of the big list becomes ours when it is saved, and wins from then on. */
+  const check = (r: Report) => {
+    const own = c.foods.every().find((f) => f.id === r.food_id), val = Object.fromEntries(Object.entries(r.val).map(([k, x]) => [k, +x!]));
+    if (own) setEdit({ food: { ...num(own), ...val }, report: r }); else if (r.big) setEdit({ food: null, draft: { ...num(asFood(r.big as Parameters<typeof asFood>[0])), id: uid(), source: SOURCE, ...val }, report: r });
+  };
   const cats = [...new Set(pool.map((f) => f.category || "Other"))].sort(), tests = active.filter((f) => f.is_test).length;
   const fresh = (draft: Partial<FoodDraft> = {}) => setEdit({ food: null, draft: { ...emptyFood(), ...draft } });
   // A barcode scanner on the desk types the numbers and presses Enter: straight to the product, or to a new one.
@@ -60,8 +67,8 @@ export function FoodDatabase({ clients }: { clients: ClientRow[] }) {
         <button type="button" className="cc-xbtn" onClick={() => setIncoming(true)}>Import</button><button type="button" className="cc-xbtn" onClick={download} disabled={!list.length}>Export {list.length}</button>
         <button type="button" className="cc-mini cc-mini-solid" onClick={() => fresh(code ? { barcode: code } : { name: q.trim() })}>New product</button>
       </form>
-      <div className="cc-chips">{([["active", "Our own products"], ["big", "Big product list"], ["check", `Scanned, to check (${came.length < 100 ? came.length : "100+"})`], ["athletes", `Made by athletes (${mine.length})`], ["double", `Possible doubles (${doubles.length})`], ["test", `Test products (${tests})`], ["archived", "Archived"]] as [Show, string][]).map(([k, t]) => <button key={k} className="cc-chip" aria-current={show === k} onClick={() => { setShow(k); setLimit(60); }}>{t}</button>)}</div>
-      {show === "big" ? <BigList hits={code ? scanned : big.hits} busy={big.state === "busy"} stage={code ? stage : ""} q={q} onOwn={mineToo} onSheet={() => setSheet(true)} /> : <>
+      <div className="cc-chips">{([["active", "Our own products"], ["big", "Big product list"], ["check", `Scanned, to check (${came.length < 100 ? came.length : "100+"})`], ["reports", `Reported (${c.reports.length})`], ["athletes", `Made by athletes (${mine.length})`], ["double", `Possible doubles (${doubles.length})`], ["test", `Test products (${tests})`], ["archived", "Archived"]] as [Show, string][]).map(([k, t]) => <button key={k} className="cc-chip" aria-current={show === k} onClick={() => { setShow(k); setLimit(60); }}>{t}</button>)}</div>
+      {show === "big" ? <BigList hits={code ? scanned : big.hits} busy={big.state === "busy"} stage={code ? stage : ""} q={q} onOwn={mineToo} onSheet={() => setSheet(true)} /> : show === "reports" ? <Reports clients={clients} onCheck={check} /> : <>
       {show === "check" && <p className="cc-sub">Scanned by an athlete and found at Open Food Facts. Until you check them, only who scans the barcode gets them, with a note that nobody checked the numbers. Save and Verify makes it a product of our own, for everyone.</p>}
       {show === "athletes" && <p className="cc-sub">Products athletes typed in themselves. Open one, check it against the label, and Save and Verify puts it in the database for everyone.</p>}
       {code && !list.length && show !== "check" ? <div className="cc-panel" style={{ marginTop: 18, maxWidth: 520 }}><b>Barcode {code} isn't in the database yet.</b><div className="cn-acts"><button className="cc-xbtn" onClick={() => setShow("big")}>Look in the big list</button><button className="cc-mini" onClick={() => { fresh({ barcode: code }); setQ(""); }}>Add as a new product</button><button className="cc-xbtn" onClick={() => setLink({ codes: [code] })}>Another size of a product we have</button></div></div>
@@ -74,7 +81,7 @@ export function FoodDatabase({ clients }: { clients: ClientRow[] }) {
         </tbody></table><p className="cc-cell-s">Values per 100 g or 100 ml.</p>{list.length > limit && <button className="cc-xbtn" onClick={() => setLimit(limit + 100)}>Show more ({list.length - limit})</button>}</div>}
       </>}
       {sheet && <CatalogImport onClose={() => setSheet(false)} />}
-      {edit && <FoodEditor key={edit.food?.id ?? edit.draft?.id} food={edit.food} draft={edit.draft} from={edit.from} check={edit.check} onClose={(msg) => { setEdit(null); if (msg) showToast(msg); field.current?.focus(); }} onOpen={(f) => setEdit({ food: num(f) })} />}
+      {edit && <FoodEditor key={edit.food?.id ?? edit.draft?.id} food={edit.food} draft={edit.draft} from={edit.from} check={edit.check} report={edit.report} onClose={(msg) => { setEdit(null); if (msg) showToast(msg); field.current?.focus(); }} onOpen={(f) => setEdit({ food: num(f) })} />}
       {incoming && <Importer onClose={() => setIncoming(false)} />}
       {scan && <Scanner onClose={() => setScan(false)} onCode={(ean) => { setScan(false); const f = c.foods.byBarcode(ean); if (f) setEdit({ food: num(f) }); else { setShow("active"); setCat(""); setQ(ean); } }} />}
       {link && <LinkTo codes={link.codes} from={link.food} onClose={(msg) => { setLink(null); if (msg) { setQ(""); showToast(msg); } }} />}
@@ -95,7 +102,23 @@ function BigList({ hits, busy, stage, q, onOwn, onSheet }: { hits: Food[]; busy:
   </>;
 }
 
-function FoodEditor({ food, draft, from, check, onClose, onOpen }: { food: Food | null; draft?: FoodDraft; /** the product as an athlete typed it in: saving verifies it */ from?: Food; /** found at Open Food Facts: saving makes it ours, verified */ check?: boolean; onClose: (msg?: string) => void; onOpen: (f: Food) => void }) {
+const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+/** What an athlete says is different: old → new. */
+const Changes = ({ r }: { r: Report }) => <ul className="cn-changes n-num">{changesIn(r.was, r.val).map((x) => <li key={x.k}>{x.label} <s>{x.was == null ? "empty" : fineText(x.was)}</s> <b>{fineText(x.now)}</b> {x.unit}</li>)}</ul>;
+function Reports({ clients, onCheck }: { clients: ClientRow[]; onCheck: (r: Report) => void }) {
+  const c = useCoach(), [busy, setBusy] = useState(""), who = (id: string | null) => clients.find((x) => getAthleteUserId(x.athleteId) === id)?.name ?? "An athlete";
+  const right = async (r: Report) => { setBusy(r.id); const bad = await c.reportDone(r.food_id, "right"); setBusy(""); showToast(bad ?? `${r.name} stays as it is`); };
+  return <>
+    <p className="cc-sub">An athlete says these values are different on the label. Nothing changes until you check them: Check opens the product with their numbers filled in.</p>
+    {!c.reports.length ? <p className="cc-sub" style={{ marginTop: 22 }}>Nothing reported.</p> : <div className="cn-reports">{c.reports.map((r) => <div key={r.id} className="cc-panel">
+      <div><b>{r.name}</b><span className="cc-cell-s">{[r.brand, `per 100 ${r.unit}`].filter(Boolean).join(" · ")}</span></div>
+      <div><Changes r={r} />{r.note && <p className="cn-say">“{r.note}”</p>}<span className="cc-cell-s">{who(r.who)}, {day(r.at)}</span></div>
+      <div className="cn-acts"><button className="cc-mini" onClick={() => onCheck(r)}>Check</button><button className="cc-xbtn" disabled={!!busy} onClick={() => void right(r)}>Values Are Right</button></div>
+    </div>)}</div>}
+  </>;
+}
+
+function FoodEditor({ food, draft, from, check, report, onClose, onOpen }: { /** an athlete says these values are wrong; theirs are filled in */ report?: Report; food: Food | null; draft?: FoodDraft; /** the product as an athlete typed it in: saving verifies it */ from?: Food; /** found at Open Food Facts: saving makes it ours, verified */ check?: boolean; onClose: (msg?: string) => void; onOpen: (f: Food) => void }) {
   const c = useCoach(), [f, setF] = useState<FoodDraft>(() => ({ ...(food ?? draft ?? emptyFood()) })), [others, setOthers] = useState((f.other_barcodes ?? []).join(" ")), [tried, setTried] = useState(false), [busy, setBusy] = useState(false), [bad, setBad] = useState(""), [image, setImage] = useState<string | null | undefined>(food || from ? undefined : draft?.image ?? undefined), [shown, setShown] = useState<string | null>(draft?.image ?? null);
   useEffect(() => { if (food ?? from) void c.foods.image((food ?? from)!.id).then((x) => setShown((s) => s ?? x)); }, [food?.id]);
   const set = <K extends keyof FoodDraft>(k: K, v: FoodDraft[K]) => setF((o) => ({ ...o, [k]: v }));
@@ -104,30 +127,31 @@ function FoodEditor({ food, draft, from, check, onClose, onOpen }: { food: Food 
     setTried(true); if (errors.length || double?.by === "barcode") return;
     setBusy(true); setBad("");
     const { image: _i, client_at: _c, updated_at: _u, owner: _o, ...rest } = f as Food;
-    const err = await (from ? c.verifyFood.bind(c) : c.saveFood.bind(c))({ ...rest, name: f.name.trim(), brand: f.brand.trim(), serving_label: f.serving_label.trim(), package_label: f.package_label.trim(), ...withCodes({ barcode: f.barcode, other_barcodes: splitCodes(others) }, []), source: from || check ? withVerified(f.source, true) : f.source || "coach", ...(image !== undefined ? { image } : {}) });
+    const err = await (from ? c.verifyFood.bind(c) : c.saveFood.bind(c))({ ...rest, name: f.name.trim(), brand: f.brand.trim(), serving_label: f.serving_label.trim(), package_label: f.package_label.trim(), ...withCodes({ barcode: f.barcode, other_barcodes: splitCodes(others) }, []), source: from || check || report ? withVerified(f.source, true) : f.source || "coach", ...(image !== undefined ? { image } : {}) });
+    if (!err && report) void c.reportDone(report.food_id, "changed").then((no) => no && showToast(`The product is saved, but the report is still open. ${no}`));
     setBusy(false);
     if (err) { setBad(err); return; }
-    if (again) { showToast(`${f.name} saved`); setF({ ...emptyFood(), brand: f.brand, category: f.category, unit: f.unit }); setOthers(""); setImage(undefined); setShown(null); setTried(false); } else onClose(from || check ? `${f.name} is verified and in the database` : `${f.name} saved`);
+    if (again) { showToast(`${f.name} saved`); setF({ ...emptyFood(), brand: f.brand, category: f.category, unit: f.unit }); setOthers(""); setImage(undefined); setShown(null); setTried(false); } else onClose(from || check || report ? `${f.name} is verified and in the database` : `${f.name} saved`);
   };
   const photo = async (file?: File) => { if (!file) return; const u = await photoToDataUrl(file); if (u) { setImage(u); setShown(u); } else setBad("This picture couldn't be read."); };
   const text = (k: "name" | "brand" | "package_label" | "serving_label", label: string, o: { ph?: string; opt?: boolean; max?: number } = {}) => <div className="cn-num"><label htmlFor={`cf-${k}`}>{label}{o.opt && <span> optional</span>}</label><input id={`cf-${k}`} className="cc-db-search" maxLength={o.max ?? 120} placeholder={o.ph} value={f[k]} autoFocus={k === "name" && !f.name} onChange={(e) => set(k, e.target.value)} /></div>;
   return (
-    <div className="cn-wide-modal"><Modal title={food ? "Edit product" : from || check ? "Check this product" : "New product"} sub={check ? "Found at Open Food Facts, filled in by users. Check every number against the label; it becomes a verified product for everyone." : from ? "Typed in by an athlete. Check every number against the label; it becomes a verified product for everyone." : food ? "Diaries keep the values they were logged with." : "Take the numbers from the label, per 100 g or 100 ml."} onClose={() => onClose()}>
+    <div className="cn-wide-modal"><Modal title={food && !report ? "Edit product" : from || check || report ? "Check this product" : "New product"} sub={report ? "An athlete says the values are different. Their numbers are filled in: check every number against the label before you save. It changes for everyone, diaries keep what was logged." : check ? "Found at Open Food Facts, filled in by users. Check every number against the label; it becomes a verified product for everyone." : from ? "Typed in by an athlete. Check every number against the label; it becomes a verified product for everyone." : food ? "Diaries keep the values they were logged with." : "Take the numbers from the label, per 100 g or 100 ml."} onClose={() => onClose()}>
       <form className="cn-form" onSubmit={(e) => { e.preventDefault(); void save(false); }}>
         <div className="cn-cols">{text("name", "Name")}{text("brand", "Brand", { opt: true })}<div className="cn-num"><label htmlFor="cf-cat">Category</label><select id="cf-cat" className="cc-db-search" value={f.category} onChange={(e) => set("category", e.target.value)}><option value="">Choose</option>{[...new Set([...CATEGORIES, f.category].filter(Boolean))].map((x) => <option key={x}>{x}</option>)}</select></div></div>
         <div className="cn-cols"><div className="cn-num"><label htmlFor="cf-code">Barcode <span>optional</span></label><input id="cf-code" className="cc-db-search" inputMode="numeric" value={f.barcode ?? ""} onChange={(e) => set("barcode", e.target.value.replace(/[^\d ]/g, "") || null)} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} />{f.barcode && <small>{normalizeEan(f.barcode) ? "Valid EAN" : eanProblem(f.barcode)}</small>}</div>
           <div className="cn-num"><label htmlFor="cf-unit">Measured in</label><select id="cf-unit" className="cc-db-search" value={f.unit} onChange={(e) => set("unit", e.target.value as "g" | "ml")}><option value="g">Grams</option><option value="ml">Millilitres</option></select></div>
           <div className="cn-photo">{shown ? <img src={shown} alt="" /> : <span className="cc-cell-s">No photo</span>}<label className="cc-xbtn">{shown ? "Change" : "Add photo"}<input type="file" accept="image/*" hidden onChange={(e) => void photo(e.target.files?.[0])} /></label>{shown && <button type="button" className="cn-link" onClick={() => { setImage(null); setShown(null); }}>Remove</button>}</div></div>
         <div className="cn-num"><label htmlFor="cf-others">Other barcodes of this product <span>optional</span></label><textarea id="cf-others" className="cc-db-search" rows={2} inputMode="numeric" placeholder="Can, large bottle, multipack, Christmas edition" value={others} onChange={(e) => { setOthers(e.target.value); set("other_barcodes", splitCodes(e.target.value)); }} /><small>With a space between them. Scanning any of them finds this product.</small></div>
-        <b className="cn-k">Per 100 {f.unit}</b>
+        <b className="cn-k">Per 100 {f.unit}</b>{report && <div className="cn-info"><Changes r={report} />{report.note && <p className="cn-say">“{report.note}”</p>}</div>}
         <div className="cn-line eight"><NumIn label="Calories" unit="kcal" value={f.kcal} onValue={(n) => set("kcal", n ?? NaN)} bad={tried && !Number.isFinite(f.kcal)} /><NumIn label="Fat" unit="g" value={f.fat} onValue={(n) => set("fat", n ?? NaN)} bad={tried && !Number.isFinite(f.fat)} /><NumIn label="Saturated" unit="g" value={f.sat_fat} onValue={(n) => set("sat_fat", n)} /><NumIn label="Carbs" unit="g" value={f.carbs} onValue={(n) => set("carbs", n ?? NaN)} bad={tried && !Number.isFinite(f.carbs)} /><NumIn label="Sugar" unit="g" value={f.sugars} onValue={(n) => set("sugars", n)} /><NumIn label="Fiber" unit="g" value={f.fiber} onValue={(n) => set("fiber", n)} /><NumIn label="Protein" unit="g" value={f.protein} onValue={(n) => set("protein", n ?? NaN)} bad={tried && !Number.isFinite(f.protein)} /><NumIn label="Salt" unit="g" value={f.salt} onValue={(n) => set("salt", n)} /></div>
         <div className="cn-cols four">{text("serving_label", "One serving is", { ph: "slice, pot, scoop", opt: true, max: 60 })}<NumIn label="Serving size" optional unit={f.unit} value={f.serving_size} onValue={(n) => set("serving_size", n)} />{text("package_label", "Pack", { ph: "box, bottle, 6 x 125 g", opt: true, max: 60 })}<NumIn label="Pack size" optional unit={f.unit} value={f.package_size} onValue={(n) => set("package_size", n)} /></div>
         {f.is_test && <label className="cn-check"><input type="checkbox" checked onChange={() => set("is_test", false)} />Test product. Untick when the values are checked and real.</label>}
-        {!f.is_test && !from && !check && <label className="cn-check"><input type="checkbox" checked={isVerified(f)} onChange={(e) => set("source", withVerified(f.source, e.target.checked))} /><span>Verified: I held these values next to the label. Athletes see a small check.</span></label>}
+        {!f.is_test && !from && !check && !report && <label className="cn-check"><input type="checkbox" checked={isVerified(f)} onChange={(e) => set("source", withVerified(f.source, e.target.checked))} /><span>Verified: I held these values next to the label. Athletes see a small check.</span></label>}
         {double && <p className={`cn-warn${double.by === "barcode" ? " bad" : ""}`}>{double.by === "barcode" ? "This barcode is already on" : "Looks like the same product as"} {double.food.name}{double.food.brand ? `, ${double.food.brand}` : ""}. <button type="button" className="cn-link" onClick={() => onOpen(double.food)}>Open it</button></p>}
         {!errors.length && warnings.map((x) => <p key={x} className="cn-warn">{x}</p>)}
         {tried && errors.map((x) => <p key={x} className="cn-warn bad">{x}</p>)}{bad && <p className="cn-warn bad" role="alert">{bad}</p>}
-        <div className="cc-modal-foot"><button type="button" className="cc-xbtn" onClick={() => onClose()}>Cancel</button>{!food && !from && !check && <button type="button" className="cc-mini" disabled={busy} onClick={() => void save(true)}>Save and add another</button>}<button className="cc-mini cc-mini-solid" disabled={busy}>{busy ? "Saving…" : from || check ? "Save and Verify" : "Save"}</button></div>
+        <div className="cc-modal-foot"><button type="button" className="cc-xbtn" onClick={() => onClose()}>Cancel</button>{!food && !from && !check && !report && <button type="button" className="cc-mini" disabled={busy} onClick={() => void save(true)}>Save and add another</button>}<button className="cc-mini cc-mini-solid" disabled={busy}>{busy ? "Saving…" : from || check || report ? "Save and Verify" : "Save"}</button></div>
       </form>
     </Modal></div>
   );

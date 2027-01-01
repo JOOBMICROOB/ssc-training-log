@@ -19,7 +19,7 @@ export class SharedRows<T extends Row> {
   private subs = new Set<() => void>();
   private version = 0;
   loaded = false;
-  constructor(private sb: Sb, private kv: Kv, private table: string, private cols: string, private key: string, private only: (q: Query) => Query = (q) => q) {}
+  constructor(protected sb: Sb, private kv: Kv, private table: string, private cols: string, private key: string, private only: (q: Query) => Query = (q) => q) {}
 
   subscribe = (cb: () => void) => { this.subs.add(cb); return () => { this.subs.delete(cb); }; };
   snapshot = () => this.version;

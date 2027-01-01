@@ -23,7 +23,7 @@ export function Sheet({ title, onClose, children, tall }: { title: ReactNode; on
     </div>, document.querySelector(".cc") ?? document.body);
 }
 
-export type NavItem = { label: string; icon: IconName; on: boolean; go: () => void };
+export type NavItem = { label: string; icon: IconName; on: boolean; go: () => void; /** how many wait there */ n?: number };
 /** What used to be two rows of tabs: the pages a coach opens all day, one tap away, at the thumb. */
 export function PhoneNav({ items, more, moreOn = false }: { items: NavItem[]; more: (close: () => void) => ReactNode; moreOn?: boolean }) {
   const phone = usePhone();
@@ -36,7 +36,7 @@ export function PhoneNav({ items, more, moreOn = false }: { items: NavItem[]; mo
   return <>
     <nav className="cc-tabbar" aria-label="Main" ref={bar}>
       <i className="lamp" ref={lamp} aria-hidden="true"><i /></i>
-      {items.map((it) => <button key={it.label} type="button" aria-current={it.on ? "page" : undefined} onClick={it.go}><Icon name={it.icon} /><span>{it.label}</span></button>)}
+      {items.map((it) => <button key={it.label} type="button" aria-current={it.on ? "page" : undefined} onClick={it.go}><Icon name={it.icon} /><span>{it.label}</span>{!!it.n && <em className="cn-count" aria-label={`${it.n} waiting`}>{it.n}</em>}</button>)}
       <button type="button" aria-current={moreOn ? "page" : undefined} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}><Icon name="more" /><span>More</span></button>
     </nav>
     {open && <Sheet title="More" onClose={close}><div className="cc-more-list">{more(close)}</div></Sheet>}

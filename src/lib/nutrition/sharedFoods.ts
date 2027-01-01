@@ -2,6 +2,7 @@ import { Catalog } from "./catalog";
 import { codesOf } from "./foods";
 import { lookUp } from "./lookup";
 import type { Kv } from "./kv";
+import { sendReport, type Values } from "./reports";
 import { SharedRows } from "./sharedRows";
 import type { Sb } from "./store";
 import type { Food, LibraryRecipe } from "./types";
@@ -21,6 +22,8 @@ export class SharedFoods extends SharedRows<Food> {
   get(id: string) { const own = super.get(id); if (own) return own; const f = this.catalog.get(id), ours = f && codesOf(f).map((c) => this.codes.get(c)).find(Boolean); return ours ? { ...ours, id } : f; }
   protected changed() { const l = this.list(); this.codes = new Map([...l.flatMap((f) => (f.other_barcodes ?? []).map((c) => [c, f] as const)), ...l.filter((f) => f.barcode).map((f) => [f.barcode!, f] as const)]); super.changed(); }
   byBarcode(code: string) { return this.codes.get(code); }
+  /** The values aren't right: what they should be, for a coach to check (0035). Null = sent. */
+  report(f: Food, val: Values, note: string) { return sendReport(this.sb, f, val, note); }
 }
 /** The coaches' recipes, for every athlete with Nutrition. */
 export class SharedRecipes extends SharedRows<LibraryRecipe> {

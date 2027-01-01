@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { subscribeDashboard } from "../../../lib/data/athleteData";
-import { dayTypeOn, localIso, planOn, sum, targetsOf, totalsByDay, uid } from "../../../lib/nutrition/calc";
+import { again } from "../../../lib/nutrition/measures";
+import { dayTypeOn, foodItem, localIso, planOn, sum, targetsOf, totalsByDay, uid } from "../../../lib/nutrition/calc";
 import type { AthleteData } from "../../../lib/nutrition/insights";
 import { activePlan, freshPlan, slotName, sortPlans } from "../../../lib/nutrition/mealPlans";
 import { goalLocked, withOwnGoals } from "../../../lib/nutrition/goal";
@@ -21,6 +22,7 @@ export type Nutri = Pick<Own, "store" | "foods" | "library"> & {
   checkinOn: boolean; guide: Guide; // both set by the coach, read only here
   goalLocked: boolean; // a coach sets the goal: the athlete reads it
   say: (text: string, undo?: () => void) => void;
+  now: (i: Item) => Item; // eaten before: the same amount, with the values the product has today
   add: (items: Item[], date: string, meal: string, quiet?: boolean) => Entry[];
   change: (e: Entry, patch: Partial<Entry>) => void;
   remove: (list: Entry[], text?: string) => void;
@@ -62,7 +64,7 @@ export function useNutriState(own: Own, athleteId: string, userId: string): { nu
       if (text) say(text, () => store.putAll("nutri_entries", list.map((e) => ({ ...e, deleted: false }))));
     };
     return {
-      ...own, athleteId, userId, today, side, entries: base.entries, byDay: base.byDay, settings: base.settings, checkinOn: base.checkinOn, guide: base.guide, goalLocked: base.goalLocked, meals: DEFAULT_MEALS, mealPlans, mealPlan, say, remove,
+      ...own, athleteId, userId, today, side, entries: base.entries, byDay: base.byDay, settings: base.settings, checkinOn: base.checkinOn, guide: base.guide, goalLocked: base.goalLocked, meals: DEFAULT_MEALS, mealPlans, mealPlan, say, remove, now: (i) => { const f = i.food_id ? own.foods.get(i.food_id) ?? store.get("nutri_foods", i.food_id) : undefined; return f ? (f.unit === i.unit ? again(foodItem(f), i, f) : i) : i; },
       data: { plans: base.plans, totals: base.totals, days: base.days, weights: side.weights, info: side.info, classLimit: side.classLimit, className: side.className, meet: side.meet },
       add: (items, date, meal, quiet) => {
         const at = Date.now(), rows = items.map((it, i): Entry => ({ ...it, id: uid(), user_id: userId, date, meal, sort: at + i, deleted: false, client_at: 0 }));

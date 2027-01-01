@@ -1,9 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { amountText, itemNutrients, kcalText, fineText, foodItem, quickAmounts } from "../../../lib/nutrition/calc";
+import { amountText, itemNutrients, kcalText, fineText, foodItem } from "../../../lib/nutrition/calc";
+import { stepCount } from "../../../lib/nutrition/count";
+import { measureIn, measuresOf, type Measure } from "../../../lib/nutrition/measures";
 import { eanProblem } from "../../../lib/nutrition/ean";
 import { emptyFood, findDouble, foodErrors, foodWarnings, type FoodDraft } from "../../../lib/nutrition/foods";
 import { isLookedUp } from "../../../lib/nutrition/catalog";
 import type { Food, Item, MealSlot } from "../../../lib/nutrition/types";
+import { CountRuler } from "./CountRuler";
+import { ReportFood, ReportLink } from "./ReportFood";
 import { useNutri } from "./state";
 import { I, Num, Sheet, SheetHead, Verified } from "./ui";
 
@@ -13,33 +17,61 @@ export const Facts = ({ n }: { n: { kcal: number; protein: number; carbs: number
 );
 
 /**
- * How much of it. The pack, a usual serving and what was really eaten are three
- * different things: the first two are only shortcuts for the third.
+ * How much of it: a number of servings, times 100 g or a kitchen measure, chosen on the ruler. What is logged is always the weight in
+ * the field under it, which can be typed too. The measure goes along in the line of the diary ("2 × tablespoon (30 g)").
  */
+type By = { id: "serving" | "pack" | "100" | "measure"; label: string; size: number };
+const cap = (s: string) => s && s[0].toUpperCase() + s.slice(1);
+const one = (n: number) => Math.round(n * 10) / 10;
 export function AmountSheet({ item, title, cta, meals, meal, onMeal, onSave, onDelete, onEditFood, onClose }: { item: Item; title?: string; cta: string; meals?: MealSlot[]; meal?: string; onMeal?: (id: string) => void; onSave: (it: Item) => void; onDelete?: () => void; /** a food of their own: change its label */ onEditFood?: (f: Food) => void; onClose: () => void }) {
-  const { foods, store, settings } = useNutri();
+  const { foods, store, settings, say } = useNutri();
   const food = item.food_id ? foods.get(item.food_id) ?? store.get("nutri_foods", item.food_id) : undefined;
   const [amount, setAmount] = useState<number | null>(+item.amount), [img, setImg] = useState<string | null>(food?.image ?? null);
   useEffect(() => { if (food && !food.owner && !food.image) void foods.image(food.id).then((x) => x && setImg(x)); }, [food?.id]);
   const [learned, setLearned] = useState(false); useEffect(() => { let on = true; void foods.catalog.learned.get(item.food_id ?? "")?.then((x) => on && setLearned(x)); return () => { on = false; }; }, [item.food_id]);
   const n = itemNutrients(item, amount ?? 0), ok = amount != null && amount > 0 && amount <= 20000;
-  const quick = quickAmounts(item, food); // two at most: any other amount is typed
+  // What can be counted: the serving of the product (or its pack), 100 g, and one kitchen measure at a time.
+  const own = useMemo(() => {
+    const was = measureIn(item, food), f = food && food.unit === item.unit ? food : null, size = was ? f?.serving_size : f?.serving_size ?? item.serving_size, label = (was ? f?.serving_label : f?.serving_size ? f.serving_label : item.serving_label) || "serving";
+    const list: By[] = item.unit === "serving" ? [{ id: "serving", label: "serving", size: 1 }] : [...(size && +size !== 100 ? [{ id: "serving", label, size: +size } as By] : !size && f?.package_size ? [{ id: "pack", label: f.package_label || "pack", size: +f.package_size } as By] : []), { id: "100", label: size && +size === 100 && label !== "serving" ? label : `100 ${item.unit}`, size: 100 }];
+    return { list, was, serving: size ? { serving_size: +size, serving_label: label === "serving" && !(f ?? item).serving_label ? "" : label } : { serving_size: null, serving_label: "" }, measures: measuresOf({ name: item.name, category: f?.category, unit: item.unit, serving_label: f?.serving_label }) };
+  }, [item, food]);
+  const [by, setBy] = useState<By>(() => { if (own.was) return { id: "measure", ...own.was }; const first = own.list[0], q = (+item.amount / first.size) * 4; return Math.abs(q - Math.round(q)) < 0.02 ? first : own.list.at(-1)!; });
+  const [pick, setPick] = useState(false), [report, setReport] = useState(false), fine = by.id === "100", count = (amount ?? 0) / by.size, set = (c: number) => setAmount(one(c * by.size)), choose = (b: By) => { setBy(b); setAmount(b.size); };
+  const step = (way: 1 | -1) => <button type="button" className="n-round" aria-label={way < 0 ? "Less" : "More"} disabled={way < 0 && count <= (fine ? 0.1 : 0.25)} onClick={() => set(stepCount(count, way, fine))}>{way < 0 ? "−" : "+"}</button>;
   const fav = !!item.food_id && (settings.favorites ?? []).includes(item.food_id);
   const star = () => store.setSettings({ favorites: fav ? settings.favorites!.filter((x) => x !== item.food_id) : [...(settings.favorites ?? []), item.food_id!] });
   return (
     <Sheet label={item.name} onClose={onClose}>{(close) => <>
       <SheetHead title={title ?? item.name} sub={<>{title ? item.name : item.brand || (item.recipe_id ? "Recipe" : "")}<TestTag f={food} /><Verified f={food} text /></>} onClose={() => close()} extra={item.food_id ? <button className="n-round" aria-label="Favourite" aria-pressed={fav} style={fav ? { color: "var(--c-coral)" } : undefined} onClick={star}><I n="care" cls={fav ? "nu-full-ic" : ""} /></button> : undefined} />
-      {img && <img src={img} alt="" style={{ width: "100%", height: 140, objectFit: "contain", borderRadius: 18, marginTop: 8 }} />}
+      {img && <img src={img} alt="" style={{ width: "100%", height: 104, objectFit: "contain", borderRadius: 18, marginTop: 8 }} />}
       {isLookedUp(food) && <p className="nu-info"><I n="scan" sm /><span><b>{learned ? "New: found at Open Food Facts" : "From Open Food Facts"}</b>{learned && "It wasn't in our list yet and is saved there now. "}Nobody has checked it yet, so compare the numbers with the label.</span></p>}
-      <form onSubmit={(e) => { e.preventDefault(); if (ok) close(() => onSave({ ...item, amount: amount! })); }}>
-        <div style={{ marginTop: 14 }}><Num big value={amount} onValue={setAmount} label="Amount" unit={item.unit === "serving" ? "×" : item.unit} /></div>
-        <div className="nu-chips">{quick.map(([t, v]) => <button key={t} type="button" className={amount === v ? "on" : ""} onClick={() => setAmount(v)}>{t}</button>)}</div>
+      <form onSubmit={(e) => { e.preventDefault(); if (ok) close(() => onSave({ ...item, amount: amount!, ...(item.unit === "serving" ? {} : by.id === "measure" || by.id === "pack" ? { serving_size: by.size, serving_label: by.label } : own.serving) })); }}>
+        {item.unit !== "serving" && <div className="nu-by" role="group" aria-label="Count in">
+          {own.list.map((b) => <button key={b.id} type="button" className={by.id === b.id ? "on" : ""} aria-pressed={by.id === b.id} onClick={() => choose(b)}><b><em>{cap(b.label)}</em></b><span>{b.label.startsWith("100 ") ? (item.unit === "ml" ? "by volume" : "by weight") : `${fineText(b.size)} ${item.unit}`}</span></button>)}
+          <button type="button" className={by.id === "measure" ? "on" : ""} aria-pressed={by.id === "measure"} aria-haspopup="dialog" onClick={() => setPick(true)}><b><em>{by.id === "measure" ? cap(by.label) : "Measures"}</em><I n="down" sm /></b><span>{by.id === "measure" ? `about ${fineText(by.size)} ${item.unit}` : own.measures.slice(-2).map((m) => m.label.split(" ").at(-1)).join(", ") || "spoon, glass"}</span></button>
+        </div>}
+        <CountRuler count={count} onCount={set} label={by.label} fine={fine} />
+        <div className="nu-much">{step(-1)}<Num big value={amount} onValue={setAmount} label="Amount" unit={item.unit === "serving" ? "×" : item.unit} />{step(1)}</div>
         <Facts n={n} />
         {meals && onMeal && <label className="nu-num" style={{ marginBottom: 14 }}><span className="n-label">Meal</span><select className="n-field nu-sel" value={meal} onChange={(e) => onMeal(e.target.value)}>{meals.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>}
         <button className="n-btn" disabled={!ok}>{cta}</button>
       </form>
       {onEditFood && food?.owner && <button className="n-quiet" onClick={() => close(() => onEditFood(food))}>Edit this food of mine</button>}
       {onDelete && <button className="n-quiet n-bad" onClick={() => close(onDelete)}>Remove</button>}
+      {food && !food.owner && <ReportLink food={food} onOpen={() => { say(""); setReport(true); }} />}
+      {pick && <Measures list={own.measures} unit={item.unit} on={by.id === "measure" ? by.label : ""} onPick={(m) => choose({ id: "measure", ...m })} onClose={() => setPick(false)} />}
+      {report && food && <ReportFood food={food} onClose={() => setReport(false)} />}
+    </>}</Sheet>
+  );
+}
+
+/** Spoons, glasses and hands, with what they weigh for this food. */
+function Measures({ list, unit, on, onPick, onClose }: { list: Measure[]; unit: string; on: string; onPick: (m: Measure) => void; onClose: () => void }) {
+  return (
+    <Sheet label="Measures" onClose={onClose}>{(close) => <>
+      <SheetHead title="Measures" sub="Averages, with a level spoon. Weigh it when it has to be exact." onClose={() => close()} />
+      <div className="nu-pickmeal">{list.map((m) => <button key={m.label} className="n-row sm" aria-pressed={on === m.label} onClick={() => { onPick(m); close(); }}><span className="t"><b>{cap(m.label)}</b></span>{on === m.label && <I n="check" sm />}<span className="v n-num">about {fineText(m.size)} {unit}</span></button>)}</div>
     </>}</Sheet>
   );
 }

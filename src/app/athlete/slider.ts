@@ -45,7 +45,7 @@ export function numbered(values: number[]): number[] {
 /** The index of the value nearest to `v`. */
 export const nearest = (values: number[], v: number) => values.reduce((best, x, i) => (Math.abs(x - v) < Math.abs(values[best] - v) ? i : best), 0);
 
-const NEEDLE = '<svg viewBox="0 0 72 136" aria-hidden="true"><path d="M22 0h28a22 22 0 0 1 0 44h-4q-7 0-7 7v82a3 3 0 0 1-6 0v-82q0-7-7-7h-4a22 22 0 0 1 0-44z"/></svg>';
+export const NEEDLE = '<svg viewBox="0 0 72 136" aria-hidden="true"><path d="M22 0h28a22 22 0 0 1 0 44h-4q-7 0-7 7v82a3 3 0 0 1-6 0v-82q0-7-7-7h-4a22 22 0 0 1 0-44z"/></svg>';
 
 export function buildSlider(): { root: HTMLElement; open: (s: Slide) => void } {
   const root = document.createElement("div");

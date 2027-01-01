@@ -36,7 +36,7 @@ describe("the coach's overview", () => {
   });
   it("never reads diary lines for the overview, and does not ask twice", async () => {
     const c = await coach("HEAD"); requests = []; await c.load(); await c.load();
-    expect(requests.length).toBeLessThanOrEqual(11); expect(requests.some((u) => u.includes("nutri_entries"))).toBe(false);
+    expect(requests.length).toBeLessThanOrEqual(12); expect(requests.some((u) => u.includes("nutri_entries"))).toBe(false);
   });
   it("day totals equal the diary lines of that day", async () => {
     const c = await coach("HEAD"), u = id.get("LENA"), d = addDays(today, -3); await c.open(u); await c.lines(u, addDays(d, -3), addDays(d, 3));
