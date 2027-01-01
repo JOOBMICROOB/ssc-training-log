@@ -196,6 +196,8 @@ athletes are Dutch.
   Messages, products and recipes are live at once. One push per Publish.
 - Check-in: an answer that stands out asks what plays a part, in the boxes of the weekly check-in of Training (`needsWhy`, `whyText` / `whyParts`, stored as one line in `why_…`; stress, hunger and cravings on the
   high side). "Nutrition check-in" (once a week): `weekly.ts`, the day in `coach.checkin.day`, what was sent in the athlete's `settings.weeks`. It is NOT the weekly check-in of Training (Externals) and never touches it.
+- Recap (coach, `RecapPage.tsx`; the rules in `recap.ts`, pure and tested): the week of an athlete in the look of the program page (same classes, `cc-prog cn-recap`), only reads. One colour = how far from the target:
+  15% (`RANGE`, what the athlete sees), 30%, more; today and half logged days never get one. Plan = `PlanWindow.tsx`, what the athlete has now (`v.live`), never a draft. File names that only differ in a capital don't work on a Mac.
 - Menu: Diary, Check-in, plus (= Log Food, `act` in `NavBar`), Mealplan, Trends; Recipes is a page behind the diary, opened under the meals. Deleting all data is no button (Noa); who asks for it gets it by hand.
 - Spacing in the athlete app: sides 22, cards 16 apart, a new group 24 (Nutrition) or 24 / 36 (Training), everything you tap at least 44 high (only the seven days of the strip are narrower).
 - Weight across a gap: `trendSeries` marks those days `est`, always drawn dotted; never a weigh-in, never outside the first and last one.

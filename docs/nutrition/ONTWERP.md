@@ -136,3 +136,9 @@ Op vraag van Noa: meer kleur en leven, zoals Duolingo, met behoud van het Specif
 - De sheet zelf komt nooit in de repo (die is publiek).
 - Een gescande barcode die nergens in staat, wordt opgezocht bij Open Food Facts en vanzelf in de lijst bewaard (migratie 0034). Atleten kunnen alleen een onbekende barcode toevoegen, hoogstens 60 per dag, nooit iets wijzigen. Een nieuwe sheet laat die producten staan. Ze staan apart onder "Scanned, to check" en komen pas in de zoekresultaten als een coach ze nakeek.
 - Hoeveelheid kiezen op de liniaal van Training, per portie, per 100 g of per keukenmaat (gemiddelden in `measures.ts`, Jess moet ze nog nakijken). Foute waarden melden met een voorstel, een coach beslist (migratie 0035, tabel `nutri_reports`).
+
+## Recap voor de coach (januari 2027)
+- Gevraagd door Noa: de weeksheet en het plan uit de sheets, in de vorm van de Program-pagina van Training. Geen migratie nodig: alles komt uit wat er al is.
+- De kleur volgt het bereik van 15% dat de atleet ook ziet. In de oude sheet was dat 10%; wie dat wil, past `RANGE` in `guide.ts` aan, en dan verandert het overal.
+- "Plantrouw" uit de sheet vult niemand meer in: het is hoeveel van de vier (calorieën, eiwit, koolhydraten, vet) die dag binnen het bereik lagen.
+- "Nog uitdagingen volgende week?" is de notitie voor de week, samen met de wekelijkse check-in, boven de dagen.

@@ -113,7 +113,7 @@ function Intake({ v }: { v: View }) {
     <Diary v={v} date={open} onDate={setOpen} />
   </>;
 }
-function Diary({ v, date, onDate }: { v: View; date: string; onDate: (d: string) => void }) {
+export function Diary({ v, date, onDate }: { v: View; date: string; onDate: (d: string) => void }) {
   const today = now(), list = v.person.entries.get(date), slots = DEFAULT_MEALS, target = targetOn(v.data, date), type = typeOn(v.data, date), d = v.person.days.get(date), [more, setMore] = useState(false);
   const meals = [...slots, ...[...new Set((list ?? []).map((e) => e.meal))].filter((m) => !slots.some((s) => s.id === m)).map((id) => ({ id, name: slotName(id, v.person.mealPlans, v.person.settings.meals) ?? "Other" }))].map((m) => ({ ...m, items: (list ?? []).filter((e) => e.meal === m.id).sort((a, b) => a.sort - b.sort) })).filter((m) => m.items.length);
   const all = sum(list ?? []), line = (n: ReturnType<typeof sum>) => <><td>{kcalText(n.kcal)}</td><td>{fineText(n.protein)}</td><td>{fineText(n.carbs)}</td><td>{fineText(n.fat)}</td></>;

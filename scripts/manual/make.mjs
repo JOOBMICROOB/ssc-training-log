@@ -61,6 +61,9 @@ async function coachPictures({ go, run, shot }) {
   await run(`btn(/^Food database$/).click();await wait(900)`); await shot("coach-producten");
   await run(`btn(/^Made by athletes/).click();await wait(900);vis('.cn-foods .cn-name')[0].click();await wait(700)`); await shot("coach-nakijken");
   await run(`await shut();btn(/^Overview$/).click();await wait(500);vis('.cn-row.cn-item').find(x=>/Lena/.test(x.innerText)).click();await wait(1500)`); await shot("coach-atleet");
+  await run(`btn(/^Recap$/).click();await wait(900);const w=vis('.cc-wkbar-list button');(w.at(-2)??w.at(-1)).click();await wait(800);scrollTo(0,90);await wait(300)`); await shot("coach-recap");
+  await run(`btn(/^Plan$/).click();await wait(900)`); await shot("coach-recap-plan");
+  await run(`await shut();btn(/^Athlete$/).click();await wait(1200)`);
   await run(`${to("/^Check-in/")}`); await shot("coach-checkin");
   await run(`${to("/^Bodyweight/")}btn(/^From start$/).click();await wait(1500)`); await shot("coach-gewicht");
   await run(`btn(/^Edit hydration/).click();await wait(700);vis('.cn-show input',top())[1].click();await wait(200)`); await shot("coach-richtlijnen");
