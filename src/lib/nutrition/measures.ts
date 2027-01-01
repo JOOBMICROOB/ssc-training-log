@@ -7,7 +7,7 @@ import type { Food, Item, Unit } from "./types";
  * spoon, and the app says so; a coach can change a number here.
  */
 export type Measure = { label: string; size: number };
-const ML = { teaspoon: 5, tablespoon: 15, "serving spoon": 60, handful: 50, bowl: 250, glass: 200, mug: 250, can: 330, bottle: 500 };
+const ML = { teaspoon: 5, tablespoon: 15, "serving spoon": 60, handful: 50, bowl: 250, glass: 200, "large glass": 250, can: 330, bottle: 500 };
 type Name = keyof typeof ML;
 
 /** Grams per ml, the first line that fits the name. English, Dutch and French, the languages of the product lists. */
@@ -35,6 +35,8 @@ const HEAVY: [RegExp, number][] = [
 ];
 const USUAL: Record<string, number> = { "Bread & cereals": 0.4, "Dairy & eggs": 1.03, Drinks: 1, "Fats & oils": 0.92, Fish: 0.7, Fruit: 0.62, "Legumes & nuts": 0.6, "Meat & poultry": 0.75, "Pasta, rice & potatoes": 0.7, "Ready meals": 0.95, "Sauces & spreads": 1.05, "Snacks & sweets": 0.65, Supplements: 0.5, Vegetables: 0.5 };
 
+/** Drinks weigh what they measure: a glass is simply 200 g. */
+const liquid = (name: string, category: string) => category === "Drinks" || (category === "Dairy & eggs" && /milk|melk|lait\b|drink/.test(name));
 const SPOONS: Name[] = ["teaspoon", "tablespoon"];
 /** Which ones make sense for this food, and what is simply a piece of it. */
 function kind(name: string, category: string): { names: Name[]; pieces?: Measure[] } {
@@ -50,27 +52,31 @@ function kind(name: string, category: string): { names: Name[]; pieces?: Measure
   if (category === "Snacks & sweets") return { names: ["tablespoon", "handful", "bowl"] };
   if (category === "Supplements") return { names: SPOONS, pieces: [{ label: "scoop", size: 30 }] };
   if (category === "Fats & oils" || category === "Sauces & spreads") return { names: [...SPOONS, "serving spoon"] };
-  if (category === "Dairy & eggs") return { names: [...SPOONS, "glass", "bowl"] };
-  return { names: [...SPOONS, "serving spoon", "handful", "glass", "bowl"] };
+  if (category === "Drinks" || liquid(name, category)) return { names: [...SPOONS, "glass", "large glass"] };
+  if (category === "Dairy & eggs") return { names: [...SPOONS, "bowl"] };
+  return { names: [...SPOONS, "serving spoon", "glass", "large glass", "bowl"] };
 }
 const round = (n: number) => (n < 15 ? Math.max(1, Math.round(n)) : n < 100 ? Math.round(n / 5) * 5 : Math.round(n / 10) * 10);
 
-export function measuresOf(f: { name: string; category?: string; unit: Unit; serving_label?: string }): Measure[] {
+export function measuresOf(f: { name: string; category?: string; unit: Unit; serving_label?: string; serving_size?: number | null }): Measure[] {
   if (f.unit === "serving") return [];
-  const other = (m: Measure) => m.label !== f.serving_label?.trim().toLowerCase(); // what the product has itself is already there, with its own weight
-  if (f.unit === "ml") return (["teaspoon", "tablespoon", "glass", "mug", "can", "bottle"] as Name[]).map((label) => ({ label, size: ML[label] })).filter(other);
+  const other = (m: Measure) => !(m.label === f.serving_label?.trim().toLowerCase() && m.size === +(f.serving_size ?? 0)); // exactly the serving of the product: that one is there already
+  if (f.unit === "ml") return (["teaspoon", "tablespoon", "glass", "large glass", "can", "bottle"] as Name[]).map((label) => ({ label, size: ML[label] })).filter(other);
   const name = plain(f.name), category = f.category ?? "", { names, pieces = [] } = kind(name, category);
-  const heavy = (category === "Drinks" || /saus\b|\bsauce|\b(pudding|pap|soup|soep)\b/.test(name) || (category === "Dairy & eggs" && /milk|melk|lait|drink/.test(name)) ? undefined : HEAVY.find(([r]) => r.test(name))?.[1]) ?? USUAL[category] ?? 0.8;
+  const heavy = liquid(name, category) ? 1 : (/saus\b|\bsauce|\b(pudding|pap|soup|soep)\b/.test(name) ? undefined : HEAVY.find(([r]) => r.test(name))?.[1]) ?? USUAL[category] ?? 0.8;
   return [...names.map((label) => ({ label: label as string, size: round(ML[label] * heavy) })), ...pieces].filter(other).sort((a, b) => a.size - b.size);
 }
 const LABELS = new Set([...Object.keys(ML), "medium egg", "slice", "small cube", "small roll", "palm of a hand", "thin slice", "small piece", "medium piece", "half a plate", "plate", "scoop"]);
 
+type Ours = Pick<Food, "name" | "category" | "unit" | "serving_label" | "serving_size">;
 /** The measure an amount was chosen with, kept in the line of the diary; null when that is the serving of the product itself. */
-export function measureIn(it: Pick<Item, "serving_size" | "serving_label">, food?: Pick<Food, "serving_label"> | null): Measure | null {
-  const label = it.serving_label; return label && it.serving_size && label !== food?.serving_label && LABELS.has(label) ? { label, size: +it.serving_size } : null;
+export function measureIn(it: Pick<Item, "serving_size" | "serving_label">, food?: Ours | null): Measure | null {
+  const label = it.serving_label, size = +(it.serving_size ?? 0); if (!label || !size || !LABELS.has(label)) return null;
+  // The same word as the serving of the product ("glass"): only a measure when it is one of ours, else it is the serving from before.
+  return label !== food?.serving_label || (size !== +(food.serving_size ?? 0) && measuresOf(food).some((m) => m.label === label && m.size === size)) ? { label, size } : null;
 }
 /** The product as it is now, in the amount (and the measure) of `last`. */
-export function again(now: Item, last?: Item | null, food?: Pick<Food, "serving_label"> | null): Item {
+export function again(now: Item, last?: Item | null, food?: Ours | null): Item {
   if (!last || last.unit !== now.unit) return now;
   const m = measureIn(last, food); return { ...now, amount: last.amount, ...(m ? { serving_size: m.size, serving_label: m.label } : {}) };
 }

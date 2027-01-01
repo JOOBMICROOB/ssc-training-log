@@ -30,11 +30,11 @@ export function AmountSheet({ item, title, cta, meals, meal, onMeal, onSave, onD
   useEffect(() => { if (food && !food.owner && !food.image) void foods.image(food.id).then((x) => x && setImg(x)); }, [food?.id]);
   const [learned, setLearned] = useState(false); useEffect(() => { let on = true; void foods.catalog.learned.get(item.food_id ?? "")?.then((x) => on && setLearned(x)); return () => { on = false; }; }, [item.food_id]);
   const n = itemNutrients(item, amount ?? 0), ok = amount != null && amount > 0 && amount <= 20000;
-  // What can be counted: the serving of the product (or its pack), 100 g, and one kitchen measure at a time.
+  // What can be counted, in this order: the serving on the pack, the weight, and only for who asks for it an average (spoon, glass).
   const own = useMemo(() => {
     const was = measureIn(item, food), f = food && food.unit === item.unit ? food : null, size = was ? f?.serving_size : f?.serving_size ?? item.serving_size, label = (was ? f?.serving_label : f?.serving_size ? f.serving_label : item.serving_label) || "serving";
-    const list: By[] = item.unit === "serving" ? [{ id: "serving", label: "serving", size: 1 }] : [...(size && +size !== 100 ? [{ id: "serving", label, size: +size } as By] : !size && f?.package_size ? [{ id: "pack", label: f.package_label || "pack", size: +f.package_size } as By] : []), { id: "100", label: size && +size === 100 && label !== "serving" ? label : `100 ${item.unit}`, size: 100 }];
-    return { list, was, serving: size ? { serving_size: +size, serving_label: label === "serving" && !(f ?? item).serving_label ? "" : label } : { serving_size: null, serving_label: "" }, measures: measuresOf({ name: item.name, category: f?.category, unit: item.unit, serving_label: f?.serving_label }) };
+    const list: By[] = item.unit === "serving" ? [{ id: "serving", label: "serving", size: 1 }] : [...(size ? [{ id: "serving", label, size: +size } as By] : f?.package_size ? [{ id: "pack", label: f.package_label || "pack", size: +f.package_size } as By] : []), { id: "100", label: `100 ${item.unit}`, size: 100 }];
+    return { list, was, serving: size ? { serving_size: +size, serving_label: label === "serving" && !(f ?? item).serving_label ? "" : label } : { serving_size: null, serving_label: "" }, measures: measuresOf({ name: item.name, category: f?.category, unit: item.unit, serving_label: f?.serving_label, serving_size: f?.serving_size }) };
   }, [item, food]);
   const [by, setBy] = useState<By>(() => { if (own.was) return { id: "measure", ...own.was }; const first = own.list[0], q = (+item.amount / first.size) * 4; return Math.abs(q - Math.round(q)) < 0.02 ? first : own.list.at(-1)!; });
   const [pick, setPick] = useState(false), [report, setReport] = useState(false), fine = by.id === "100", count = (amount ?? 0) / by.size, set = (c: number) => setAmount(one(c * by.size)), choose = (b: By) => { setBy(b); setAmount(b.size); };
@@ -48,8 +48,8 @@ export function AmountSheet({ item, title, cta, meals, meal, onMeal, onSave, onD
       {isLookedUp(food) && <p className="nu-info"><I n="scan" sm /><span><b>{learned ? "New: found at Open Food Facts" : "From Open Food Facts"}</b>{learned && "It wasn't in our list yet and is saved there now. "}Nobody has checked it yet, so compare the numbers with the label.</span></p>}
       <form onSubmit={(e) => { e.preventDefault(); if (ok) close(() => onSave({ ...item, amount: amount!, ...(item.unit === "serving" ? {} : by.id === "measure" || by.id === "pack" ? { serving_size: by.size, serving_label: by.label } : own.serving) })); }}>
         {item.unit !== "serving" && <div className="nu-by" role="group" aria-label="Count in">
-          {own.list.map((b) => <button key={b.id} type="button" className={by.id === b.id ? "on" : ""} aria-pressed={by.id === b.id} onClick={() => choose(b)}><b><em>{cap(b.label)}</em></b><span>{b.label.startsWith("100 ") ? (item.unit === "ml" ? "by volume" : "by weight") : `${fineText(b.size)} ${item.unit}`}</span></button>)}
-          <button type="button" className={by.id === "measure" ? "on" : ""} aria-pressed={by.id === "measure"} aria-haspopup="dialog" onClick={() => setPick(true)}><b><em>{by.id === "measure" ? cap(by.label) : "Measures"}</em><I n="down" sm /></b><span>{by.id === "measure" ? `about ${fineText(by.size)} ${item.unit}` : own.measures.slice(-2).map((m) => m.label.split(" ").at(-1)).join(", ") || "spoon, glass"}</span></button>
+          {own.list.map((b) => <button key={b.id} type="button" className={by.id === b.id ? "on" : ""} aria-pressed={by.id === b.id} onClick={() => choose(b)}><b><em>{b.id === "100" ? (item.unit === "ml" ? "By volume" : "By weight") : b.id === "pack" ? "Whole pack" : "Serving"}</em></b><span>{b.id === "100" ? `per ${b.label}` : <>{b.label !== "serving" && b.label !== "pack" && <em>{b.label},&nbsp;</em>}{fineText(b.size)} {item.unit}</>}</span></button>)}
+          <button type="button" className={by.id === "measure" ? "on" : ""} aria-pressed={by.id === "measure"} aria-haspopup="dialog" onClick={() => setPick(true)}><b><em>{by.id === "measure" ? cap(by.label) : "Estimate"}</em><I n="down" sm /></b><span>{by.id === "measure" ? `about ${fineText(by.size)} ${item.unit}` : "no scale"}</span></button>
         </div>}
         <CountRuler count={count} onCount={set} label={by.label} fine={fine} />
         <div className="nu-much">{step(-1)}<Num big value={amount} onValue={setAmount} label="Amount" unit={item.unit === "serving" ? "×" : item.unit} />{step(1)}</div>
@@ -69,8 +69,8 @@ export function AmountSheet({ item, title, cta, meals, meal, onMeal, onSave, onD
 /** Spoons, glasses and hands, with what they weigh for this food. */
 function Measures({ list, unit, on, onPick, onClose }: { list: Measure[]; unit: string; on: string; onPick: (m: Measure) => void; onClose: () => void }) {
   return (
-    <Sheet label="Measures" onClose={onClose}>{(close) => <>
-      <SheetHead title="Measures" sub="Averages, with a level spoon. Weigh it when it has to be exact." onClose={() => close()} />
+    <Sheet label="Estimate a portion" onClose={onClose}>{(close) => <>
+      <SheetHead title="Estimate a portion" sub="Averages for when you can't weigh it, with a level spoon. Choose one and its weight is filled in." onClose={() => close()} />
       <div className="nu-pickmeal">{list.map((m) => <button key={m.label} className="n-row sm" aria-pressed={on === m.label} onClick={() => { onPick(m); close(); }}><span className="t"><b>{cap(m.label)}</b></span>{on === m.label && <I n="check" sm />}<span className="v n-num">about {fineText(m.size)} {unit}</span></button>)}</div>
     </>}</Sheet>
   );

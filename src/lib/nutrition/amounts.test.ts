@@ -25,13 +25,17 @@ describe("the ruler for how many", () => {
 describe("spoons and glasses", () => {
   it("weigh what this food weighs", () => {
     expect(size({ name: "Olijfolie", category: "Fats & oils" }, "tablespoon")).toBe(14); expect(size({ name: "Honey", category: "Sauces & spreads" }, "tablespoon")).toBe(20); expect(size({ name: "Rolled oats" }, "tablespoon")).toBe(6);
-    expect(size({ name: "Pindakaas", category: "Sauces & spreads" }, "tablespoon")).toBe(15); expect(size({ name: "Kristalsuiker", category: "Other" }, "teaspoon")).toBe(4); expect(size({ name: "Halfvolle melk", category: "Dairy & eggs" }, "glass")).toBe(210); expect(size({ name: "Cola", category: "Drinks", unit: "ml" }, "glass")).toBe(200);
+    expect(size({ name: "Pindakaas", category: "Sauces & spreads" }, "tablespoon")).toBe(15); expect(size({ name: "Kristalsuiker", category: "Other" }, "teaspoon")).toBe(4); expect(size({ name: "Halfvolle melk", category: "Dairy & eggs" }, "glass")).toBe(200); expect(size({ name: "Halfvolle melk", category: "Dairy & eggs" }, "large glass")).toBe(250); expect(size({ name: "Skyr", category: "Dairy & eggs" }, "glass")).toBeUndefined(); expect(size({ name: "Cola", category: "Drinks", unit: "ml" }, "glass")).toBe(200);
     expect(size({ name: "White rice, cooked", category: "Pasta, rice & potatoes" }, "serving spoon")).toBe(40); expect(size({ name: "Pasta sauce basil", category: "Sauces & spreads" }, "serving spoon")).toBe(65); expect(size({ name: "Mixed nuts", category: "Legumes & nuts" }, "handful")).toBe(30); expect(size({ name: "Ketchup without sugar", category: "Sauces & spreads" }, "tablespoon")).toBe(15);
   });
   it("only what makes sense, never what the product has itself, never more than six", () => {
-    expect(size({ name: "Chicken breast", category: "Meat & poultry" }, "glass")).toBeUndefined(); expect(size({ name: "Wholegrain bread" }, "tablespoon")).toBeUndefined(); expect(size({ name: "Wholegrain bread" }, "slice")).toBe(35); expect(size({ name: "Jam", category: "Sauces & spreads", serving_label: "Tablespoon" }, "tablespoon")).toBeUndefined();
+    expect(size({ name: "Chicken breast", category: "Meat & poultry" }, "glass")).toBeUndefined(); expect(size({ name: "Wholegrain bread" }, "tablespoon")).toBeUndefined(); expect(size({ name: "Wholegrain bread" }, "slice")).toBe(35); expect(size({ name: "Jam", category: "Sauces & spreads", serving_label: "Tablespoon", serving_size: 20 }, "tablespoon")).toBeUndefined();
     for (const c of ["Bread & cereals", "Dairy & eggs", "Drinks", "Fats & oils", "Fish", "Fruit", "Legumes & nuts", "Meat & poultry", "Pasta, rice & potatoes", "Ready meals", "Sauces & spreads", "Snacks & sweets", "Supplements", "Vegetables", "Other", ""]) { const l = measuresOf(food({ name: "Iets", category: c })); expect(l.length).toBeGreaterThan(0); expect(l.length).toBeLessThanOrEqual(6); expect(new Set(l.map((m) => m.label)).size).toBe(l.length); for (const m of l) expect(measureIn({ serving_size: m.size, serving_label: m.label })).toEqual(m); }
     expect(measuresOf({ name: "Recipe", unit: "serving" })).toEqual([]);
+  });
+  it("a glass of 200 next to a product that calls 250 a glass; an old serving of the product is no measure", () => {
+    const f = food({ name: "Melk", category: "Drinks", unit: "ml", serving_label: "glass", serving_size: 250 }); expect(measuresOf(f).map((m) => `${m.label} ${m.size}`)).toContain("glass 200");
+    expect(measureIn({ serving_size: 200, serving_label: "glass" }, f)).toEqual({ label: "glass", size: 200 }); expect(measureIn({ serving_size: 250, serving_label: "glass" }, f)).toBeNull(); expect(measureIn({ serving_size: 180, serving_label: "glass" }, f)).toBeNull();
   });
   it("the next time it is there again, with the values of today", () => {
     const f = food(), last = { ...foodItem(food({ kcal: 999 })), amount: 12, serving_size: 6, serving_label: "tablespoon" };
