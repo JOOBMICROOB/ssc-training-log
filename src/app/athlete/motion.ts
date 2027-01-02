@@ -160,11 +160,12 @@ export function hop(ic: Element | null, light: Element | null) {
 }
 
 /** A new screen eases in, from the side it lies on (see `pageOut`). */
-export function screenIn(el: Element) {
+/** `calm`: only the page itself, for a long list that opens at its end. */
+export function screenIn(el: Element, calm = false) {
   const from = heading ? `translateX(${40 * heading}px)` : "translateY(10px)", late = heading ? 60 : 0; // first the old one goes: never two texts through each other
-  heading = 0;
+  setTimeout(() => { heading = 0; }, 0); // not right away: on the test server React starts a page twice, and both must go the same way
   play(el, [{ opacity: 0, transform: from }, { opacity: 1, transform: "none" }], { duration: 360, delay: late, easing: EASE_OUT, fill: "backwards" });
-  cascade(el, 14, late);
+  if (!calm) cascade(el, 14, late);
   const dock = el.parentElement?.querySelector(":scope > .n-dock");
   if (dock) play(dock, [{ transform: "translateY(40px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 360, delay: late, easing: EASE_OUT, fill: "backwards" });
 }

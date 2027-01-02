@@ -5,7 +5,7 @@ import { Icon } from "./Icon";
 import { install, isApple, isInstalled, useInstallOffer, useOnline, usePhone } from "./phone";
 import type { IconName } from "../athlete/icons";
 import { shrinkOnScroll } from "../athlete/motion";
-import { useLamp } from "../athlete/NavBar";
+import { Mark, useLamp } from "../athlete/NavBar";
 
 /** A window from the bottom of the screen, above the bottom bar and the keyboard. */
 export function Sheet({ title, onClose, children, tall }: { title: ReactNode; onClose: () => void; children: ReactNode; tall?: boolean }) {
@@ -25,7 +25,7 @@ export function Sheet({ title, onClose, children, tall }: { title: ReactNode; on
 
 export type NavItem = { label: string; icon: IconName; on: boolean; go: () => void; /** how many wait there */ n?: number };
 /** What used to be two rows of tabs: the pages a coach opens all day, one tap away, at the thumb. */
-export function PhoneNav({ items, more, moreOn = false }: { items: NavItem[]; more: (close: () => void) => ReactNode; moreOn?: boolean }) {
+export function PhoneNav({ items, more, moreOn = false, moreNew }: { items: NavItem[]; more: (close: () => void) => ReactNode; moreOn?: boolean; /** something new behind More */ moreNew?: number | "dot" }) {
   const phone = usePhone();
   const [open, setOpen] = useState(false), bar = useRef<HTMLElement>(null), lamp = useRef<HTMLElement>(null);
   useEffect(() => (bar.current ? shrinkOnScroll(bar.current) : undefined), [phone]);
@@ -37,13 +37,13 @@ export function PhoneNav({ items, more, moreOn = false }: { items: NavItem[]; mo
     <nav className="cc-tabbar" aria-label="Main" ref={bar}>
       <i className="lamp" ref={lamp} aria-hidden="true"><i /></i>
       {items.map((it) => <button key={it.label} type="button" aria-current={it.on ? "page" : undefined} onClick={it.go}><Icon name={it.icon} /><span>{it.label}</span>{!!it.n && <em className="cn-count" aria-label={`${it.n} waiting`}>{it.n}</em>}</button>)}
-      <button type="button" aria-current={moreOn ? "page" : undefined} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}><Icon name="more" /><span>More</span></button>
+      <button type="button" aria-current={moreOn ? "page" : undefined} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}><Icon name="more" /><span>More</span>{moreNew && <Mark n={moreNew} className="cc-new" />}</button>
     </nav>
     {open && <Sheet title="More" onClose={close}><div className="cc-more-list">{more(close)}</div></Sheet>}
   </>;
 }
-export function MoreItem({ icon, children, hint, on, onClick }: { icon: IconName; children: ReactNode; hint?: string; on?: boolean; onClick: () => void }) {
-  return <button type="button" className="cc-more-item" aria-current={on || undefined} onClick={onClick}><Icon name={icon} /><span>{children}{hint && <small>{hint}</small>}</span></button>;
+export function MoreItem({ icon, children, hint, on, n, onClick }: { icon: IconName; children: ReactNode; hint?: string; on?: boolean; n?: number | "dot"; onClick: () => void }) {
+  return <button type="button" className="cc-more-item" aria-current={on || undefined} onClick={onClick}><Icon name={icon} /><span>{children}{hint && <small>{hint}</small>}</span>{n && <Mark n={n} className="cc-new" />}</button>;
 }
 export const MoreWho = ({ name, photo }: { name: string; photo?: string }) => <div className="cc-more-who"><Avatar src={photo} name={name} size={40} /><span>Signed in as<b>{name}</b></span></div>;
 

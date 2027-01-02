@@ -970,8 +970,9 @@ export type ExBest = { maxLoad: number; byReps: Record<number, number>; byRepsDa
 const repsLow = (s: string): number => { const m = String(s).match(/\d+/); return m ? parseInt(m[0], 10) : 0; };
 
 /** `gymId`: for per-gym exercises (machines, cables, dumbbells) count only sessions at
- *  that gym — applied once the athlete has 2+ gyms. Barbell work always counts. */
-export function exerciseBests(athleteId: string, gymId?: string): Map<string, ExBest> {
+ *  that gym — applied once the athlete has 2+ gyms. Barbell work always counts.
+ *  `before`: only what was done before that set (its date, and its key like "B0_1"): was it a record when it was done? */
+export function exerciseBests(athleteId: string, gymId?: string, before?: { date: string; key: string }): Map<string, ExBest> {
   const d = getDashboard(athleteId);
   const perGym = !!gymId && liveGyms(d.gyms).length >= 2;
   const logs = d.programLogs ?? {};
@@ -1000,15 +1001,17 @@ export function exerciseBests(athleteId: string, gymId?: string): Map<string, Ex
     if (!b.last || b.last.date !== date) b.last = { date, sets: [] };
     b.last.sets.push(set);
   };
+  const [, opt, atEx, atSet] = before?.key.match(/^([BP]?)(\d+)_(\d+)$/) ?? [];
   for (const date of Object.keys(logs).sort()) {
     const dayLog = logs[date];
-    if (!dayLog?.sets) continue;
+    if (!dayLog?.sets || (before && date > before.date)) continue;
     const day = d.loggedDays?.[date] ?? templateForDate(d, date)[new Date(`${date}T00:00:00`).getDay()];
     if (!day || day.rest) continue;
     const scan = (list: typeof day.exercises | undefined, prefix: string) =>
       list?.forEach((ex, ei) =>
         ex.sets.forEach((st, si) => {
           if (perGym && isGymSpecific(ex) && sessionGymOf(d, date) !== gymId) return; // another gym's machine
+          if (before?.date === date && (prefix !== opt || ei > +atEx || (ei === +atEx && si >= +atSet))) return;
           const log = dayLog.sets![`${prefix}${ei}_${si}`];
           if (!log || log.weightKg == null || log.prefill || log.failed) return; // a failed rep proves nothing
           // Reps actually done win over the prescription (4 prescribed, 3 done → a 3RM).

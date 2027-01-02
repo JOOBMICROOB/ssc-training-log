@@ -4,6 +4,7 @@ import "./athlete/accents.css";
 import "./coach/coach.css";
 import "./coach/coach-phone.css";
 import "./coach/coach-motion.css";
+import "./coach/social-coach.css";
 import { useCoachMotion } from "./coach/coachMotion";
 import { ProgramPage } from "./coach/ProgramPage";
 import { CompetingView } from "./coach/CompetingView";
@@ -23,6 +24,8 @@ import { pickSquare, setStaffPhoto, staffPhoto } from "../lib/data/staffPhotos";
 import { NotesPopup } from "./coach/NotesPopup";
 import { Avatar } from "./coach/Avatar";
 import { Icon } from "./coach/Icon";
+import { Mark } from "./athlete/NavBar";
+import { coachHasSocial, keepNews, newsMark, tidy, type News } from "../lib/social/social";
 import { keepLook, openAppearance } from "./athlete/appearance";
 import { downloadBackup } from "./coach/downloadBackup";
 import { soft } from "./athlete/softText";
@@ -95,7 +98,7 @@ const HEADINGS: [Heading, string][] = [
   ["competing", "Competing"],
 ];
 const SUBNAV: Record<Heading, [string, string][]> = {
-  dashboard: [["today", "Today"], ["clients", "Clients"], ["weeks", "Weeks"], ["shop", "Shop"]],
+  dashboard: [["today", "Today"], ["clients", "Clients"], ["weeks", "Weeks"], ["socials", "Socials"], ["shop", "Shop"]],
   program: [["athlete", "Athlete"], ["calendar", "Calendar & block plan"], ["program", "Program"]],
   competing: [["calendar", "Calendar"], ["attempts", "Attempts"]],
 };
@@ -112,6 +115,7 @@ function useForceRender() {
 }
 
 // Its own chunk: a coach without Nutrition never downloads it.
+type SocialPage = typeof import("./coach/SocialView"); // its own chunk, fetched once the console stands
 const NutritionModule = lazy(() => import("./coach/nutrition/NutritionModule"));
 
 /** Auth gate: the console only renders once a coach is signed into Supabase. */
@@ -346,6 +350,19 @@ function ConsoleShell({ session, rights, onSignOut }: { session: CoachSession; r
   // the program itself.
   const canEditSelected = !!selected && (selected.owned || selected.shared);
 
+  // Socials (0036): only when the database has it. null = not known yet, or not to be asked now.
+  const [social, setSocial] = useState<boolean | null>(null), [news, setNews] = useState<News | null>(null);
+  useEffect(() => { let gone = false; void coachHasSocial().then((on) => { if (!gone) setSocial(on); }).catch(() => {}); return () => { gone = true; }; }, [session.userId]);
+  const [room, setRoom] = useState<SocialPage | null>(null);
+  useEffect(() => {
+    if (!social) return;
+    const page = import("./coach/SocialView"); void page.then((m) => setRoom(m)).catch(() => {});
+    return keepNews((n) => { setNews(n); void page.then((m) => m.warmRoom(session.userId)).catch(() => {}); });
+  }, [social, session.userId]);
+  useEffect(() => { if (!social) return; const t = setTimeout(() => void tidy().catch(() => {}), 15_000); return () => clearTimeout(t); }, [social]); // what is older than 20 days goes, for everyone
+  useEffect(() => { if (social === false && sub === "socials") setSub("today"); }, [social, sub]);
+  const onSocials = heading === "dashboard" && sub === "socials", fresh = social && !onSocials ? newsMark(news) : undefined;
+
   const phone = usePhone();
   const [installing, setInstalling] = useState(false), [notes, setNotes] = useState(notesOn);
   const live = <LiveNotes mine={myAthletes} everyone={everyone} head={isHead} myCoach={myCoach} userId={session.userId} on={notes} onOpen={() => { setModule("training"); show("dashboard", "today"); }} />;
@@ -393,7 +410,7 @@ function ConsoleShell({ session, rights, onSignOut }: { session: CoachSession; r
         <nav className="cc-seg cc-center">
           {HEADINGS.map(([h, label]) => (
             <button key={h} className="cc-tab" aria-current={heading === h} onClick={() => go(h)}>
-              {label}
+              {label}{h === "dashboard" && heading !== h && fresh && <Mark n="dot" className="cc-new" />}
             </button>
           ))}
         </nav>
@@ -468,9 +485,9 @@ function ConsoleShell({ session, rights, onSignOut }: { session: CoachSession; r
       {/* On a phone the Dashboard pages are in the bottom bar and under More. */}
       {!(phone && (heading === "dashboard" || (sub === "program" && selected && canEditSelected))) && (
         <div className="cc-subnav">
-          {SUBNAV[heading].map(([s, label]) => (
+          {SUBNAV[heading].filter(([s]) => s !== "socials" || social).map(([s, label]) => (
             <button key={s} className="cc-subtab" aria-current={sub === s} onClick={() => setSub(s)}>
-              {phone && s === "calendar" ? "Calendar" : label}
+              {phone && s === "calendar" ? "Calendar" : label}{s === "socials" && fresh && <Mark n={fresh} className="cc-new" />}
             </button>
           ))}
         </div>
@@ -487,6 +504,7 @@ function ConsoleShell({ session, rights, onSignOut }: { session: CoachSession; r
         <WeeksGridView roster={myAthletes} onOpenProgram={openProgram} onSelect={setSelectedId} />
       )}
       {heading === "dashboard" && sub === "exercises" && <ExercisesView />}
+      {onSocials && social && room && <room.SocialView userId={session.userId} onSeen={() => setNews(null)} />}
       {heading === "dashboard" && sub === "shop" && <ShopView coachId={myCoach} head={isHead} />}
       {heading === "program" && sub !== "athlete" && selected && !canEditSelected && (
         <div className="cc-page">
@@ -544,11 +562,13 @@ function ConsoleShell({ session, rights, onSignOut }: { session: CoachSession; r
           { label: "Weeks", icon: "cal", on: heading === "dashboard" && sub === "weeks", go: () => show("dashboard", "weeks") },
           { label: "Program", icon: "bar", on: heading === "program", go: () => show("program", "program") },
         ]}
-        moreOn={heading === "competing" || (heading === "dashboard" && ["exercises", "shop"].includes(sub))}
+        moreOn={heading === "competing" || (heading === "dashboard" && ["exercises", "shop", "socials"].includes(sub))}
+        moreNew={fresh}
         more={(close) => {
           const to = (s: string) => () => { close(); show("dashboard", s); };
           return <>
             <MoreWho name={session.name} photo={myPhoto} />
+            {social && <MoreItem icon="team" on={onSocials} n={fresh} onClick={to("socials")} hint="The sets athletes share, and what you post for them">Socials</MoreItem>}
             <MoreItem icon="cup" on={heading === "competing"} onClick={() => { close(); show("competing", "calendar"); }} hint="Meets, and the attempts for them">Competing</MoreItem>
             <MoreItem icon="bag" on={heading === "dashboard" && sub === "shop"} onClick={to("shop")}>Shop</MoreItem>
             {rights?.nutrition && <MoreItem icon="food" onClick={() => { close(); setModule("nutrition"); window.scrollTo(0, 0); }}>Open Nutrition</MoreItem>}

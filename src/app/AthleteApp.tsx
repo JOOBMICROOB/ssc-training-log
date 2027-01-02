@@ -9,6 +9,8 @@ import "./athlete/rhythm.css";
 import "./athlete/athlete-shell.css";
 import { AthleteLogin } from "./athlete/LoginScreen";
 import { wireDashboard } from "./athlete/wireDashboard";
+import { SocialsPage, warmSocials } from "./athlete/social/SocialsPage";
+import { keepNews, loadSocial, newsMark, socialKnown, type News } from "../lib/social/social";
 import { WeightPage } from "./athlete/weight/WeightPage";
 import { wireTraining } from "./athlete/wireTraining";
 import { wireProgress } from "./athlete/wireProgress";
@@ -47,8 +49,8 @@ const NutritionApp = lazy(loadNutrition);
 const MODULE_KEY = "ssc.athlete.module";
 const SWITCHED_KEY = "ssc.module.switched";
 
-type Screen = "login" | "dashboard" | "training" | "lift" | "bodyweight" | "shop" | "competitions";
-const FRAME: Record<Exclude<Screen, "login" | "bodyweight">, string> = {
+type Screen = "login" | "dashboard" | "training" | "lift" | "bodyweight" | "shop" | "competitions" | "socials";
+const FRAME: Record<Exclude<Screen, "login" | "bodyweight" | "socials">, string> = {
   dashboard: frame2a,
   training: frame1a,
   lift: frame6a,
@@ -82,8 +84,9 @@ const NAV: NavItem[] = [
   { key: "lift", icon: "up", label: T("Progress"), tone: "violet" },
   { key: "bodyweight", icon: "scale", label: T("Weight"), name: T("Bodyweight"), tone: "gold" },
 ];
+const SOCIALS: NavItem = { key: "socials", icon: "team", label: T("Socials"), tone: "coral" };
 /** Which way a page lies from another: the pages of the menu from left to right, what opens from Home behind them. */
-const PLACE: Record<Screen, number> = { login: 0, dashboard: 0, training: 1, lift: 2, bodyweight: 3, shop: 4, competitions: 4 };
+const PLACE: Record<Screen, number> = { login: 0, dashboard: 0, training: 1, lift: 2, bodyweight: 3, socials: 4, shop: 5, competitions: 5 };
 const HYDRATE_WAIT_MS = 6000; // offline / slow: show what we have after this
 
 /** Nutrition is a download of its own. Right after an update without internet it isn't here yet: then training has to stay within reach. */
@@ -129,6 +132,19 @@ export function AthleteApp() {
     read();
     return () => { gone = true; };
   }, [session?.athleteId]);
+
+  // Socials: only with 0036 in the database, for who trains with a strength coach.
+  const [social, setSocial] = useState(() => { const s = getSession(); return !!s && socialKnown(s.athleteId); });
+  useEffect(() => {
+    if (!session) { setSocial(false); return; }
+    let gone = false;
+    setSocial(socialKnown(session.athleteId));
+    void loadSocial(session.athleteId).then((on) => { if (!gone) setSocial(on); }).catch(() => {});
+    return () => { gone = true; };
+  }, [session?.athleteId]);
+  useEffect(() => { if (screen === "socials" && !social) setScreen("dashboard"); }, [screen, social]);
+  const [news, setNews] = useState<News | null>(null); // the number at Socials in the menu
+  useEffect(() => { setNews(null); return social && session ? keepNews((n) => { setNews(n); void warmSocials(session.athleteId); }) : undefined; }, [social, session?.athleteId]);
 
   useEffect(enablePressFeedback, []);
   const trains = !!session && modules?.training !== false;
@@ -191,7 +207,7 @@ export function AthleteApp() {
   }, [showFrame]);
 
   useEffect(() => {
-    if (!showFrame || inNutrition || screen === "bodyweight") return; // the weight page is real React
+    if (!showFrame || inNutrition || screen === "bodyweight" || screen === "socials") return; // these pages are real React
     const host = hostRef.current;
     if (!host) return;
     host.innerHTML = page(FRAME[screen as keyof typeof FRAME]);
@@ -326,7 +342,7 @@ export function AthleteApp() {
       ) : (
         <div className="n-phone">
           <div className="n-stage">
-            {screen === "bodyweight" ? <div className="n-host"><WeightPage athleteId={session.athleteId} onClose={() => show("dashboard")} /></div> : <div key="host" ref={hostRef} className="n-host" />}
+            {screen === "bodyweight" ? <div className="n-host"><WeightPage athleteId={session.athleteId} onClose={() => show("dashboard")} /></div> : screen === "socials" ? <div key="socials" className="n-host"><SocialsPage athleteId={session.athleteId} onClose={() => show("dashboard")} onTrain={() => show("training")} onSeen={() => setNews(null)} /></div> : <div key="host" ref={hostRef} className="n-host" />}
             {(screen === "dashboard" || screen === "training") && (
               <div className={`n-skel${waiting ? "" : " gone"}`} aria-hidden={!waiting} role="status" aria-label={T("Loading your training")}>
                 <i style={{ height: 30, width: "58%" }} />
@@ -336,7 +352,7 @@ export function AthleteApp() {
               </div>
             )}
           </div>
-          <NavBar label={T("Main menu")} items={NAV} active={screen} onPick={(k) => show(k as Screen)} />
+          <NavBar label={T("Main menu")} items={social ? [...NAV, { ...SOCIALS, n: screen === "socials" ? undefined : newsMark(news) }] : NAV} active={screen} onPick={(k) => show(k as Screen)} />
         </div>
       )}
       {/* Portrait-only app: on a phone held sideways, cover the tacky stretched

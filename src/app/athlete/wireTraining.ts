@@ -38,6 +38,9 @@ import { openBlockNotes, maybeLoomNotice, closeLoomNotice } from "./blockNotesSh
 import { pickSessionGym } from "./gymSheet";
 import { icon } from "./icons";
 import { soft } from "./softText";
+import { socialKnown } from "../../lib/social/social";
+import { shareable } from "../../lib/social/shared";
+import { openShareVideo } from "./social/shareVideo";
 import { closeSheet, confetti, fillSheet, openSheet, reducedMotion, repaint } from "./motion";
 
 /**
@@ -250,6 +253,7 @@ const skipLabel = (id?: string) => SKIP_REASONS.find((r) => r.id === id)?.short 
 /** An exercise's log prefix + index ("0", "B1", "P0"), taken from its own set keys. */
 const exKeyOf = (ex: SessionExercise, ei: number) => (ex.sets[0]?.key ?? `${ei}_0`).replace(/_\d+$/, "");
 
+let socials = false; // does this athlete have Socials (0036)
 function exerciseBlock(ex: SessionExercise, ei: number, expanded: boolean, locked: boolean, bests: Map<string, ExBest> | null): string {
   const exKey = exKeyOf(ex, ei);
   const name = exName(ex.name);
@@ -290,8 +294,9 @@ function exerciseBlock(ex: SessionExercise, ei: number, expanded: boolean, locke
   const video = ex.video ? `<button data-video="${encodeURI(ex.video)}" class="n-watch">${icon("play", "sm")}${T("Watch the clip")}</button>` : "";
   // Nothing logged yet → a quiet way to say "I didn't do this one" (keeps the log tidy).
   const skipBtn = ex.loggedCount === 0 ? `<button data-skip="${exKey}" data-skip-ei="${ei}" class="n-txt">${T("I didn't do this exercise")}</button>` : restButton(ex, ei, toDo(ex), locked);
+  const film = socials && shareable(ex).length ? `<button data-film="${ei}" class="so-add">${icon("film")}${T("Add a video")}</button>` : "";
   const cols = ex.sets.every((x) => x.timed) ? "" : columns();
-  return `<div class="n-ex open${ei ? "" : " first"}" data-flip="${exKey}" data-enter>${header}<div class="n-exb" data-reveal="${exKey}">${cue}${video}${cols}${ex.sets.map((st, si) => setRow(ex, st, si, locked, perSet)).join("")}${skipBtn}</div></div>`;
+  return `<div class="n-ex open${ei ? "" : " first"}" data-flip="${exKey}" data-enter>${header}<div class="n-exb" data-reveal="${exKey}">${cue}${video}${cols}${ex.sets.map((st, si) => setRow(ex, st, si, locked, perSet)).join("")}${film}${skipBtn}</div></div>`;
 }
 
 function bodyMarkup(week: ReturnType<typeof getWeekFor>, session: Session, selected: string, isOpen: (ei: number) => boolean, bests: Map<string, ExBest> | null, noProgram = false, gymChip = "", painUsed: string | null = null): string {
@@ -693,6 +698,7 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
   let committed: Element | null = null; // the field whose own change is being saved
 
   function render() {
+    socials = socialKnown(athleteId);
     const session = getSessionFor(athleteId, selected);
     const week = getWeekFor(athleteId, selected, today);
 
@@ -844,6 +850,8 @@ export function wireTraining(host: HTMLElement, athleteId: string): () => void {
     const gotoBtn = t.closest<HTMLElement>("[data-goto]");
     if (gotoBtn) { selected = gotoBtn.dataset.goto!; manualOpen.clear(); return render(); }
     if (t.closest("[data-notes]")) { toggleNotes(); return render(); }
+    const film = t.closest<HTMLElement>("[data-film]");
+    if (film) return openShareVideo(athleteId, selected, Number(film.dataset.film)); // also after the session is finished: nothing in it changes
     const rest = t.closest<HTMLElement>("[data-rest]");
     if (rest) {
       if (!unlockGate()) return;

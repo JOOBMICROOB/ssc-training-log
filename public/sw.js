@@ -8,7 +8,7 @@
 
    Navigations + the app's HTML are network-first (a new deploy always wins);
    content-hashed assets are cache-first (immutable). Supabase is never cached. */
-const CACHE = "ssc-shell-v163";
+const CACHE = "ssc-shell-v164";
 const SHELL = ["/manifest.webmanifest", "/icon-192.png", "/icon-512.png"];
 
 // The page plus the exact JS/CSS it was built with, stored together: an update
@@ -107,7 +107,7 @@ self.addEventListener("fetch", (e) => {
 
   // Never cache Supabase (data/auth/realtime) — always network.
   if (url.hostname.endsWith(".supabase.co")) return;
-  if (/^\/(auth|rest|functions|realtime)\/v1\//.test(url.pathname)) return; // the same, in the local sandbox
+  if (/^\/(auth|rest|functions|realtime|storage)\/v1\//.test(url.pathname)) return; // the same, in the local sandbox
 
   // App navigations + HTML → network-first so a fresh deploy is picked up the
   // moment the phone is online; offline or on a hanging connection the page that was stored with its files.

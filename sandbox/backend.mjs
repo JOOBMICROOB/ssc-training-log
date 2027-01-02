@@ -7,14 +7,14 @@
 import { PGlite } from "@electric-sql/pglite";
 import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
 import { createHash, createHmac, randomBytes, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const MIGRATIONS = join(HERE, "..", "supabase", "migrations");
 // 0001–0013 are the first, never-used schema; the live app runs on these.
-const LIVE = ["0014_app_state", "0015_new_athlete_trigger", "0016_multi_coach", "0017_coach_read_all", "0018_nutritionist", "0019_nutritionist_card", "0020_lock_roles", "0021_nutrition", "0022_food_barcodes", "0023_checkin_mealplans", "0024_guidelines_recipes", "0025_tracking", "0026_coach_private", "0027_recovery_summary", "0028_move_athlete", "0029_nutritionist_leads", "0030_move_keeps_program", "0031_verify_food", "0032_nutrition_drafts", "0033_food_catalog", "0034_catalog_lookups", "0035_food_reports"];
+const LIVE = ["0014_app_state", "0015_new_athlete_trigger", "0016_multi_coach", "0017_coach_read_all", "0018_nutritionist", "0019_nutritionist_card", "0020_lock_roles", "0021_nutrition", "0022_food_barcodes", "0023_checkin_mealplans", "0024_guidelines_recipes", "0025_tracking", "0026_coach_private", "0027_recovery_summary", "0028_move_athlete", "0029_nutritionist_leads", "0030_move_keeps_program", "0031_verify_food", "0032_nutrition_drafts", "0033_food_catalog", "0034_catalog_lookups", "0035_food_reports", "0036_socials"];
 
 const BOOT = `
   create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
@@ -35,6 +35,18 @@ const BOOT = `
   create table auth.migrations (name text primary key, at timestamptz default now());
 `;
 
+// Files (Storage), added later: also for a test database that already exists.
+const STORAGE = `
+  create schema if not exists storage;
+  create table if not exists storage.buckets (id text primary key, name text not null, public boolean default false, file_size_limit bigint, allowed_mime_types text[]);
+  create table if not exists storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets, name text not null,
+    owner uuid, metadata jsonb, created_at timestamptz default now(), unique (bucket_id, name));
+  create or replace function storage.foldername(name text) returns text[] language sql immutable as $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
+  alter table storage.objects enable row level security;
+  grant usage on schema storage to anon, authenticated, service_role;
+  grant all on storage.objects, storage.buckets to anon, authenticated, service_role;
+`;
+
 export const hashPassword = (pw, salt = randomBytes(12).toString("hex")) => `${salt}:${scryptSync(pw, salt, 32).toString("hex")}`;
 const passwordOk = (pw, stored) => {
   const [salt, hash] = String(stored).split(":");
@@ -46,6 +58,7 @@ export async function openDb({ dir, upTo } = {}) {
   const db = await PGlite.create({ ...(dir ? { dataDir: join(dir, "pg") } : {}), extensions: { pg_trgm } });
   const { rows } = await db.query("select 1 from pg_namespace where nspname = 'auth'");
   if (!rows.length) await db.exec(BOOT);
+  await db.exec(STORAGE);
   const done = new Set((await db.query("select name from auth.migrations")).rows.map((r) => r.name));
   for (const m of LIVE) {
     if (upTo && m > upTo) break;
@@ -265,17 +278,61 @@ export async function createBackend({ dir, log = () => {} } = {}) {
     socket.on("close", gone); socket.on("error", gone);
   }
 
+  // --- storage: the files next to the database, the rights from its policies --
+  const held = new Map(), root = dir && join(dir, "files");
+  const fileOf = (key) => join(root, createHash("sha256").update(key).digest("hex"));
+  const put = (key, buf) => { if (!root) return held.set(key, buf); mkdirSync(root, { recursive: true }); writeFileSync(fileOf(key), buf); };
+  const get = (key) => (root ? (existsSync(fileOf(key)) ? readFileSync(fileOf(key)) : null) : held.get(key) ?? null);
+  const drop = (key) => (root ? rmSync(fileOf(key), { force: true }) : held.delete(key));
+  async function storage(path, req, params, buf, uid, res, cors) {
+    const signed = path.match(/^object\/sign\/([^/]+)\/(.+)$/);
+    if (req.method === "GET" && signed) {
+      const key = decodeURIComponent(`${signed[1]}/${signed[2]}`), file = verify(params.get("token"))?.url === key ? get(key) : null;
+      if (!file) throw httpError(400, "not found");
+      const { rows } = await db.query("select metadata ->> 'mimetype' as t from storage.objects where bucket_id || '/' || name = $1", [key]);
+      const type = rows[0]?.t ?? "application/octet-stream", range = String(req.headers.range ?? "").match(/bytes=(\d+)-(\d*)/);
+      cors = { ...cors, expires: new Date(verify(params.get("token")).exp * 1000).toUTCString() }; // like Supabase: the browser keeps it as long as the address works
+      if (!range) { res.writeHead(200, { ...cors, "content-type": type, "content-length": file.length, "accept-ranges": "bytes" }); return res.end(file); }
+      const a = +range[1], z = Math.min(range[2] ? +range[2] : file.length - 1, file.length - 1);
+      res.writeHead(206, { ...cors, "content-type": type, "content-length": z - a + 1, "content-range": `bytes ${a}-${z}/${file.length}`, "accept-ranges": "bytes" });
+      return res.end(file.subarray(a, z + 1));
+    }
+    const reply = (data) => { res.writeHead(200, { ...cors, "content-type": "application/json" }); res.end(JSON.stringify(data)); };
+    const sign1 = path.match(/^object\/sign\/([^/]+)$/), one = path.match(/^object\/([^/]+)$/), up = path.match(/^object\/([^/]+)\/(.+)$/);
+    if (req.method === "POST" && sign1) {
+      const { paths, expiresIn } = JSON.parse(buf), { rows } = await asUser(db, uid, (tx) => tx.query("select name from storage.objects where bucket_id = $1 and name = any($2)", [sign1[1], paths]));
+      return reply(paths.map((p) => { const ok = rows.some((r) => r.name === p), key = `${sign1[1]}/${p}`; return { path: p, error: ok ? null : "Either the object does not exist or you do not have access to it", signedURL: ok ? `/object/sign/${key}?token=${sign({ url: key, exp: Math.floor(Date.now() / 1000) + expiresIn })}` : null }; }));
+    }
+    if (req.method === "DELETE" && one) {
+      const { rows } = await asUser(db, uid, (tx) => tx.query("delete from storage.objects where bucket_id = $1 and name = any($2) returning name", [one[1], JSON.parse(buf).prefixes]));
+      rows.forEach((r) => drop(`${one[1]}/${r.name}`));
+      return reply(rows);
+    }
+    if (req.method === "POST" && up) {
+      const b = (await db.query("select * from storage.buckets where id = $1", [up[1]])).rows[0], type = String(req.headers["content-type"]), name = decodeURIComponent(up[2]);
+      if (!b) throw httpError(404, "Bucket not found");
+      if (b.file_size_limit && buf.length > b.file_size_limit) throw httpError(413, "The object exceeded the maximum allowed size");
+      if (b.allowed_mime_types && !b.allowed_mime_types.includes(type)) throw httpError(415, `mime type ${type} is not supported`);
+      await asUser(db, uid, (tx) => tx.query("insert into storage.objects (bucket_id, name, owner, metadata) values ($1, $2, $3, $4::text::jsonb)", [up[1], name, uid, JSON.stringify({ mimetype: type, size: buf.length })]));
+      put(`${up[1]}/${name}`, buf);
+      return reply({ Key: `${up[1]}/${name}` });
+    }
+    throw httpError(404, `storage/${path} is not in the sandbox`);
+  }
+
   // --- http -----------------------------------------------------------------
   async function handle(req, res, next) {
     const url = new URL(req.url, "http://x");
-    const m = url.pathname.match(/^\/(auth|rest|functions)\/v1\/(.*)$/);
+    const m = url.pathname.match(/^\/(auth|rest|functions|storage)\/v1\/(.*)$/);
     if (!m) return next();
     const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
     if (req.method === "OPTIONS") { res.writeHead(204, cors); return res.end(); }
     const reply = (status, data) => { res.writeHead(status, { ...cors, "content-type": "application/json", "cache-control": "no-store" }); res.end(data == null ? "" : typeof data === "string" ? data : JSON.stringify(data)); };
     try {
-      let raw = ""; for await (const c of req) raw += c;
-      const body = raw ? JSON.parse(raw) : undefined, uid = verify((req.headers.authorization ?? "").replace(/^Bearer /i, ""))?.sub ?? null;
+      const parts = []; for await (const c of req) parts.push(c);
+      const uid = verify((req.headers.authorization ?? "").replace(/^Bearer /i, ""))?.sub ?? null;
+      if (m[1] === "storage") return await storage(m[2], req, url.searchParams, Buffer.concat(parts), uid, res, cors);
+      const raw = Buffer.concat(parts).toString(), body = raw ? JSON.parse(raw) : undefined;
       let out;
       if (m[1] === "auth") out = await auth(m[2], req.method, url.searchParams, body ?? {}, uid);
       else if (m[1] === "functions") out = await fn(m[2], body ?? {}, uid);

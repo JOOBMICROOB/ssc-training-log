@@ -1,9 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
+import { T } from "../../lib/i18n";
 import { icon, type IconName } from "./icons";
 import { hop } from "./motion";
 import { followScroll } from "./navFollow";
 
-export type NavItem = { key: string; icon: IconName; label: string; name?: string; tone: string; /** a round button in the middle that does something instead of opening a page */ act?: boolean };
+export type NavItem = { key: string; icon: IconName; label: string; name?: string; tone: string; /** a round button in the middle that does something instead of opening a page */ act?: boolean; /** how many wait there, or only a dot */ n?: number | "dot" };
+
+/** The number on a page in the menu. */
+export const Mark = ({ n, className = "cnt" }: { n: number | "dot"; className?: string }) => <em className={`${className}${n === "dot" ? " dot" : ""}`} aria-hidden="true">{n === "dot" ? "" : n > 99 ? "99+" : n}</em>;
 
 /** Puts the lamp above button `i` of `row`; -1 = a page that is not in the menu. `on` = the menu is there. */
 export function useLamp(row: RefObject<HTMLElement>, lamp: RefObject<HTMLElement>, i: number, tone?: string, on = true) {
@@ -47,8 +51,8 @@ export function NavBar({ items, active, onPick, label }: { items: NavItem[]; act
         <i className="lamp" ref={lamp} aria-hidden="true"><i /></i>
         {items.map((n) => (
           <button key={n.key} type="button" className={n.act ? "act" : n.key === active ? "on" : ""} style={{ "--ct": `var(--c-${n.tone}-t)` } as React.CSSProperties}
-            aria-label={n.name} aria-current={n.key === active ? "page" : undefined} onClick={() => onPick(n.key)}>
-            <span className="i" dangerouslySetInnerHTML={{ __html: icon(n.icon) }} />{!n.act && <span data-t={n.label}>{n.label}</span>}
+            aria-label={n.n ? `${n.name ?? n.label}, ${T("new")}` : n.name} aria-current={n.key === active ? "page" : undefined} onClick={() => onPick(n.key)}>
+            <span className="i" dangerouslySetInnerHTML={{ __html: icon(n.icon) }} />{n.n && <Mark n={n.n} />}{!n.act && <span data-t={n.label}>{n.label}</span>}
           </button>
         ))}
       </div>

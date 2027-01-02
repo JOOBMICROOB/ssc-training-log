@@ -1,0 +1,52 @@
+/* Socials: the page with the videos, and the sheet that shares one. Spacing 4, 8, 12, 16, 24, 32 (docs/SOCIALS.md) */
+.so-i { display: contents; }
+.n .n-bar h1 { margin: 0; }
+/* the chat: from the bottom up, others on the left, your own on the right */
+.so-chat { display: flex; flex-direction: column; justify-content: flex-end; gap: 12px; min-height: 100%; } .so-chat > .n-empty { margin: auto 0; } .so-chat.new { animation: so-in .3s ease-out; } @keyframes so-in { from { opacity: 0; } }
+.so-day { display: grid; justify-items: center; margin: 12px 0 4px; } .so-day span { padding: 4px 12px; border-radius: 10px; background: var(--n-soft); color: var(--n-ink2); font-size: 13px; font-weight: 500; } .so-day span::first-letter { text-transform: uppercase; }
+.so-msg { position: relative; display: flex; align-items: flex-end; gap: 8px; } .so-msg.me { justify-content: flex-end; } .so-msg.re { margin-bottom: 16px; }
+.so-av { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--cp); color: var(--ct); font-weight: 600; font-size: 12px; }
+/* the video decides how wide a message is: never higher than about half the screen, no edges around it */
+.so-bub { --w: min(100vw - 104px, 300px, min(400px, var(--app-h, 100vh) * .52) * var(--r)); position: relative; width: max(var(--w), 168px); padding: 4px; border-radius: 20px 20px 20px 6px; background: var(--n-soft); -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; transition: transform .28s var(--n-ease); }
+.me .so-bub { border-radius: 20px 20px 6px 20px; background: var(--n-tint); }
+.so-av img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.so-name { display: flex; align-items: center; gap: 6px; padding: 4px 8px 6px; font-weight: 600; font-size: 14px; line-height: 18px; color: var(--ct); } .so-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .so-name i { padding: 1px 6px; border-radius: 6px; background: var(--n-tint); color: var(--n-on-tint); font: 600 12px/16px var(--n-f); }
+/* without a video: as wide as what it says */
+.txt .so-bub { width: auto; min-width: 128px; max-width: min(100vw - 104px, 300px); } .txt .so-line > span { font-weight: 600; font-size: 20px; line-height: 28px; }
+.n .so-note { margin: 0; padding: 4px 8px 6px; font-size: 16px; line-height: 22px; white-space: pre-wrap; overflow-wrap: anywhere; } .so-note time { float: right; margin: 5px 0 0 12px; font-size: 12px; line-height: 18px; color: var(--n-ink2); }
+.so-vid { position: relative; overflow: hidden; aspect-ratio: var(--r); border-radius: 16px; background: #111a24; }
+.so-vid :is(video, img) { display: block; width: 100%; height: 100%; object-fit: cover; } .so-vid img { opacity: 0; transition: opacity .25s; } .so-vid img.in { opacity: 1; }
+.n .so-vid > button { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; touch-action: manipulation; } .n .so-vid > button:active { transform: none; }
+.so-play { position: absolute; left: 50%; top: 50%; display: grid; place-items: center; width: 52px; height: 52px; margin: -26px; border-radius: 50%; background: rgba(17, 26, 36, .62); color: #fff; } .so-play .n-i { width: 24px; height: 24px; fill: currentColor; }
+.so-what { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 8px 8px 0; } .so-what > b { font-weight: 600; font-size: 16px; line-height: 20px; }
+.so-line { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; padding: 2px 8px 6px; font-size: 15px; } .so-line time { margin-left: auto; font-size: 12px; color: var(--n-ink2); }
+.so-pr { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 8px; background: var(--c-gold-p); color: var(--c-gold-t); font: 600 13px/16px var(--n-f); white-space: nowrap; } .so-pr .n-i { width: 16px; height: 16px; }
+/* the answers hang on the edge of the message */
+.n .so-re { position: absolute; left: 8px; bottom: -18px; display: flex; align-items: center; gap: 4px; height: 28px; padding: 0 8px; border-radius: 14px; background: var(--n-bg); box-shadow: 0 0 0 1px var(--n-line); font-size: 15px; line-height: 1; color: var(--n-ink2); } .so-re span { font-size: 13px; font-weight: 600; } .so-re::after { content: ""; position: absolute; inset: -8px -6px; }
+.n .so-re.my { background: var(--n-tint); } .me .so-re.my { box-shadow: 0 0 0 2px var(--n-bg); } .n .me .so-re { left: auto; right: 8px; }
+.so-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } .n .so-sr:focus-visible { clip-path: none; width: auto; height: 44px; right: 8px; top: 8px; padding: 0 12px; border-radius: 12px; background: var(--n-bg); z-index: 2; }
+/* held: the message comes forward, the emoji above it */
+.so-off { position: absolute; inset: 0; z-index: 2; } .n .n-view:has(.so-off) { overflow: hidden; }
+.so-chat > * { transition: opacity .2s; } .so-chat.held > :not(.on) { opacity: .25; } .so-msg.on { z-index: 3; } .so-msg.on .so-bub { transform: scale(1.015); }
+.so-chat.down .so-menu { pointer-events: none; }
+.so-menu { position: absolute; left: 0; z-index: 4; display: grid; gap: 8px; justify-items: start; animation: so-up .22s var(--n-ease); transform-origin: 20% 100%; } .me .so-menu { left: auto; right: 0; justify-items: end; transform-origin: 80% 100%; } @keyframes so-up { from { opacity: 0; transform: scale(.7); } }
+.so-bar5 { display: flex; padding: 4px; border-radius: 28px; background: var(--n-sheet); box-shadow: 0 0 0 1px var(--n-line), 0 10px 30px rgba(10, 18, 28, .22); }
+.n .so-bar5 > button { width: 44px; height: 44px; padding: 0; border-radius: 50%; font-size: 25px; line-height: 1; } .n .so-bar5 > button.on { background: var(--n-tint); }
+.so-bar5 label { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--n-soft); color: var(--n-ink2); overflow: hidden; }
+.n .so-bar5 input { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0 16px; border: 0; background: none; font: 500 17px var(--n-f); color: var(--n-ink); opacity: 0; outline: none; }
+.so-bar5:focus-within:has(input:focus) > button { display: none; } .so-bar5:has(input:focus) label { width: 190px; border-radius: 22px; } .so-bar5 input:focus { opacity: 1 !important; } .so-bar5:has(input:focus) .n-i { display: none; }
+.n .so-down { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px; border-radius: 22px; background: var(--n-sheet); box-shadow: 0 0 0 1px var(--n-line), 0 10px 30px rgba(10, 18, 28, .22); color: var(--n-bad); font-weight: 600; font-size: 15px; } .so-down .n-i { width: 20px; height: 20px; }
+.n .so-older { align-self: center; min-height: 44px; } .n .so-chat .so-hint { margin: 4px 0 0; text-align: center; } .n .so-chat .n-cue { margin: 4px 0 0; }
+.so-load { display: grid; gap: 24px; } .so-load i { width: 62%; height: 300px; border-radius: 20px; } .so-load i + i { justify-self: end; height: 220px; } .so-load i { background: var(--n-soft); animation: so-wait 1.4s ease-in-out infinite alternate; } @keyframes so-wait { to { opacity: .5; } }
+
+.n-shade .so-share > * { margin-top: 0; margin-bottom: 16px; } .n-shade .so-share > :is(.n-head) { margin-bottom: 12px; } .n-shade .so-share > .n-btn { margin-bottom: 0; }
+.so-set > b { display: block; font-weight: 600; font-size: 18px; } .so-set [data-line] { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 24px; margin-top: 4px; font-size: 16px; color: var(--n-ink2); }
+.n-shade .so-pick { display: grid; justify-items: center; gap: 4px; width: 100%; padding: 24px 16px; border-radius: 22px; background: var(--n-soft); } .so-pick .c-ic { margin-bottom: 8px; } .so-pick b { font-weight: 600; font-size: 16px; }
+.so-view { text-align: center; } .so-view :is(video, canvas) { display: block; width: 100%; max-height: min(360px, 42vh); object-fit: contain; border-radius: 22px; background: #111a24; } .n-shade .so-view .n-link { min-height: 44px; margin-bottom: -12px; }
+.so-share [hidden] { display: none !important; }
+.n-shade .so-share .so-err { padding: 12px 16px; border-radius: 16px; background: var(--c-coral-p); color: var(--c-coral-t); }
+.n-shade .so-share .n-btn { position: relative; overflow: hidden; isolation: isolate; } .so-bar { position: absolute; inset: 0; z-index: -1; transform: scaleX(0); transform-origin: 0 50%; background: var(--n-tint); transition: transform .3s linear; }
+@media (prefers-reduced-motion: reduce) { .so-load i, .so-menu, .so-chat.new { animation: none; } .so-bar { transition: none; } }
+html.athlete #trainBody .so-add { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 0 8px 34px; margin-bottom: -8px; color: var(--n-accent, var(--n-on-tint)); font-weight: 500; font-size: 15px; } .so-add .n-i { width: 20px; height: 20px; }
+.n .n-view:has(.so-chat) { overflow-anchor: none; } /* SocialsPage keeps the place itself, an iPhone never does */
+@media (hover: hover) and (pointer: fine) { .n .so-bub:hover .so-sr { clip-path: none; width: auto; height: 32px; right: 8px; top: 8px; padding: 0 12px; border-radius: 16px; background: var(--n-sheet); box-shadow: 0 0 0 1px var(--n-line); font-size: 13px; font-weight: 600; z-index: 2; } .n .txt:not(.me) .so-bub:hover .so-sr { right: auto; left: calc(100% + 8px); } .n .txt.me .so-bub:hover .so-sr { right: calc(100% + 8px); } }
