@@ -1,10 +1,17 @@
 /* Socials in the console: the chat fills what is left of the screen, the box to write in stays under it. */
 .cc:has(> .so-page) { height: 100vh; height: calc(100dvh - var(--kb, 0px)); min-height: 0; }
-.cc > .so-page { flex: 1; min-height: 0; display: flex; max-width: 760px; padding-bottom: 20px; }
+.cc > .so-page { flex: 1; min-height: 0; display: flex; padding-bottom: 20px; }
 .so-room { flex: 1; min-width: 0; }
 .cc .so-room .n-view { padding: 8px 12px 24px; }
-@media (min-width: 861px) { [data-mode="light"] .so-room .so-back.in { opacity: .36; } } /* the lying photo is large there */
-.so-room .so-back { bottom: 12px; border-radius: 0 0 24px 24px; } .so-room .so-back img { height: max(100%, calc(100svh - 200px)); } /* not smaller when the box grows or the keyboard opens */
+.so-room .so-back { bottom: 12px; border-radius: 0 0 24px 24px; } [data-mode="dark"] .so-room .so-back { border-radius: 24px; } .so-room .so-back img { height: max(100%, calc(100svh - 200px)); } /* not smaller when the box grows or the keyboard opens */
+/* On a computer: as wide as every other page, the whole lifter in the middle at a normal size, its paper going on in the same colour. */
+@media (min-width: 861px) {
+  .cc .so-room .n-view { padding: 16px 20px 24px; }
+  .so-room .so-back { border-radius: 24px; background: linear-gradient(90deg, var(--l) 35%, var(--r) 65%); -webkit-mask-image: none; mask-image: none; }
+  .so-room .so-back img { --f: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); width: auto; height: max(100%, calc(100svh - 312px)); margin: 0 auto; -webkit-mask-image: var(--f); mask-image: var(--f); }
+  .so-room .txt .so-bub { max-width: 420px; }
+  .so-room .so-chat > .n-empty { align-self: center; width: 100%; max-width: 420px; box-sizing: border-box; }
+}
 .so-write { flex: none; display: grid; gap: 8px; padding: 12px; border: 1px solid var(--n-line); border-radius: 24px; background: var(--n-sheet); }
 .so-write:focus-within { border-color: var(--n-accent); }
 .cc .so-write textarea { display: block; width: 100%; box-sizing: border-box; min-height: 40px; padding: 8px 4px; font-size: 16px; line-height: 24px; resize: none; outline: none; }

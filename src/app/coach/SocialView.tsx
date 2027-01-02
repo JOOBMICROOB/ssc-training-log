@@ -17,7 +17,7 @@ let kept: PostDraft = emptyDraft();
 
 const roomOf = (userId: string) => `coach:${userId}`;
 /** The newest already here before the page is opened. */
-export const warmRoom = (userId: string) => warmSocials(roomOf(userId), true);
+export const warmRoom = (userId: string) => warmSocials(roomOf(userId));
 
 /** Socials in the console: the chat of the athletes, to follow, to answer, to take down what doesn't belong, and to post in. */
 export function SocialView({ userId, onSeen }: { userId: string; onSeen: () => void }) {
