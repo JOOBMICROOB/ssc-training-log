@@ -103,7 +103,7 @@ athletes are Dutch.
   (`program.ts`, repeated in `pushes.ts`), so it is settled but never counts for the week, streak or volume.
 - Photos of "Today's session" (`sessionPhoto.ts`): another one at every visit. A photo is only shown once it is here
   completely (the next one is fetched ahead; until then `.n-hero.wait`), never as a CSS background from the network. The repo is public: only pictures in which every face
-  is already unrecognisable in the file itself, by one light even blur (Noa wants no blurred patches), without metadata.
+  is already unrecognisable in the file itself, by one light even blur (Noa wants no blurred patches), without metadata. One exception: `public/assets/greeting/2027.webp`, the team in the new year popup, sharp because all four agreed.
 - Meet names are the official ones: never translate or shorten them (`lib/data/meets.ts`).
 - Roles: only the SQL editor can make a coach / nutritionist (migration 0020).
 - The coach console is a lazy chunk (`App.tsx`); `public/sw.js` stores the page together

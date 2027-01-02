@@ -275,11 +275,24 @@ function maybeAvatarPrompt(athleteId: string, hasAvatar: boolean): (() => void) 
  */
 // `action`: an optional main button that does something (e.g. open My gym); the ok
 // button then becomes a quiet secondary one. Either button marks the notice seen.
-// `when`: only for the athletes it concerns.
-type Notice = { id: string; until: string; when?: (athleteId: string) => boolean; icon: string; title: string; html: string; ok: string; action?: { label: string; run: (athleteId: string) => void } };
+// `when`: only for the athletes it concerns. `times`: shown at that many openings of the app instead of one. `photo`: in the place of the icon.
+type Notice = { id: string; until: string; times?: number; photo?: { src: string; alt: string }; when?: (athleteId: string) => boolean; icon: string; title: string; html: string; ok: string; action?: { label: string; run: (athleteId: string) => void } };
 const para = (t: string) => `<p>${t}</p>`;
 const bold = (t: string) => `<b>${t}</b>`;
 const NOTICES: Notice[] = [
+  {
+    // New year 2027: first of all, at two openings of the app. The one photo that is not blurred: the four in it agreed (2 Jan 2027).
+    id: "newyear-2027",
+    until: "2027-01-15",
+    times: 2,
+    photo: { src: "/assets/greeting/2027.webp", alt: "Het team van Specific Strength" },
+    icon: "🎉",
+    title: "Gelukkig nieuwjaar!",
+    html:
+      para("Namens het hele Specific Strength-team wensen we je een gelukkig en gezond 2027.") +
+      para("Bedankt voor je inzet en je vertrouwen het voorbije jaar. We kijken ernaar uit om er samen weer een mooi jaar van te maken."),
+    ok: "Bedankt!",
+  },
   {
     // Oct 2026: a bug reset some athletes' profile fields to the defaults.
     id: "profileReset",
@@ -370,11 +383,15 @@ const NOTICES: Notice[] = [
   },
 ];
 const noticeFlag = (athleteId: string, id: string) => `ssc.athlete.notice.${id}.${athleteId}`;
+const timesSeen = (flag: string): number => { try { return Number(localStorage.getItem(flag)) || 0; } catch { return 0; } };
+/** Closed since the app was opened: what may be shown twice waits for the next opening. */
+const closedNow = new Set<string>();
 function unseenNotices(athleteId: string): Notice[] {
   const today = new Date().toISOString().slice(0, 10);
   return NOTICES.filter((n) => {
     if (today > n.until || (n.when && !n.when(athleteId))) return false;
-    try { return localStorage.getItem(noticeFlag(athleteId, n.id)) !== "1"; } catch { return true; }
+    const flag = noticeFlag(athleteId, n.id);
+    return !closedNow.has(flag) && timesSeen(flag) < (n.times ?? 1);
   });
 }
 function maybeNotices(athleteId: string): (() => void) | undefined {
@@ -386,13 +403,14 @@ function maybeNotices(athleteId: string): (() => void) | undefined {
   openSheet(root);
   const show = (n: Notice) => {
     fillSheet(root, `<div class="n-sheet n-msg">
-      <div class="em">${n.icon}</div>
+      ${n.photo ? `<img class="pic" src="${n.photo.src}" alt="${n.photo.alt}">` : `<div class="em">${n.icon}</div>`}
       <h2>${n.title}</h2>
       <div class="body">${n.html}</div>
       ${n.action
         ? `<button data-act class="n-btn">${n.action.label}</button><button data-ok class="n-quiet">${n.ok}</button>`
         : `<button data-ok class="n-btn">${n.ok}</button>`}
     </div>`);
+    root.querySelector("img.pic")?.addEventListener("error", (e) => (e.target as HTMLElement).remove()); // no connection: the words without the photo
   };
   show(queue[0]);
   root.addEventListener("click", (e) => {
@@ -400,7 +418,7 @@ function maybeNotices(athleteId: string): (() => void) | undefined {
     const act = t.closest("[data-act]");
     if (!act && !t.closest("[data-ok]")) return;
     const done = queue.shift();
-    if (done) { try { localStorage.setItem(noticeFlag(athleteId, done.id), "1"); } catch { /* ignore */ } }
+    if (done) { const flag = noticeFlag(athleteId, done.id); closedNow.add(flag); try { localStorage.setItem(flag, String(timesSeen(flag) + 1)); } catch { /* ignore */ } }
     if (act && done?.action) {
       closeSheet(root, true); // any remaining notices show on the next open
       done.action.run(athleteId);
