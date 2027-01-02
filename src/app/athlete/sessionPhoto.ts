@@ -22,7 +22,7 @@ export function nextPhotos(left: number[], rnd: () => number = Math.random): num
   return all;
 }
 
-const file = (n: number) => `/assets/session/${String(n).padStart(2, "0")}.${n > 12 ? "webp" : "jpg"}`;
+export const photoFile = (n: number) => `/assets/session/${String(n).padStart(2, "0")}.${n > 12 ? "webp" : "jpg"}`;
 let left: number[] | null = null;
 const list = (): number[] => {
   if (!left) { try { const s: unknown = JSON.parse(localStorage.getItem(KEY) ?? "[]"); left = Array.isArray(s) ? s : []; } catch { left = []; } }
@@ -47,7 +47,7 @@ function fetchPhoto(n: number, stored = false): Promise<boolean> {
   if (busy && !stored) return busy;
   const job = (async () => {
     try {
-      const res = stored ? await caches.match(file(n)) : await fetch(file(n));
+      const res = stored ? await caches.match(photoFile(n)) : await fetch(photoFile(n));
       if (!res?.ok || !(res.headers.get("content-type") ?? "").startsWith("image/")) return false; // a missing file comes back as the page
       const img = new Image(), url = URL.createObjectURL(await res.blob());
       img.className = onPaper(n) ? "ph paper" : "ph"; img.alt = ""; img.decoding = "sync"; img.draggable = false; img.src = url;

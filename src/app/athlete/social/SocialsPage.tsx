@@ -10,6 +10,7 @@ import { icon } from "../icons";
 import { closeSheet, openSheet, screenIn } from "../motion";
 import { showToast } from "../toast";
 import { appRect } from "../upright";
+import { backdrop, turnBackdrop, warmBackdrop, WIDE } from "./backdrop";
 import { rpeText, setText } from "./setText";
 import "./social.css";
 
@@ -25,7 +26,8 @@ const HELD = "ssc.social.held"; // somebody who held a message once knows how it
 /** What was there last time, so the page isn't empty while the newest is fetched. The newest first, like the database gives it. */
 let kept: { id: string; posts: Post[]; end: boolean } | null = null;
 /** The newest already in hand before the page is opened (only the list, no picture or video), so it slides in with what is in it. */
-export async function warmSocials(id: string): Promise<void> {
+export async function warmSocials(id: string, boss = false): Promise<void> {
+  warmBackdrop(boss);
   const had = kept?.id === id ? kept : null, got = await loadFeed().catch(() => null);
   if (!got || (kept?.id === id && kept !== had)) return; // the page was opened meanwhile and knows better
   const all = mergeFeed(had?.posts ?? [], got);
@@ -59,7 +61,7 @@ export function SocialChat({ id: athleteId, onSeen, empty, boss = false, posted 
     catch { if (here.current) setLost(true); }
   }, [put]);
   useEffect(() => {
-    here.current = true; if (!boss) screenIn(view.current!, true); void fresh(); const late = window.setTimeout(() => void tidy().catch(() => {}), 4000);
+    here.current = true; if (!boss) screenIn(view.current!.parentElement!, true); void fresh(); const late = window.setTimeout(() => void tidy().catch(() => {}), 4000);
     const back = () => { if (!document.hidden) void fresh(); }; // no asking again and again: only on opening and on coming back
     document.addEventListener("visibilitychange", back);
     return () => { here.current = false; clearTimeout(late); document.removeEventListener("visibilitychange", back); if (saw.current) told.current(); };
@@ -83,6 +85,9 @@ export function SocialChat({ id: athleteId, onSeen, empty, boss = false, posted 
     busy.current = false;
   }, [end, put]);
   const onScroll = () => { const v = view.current!; low.current = v.scrollHeight - v.scrollTop - v.clientHeight < 120; if (v.scrollTop < 300 && v.scrollHeight > v.clientHeight + 300 && !low.current) void more(); };
+
+  const [photo] = useState(backdrop), [seen, setSeen] = useState(false);
+  useEffect(() => () => turnBackdrop(boss), [boss]);
 
   const turn = useRef(new Map<string, number>());
   const answer = async (p: Post, e: string) => {
@@ -113,6 +118,8 @@ export function SocialChat({ id: athleteId, onSeen, empty, boss = false, posted 
 
   const line = posts && [...posts].reverse();
   return (
+    <div className="so-wall">
+      <div className={`so-back${seen ? " in" : ""}`} aria-hidden="true"><picture>{boss && <source media={WIDE} srcSet={photo.wide} />}<img src={photo.src} alt="" draggable={false} style={{ objectPosition: `${photo.x}% 50%` }} onLoad={() => setSeen(true)} /></picture></div>
       <div className="n-view" data-scroll="" ref={view} onScroll={onScroll}>
         <div className={`so-chat${!mine && posts ? " new" : ""}${held ? " held" : ""}${down ? " down" : ""}`}>
           {!posts && !lost && <div className="so-load" role="status" aria-label={T("Loading")}><i /><i /></div>}
@@ -128,6 +135,7 @@ export function SocialChat({ id: athleteId, onSeen, empty, boss = false, posted 
         </div>
         {held && <div className="so-off" onClick={() => { if (!down) setHeld(null); }} />}
       </div>
+    </div>
   );
 }
 

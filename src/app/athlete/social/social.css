@@ -1,13 +1,18 @@
 /* Socials: the page with the videos, and the sheet that shares one. Spacing 4, 8, 12, 16, 24, 32 (docs/SOCIALS.md) */
 .so-i { display: contents; }
 .n .n-bar h1 { margin: 0; }
+/* the photo behind it (backdrop.ts) stands still while the messages move over it; so every text has a ground of its own (--so-b), never loose on the photo */
+.so-wall { position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; --so-b: var(--n-sheet); --so-s: 0 1px 2px rgba(16, 32, 48, .12), 0 0 0 1px rgba(16, 32, 48, .05); } [data-mode="dark"] .so-wall { --so-b: var(--n-soft); --so-s: 0 0 0 1px rgba(255, 255, 255, .04); }
+.n .so-wall > .n-view { position: relative; background: none; }
+.so-back { position: absolute; inset: 0; overflow: hidden; opacity: 0; transition: opacity .3s; pointer-events: none; -webkit-mask-image: linear-gradient(transparent, #000 32px); mask-image: linear-gradient(transparent, #000 32px); } .so-back.in { opacity: .5; } [data-mode="dark"] .so-back.in { opacity: .18; } .n .so-wall:has(.held) .so-back.in { opacity: .12; }
+.so-back img { display: block; width: 100%; height: 100%; object-fit: cover; }
 /* the chat: from the bottom up, others on the left, your own on the right */
-.so-chat { display: flex; flex-direction: column; justify-content: flex-end; gap: 12px; min-height: 100%; } .so-chat > .n-empty { margin: auto 0; } .so-chat.new { animation: so-in .3s ease-out; } @keyframes so-in { from { opacity: 0; } }
-.so-day { display: grid; justify-items: center; margin: 12px 0 4px; } .so-day span { padding: 4px 12px; border-radius: 10px; background: var(--n-soft); color: var(--n-ink2); font-size: 13px; font-weight: 500; } .so-day span::first-letter { text-transform: uppercase; }
+.so-chat { display: flex; flex-direction: column; justify-content: flex-end; gap: 12px; min-height: 100%; } .so-chat > .n-empty { margin: auto 0; padding: 32px 24px; border-radius: 24px; background: var(--so-b); box-shadow: var(--so-s); } .so-chat > .n-empty > :last-child { margin-bottom: 0; } .n .so-chat > .n-empty h2 { color: var(--n-ink); } [data-mode="dark"] .so-chat > .n-empty .n-round { background: var(--n-raise); } .so-chat.new { animation: so-in .3s ease-out; } @keyframes so-in { from { opacity: 0; } }
+.so-day { display: grid; justify-items: center; margin: 12px 0 4px; } .so-day span { padding: 4px 12px; border-radius: 10px; background: var(--so-b); box-shadow: var(--so-s); color: var(--n-ink2); font-size: 13px; font-weight: 500; } .so-day span::first-letter { text-transform: uppercase; }
 .so-msg { position: relative; display: flex; align-items: flex-end; gap: 8px; } .so-msg.me { justify-content: flex-end; } .so-msg.re { margin-bottom: 16px; }
 .so-av { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--cp); color: var(--ct); font-weight: 600; font-size: 12px; }
 /* the video decides how wide a message is: never higher than about half the screen, no edges around it */
-.so-bub { --w: min(100vw - 104px, 300px, min(400px, var(--app-h, 100vh) * .52) * var(--r)); position: relative; width: max(var(--w), 168px); padding: 4px; border-radius: 20px 20px 20px 6px; background: var(--n-soft); -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; transition: transform .28s var(--n-ease); }
+.so-bub { --w: min(100vw - 104px, 300px, min(400px, var(--app-h, 100vh) * .52) * var(--r)); position: relative; width: max(var(--w), 168px); padding: 4px; border-radius: 20px 20px 20px 6px; background: var(--so-b); box-shadow: var(--so-s); -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; transition: transform .28s var(--n-ease); }
 .me .so-bub { border-radius: 20px 20px 6px 20px; background: var(--n-tint); }
 .so-av img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
 .so-name { display: flex; align-items: center; gap: 6px; padding: 4px 8px 6px; font-weight: 600; font-size: 14px; line-height: 18px; color: var(--ct); } .so-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .so-name i { padding: 1px 6px; border-radius: 6px; background: var(--n-tint); color: var(--n-on-tint); font: 600 12px/16px var(--n-f); }
@@ -36,8 +41,8 @@
 .n .so-bar5 input { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0 16px; border: 0; background: none; font: 500 17px var(--n-f); color: var(--n-ink); opacity: 0; outline: none; }
 .so-bar5:focus-within:has(input:focus) > button { display: none; } .so-bar5:has(input:focus) label { width: 190px; border-radius: 22px; } .so-bar5 input:focus { opacity: 1 !important; } .so-bar5:has(input:focus) .n-i { display: none; }
 .n .so-down { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px; border-radius: 22px; background: var(--n-sheet); box-shadow: 0 0 0 1px var(--n-line), 0 10px 30px rgba(10, 18, 28, .22); color: var(--n-bad); font-weight: 600; font-size: 15px; } .so-down .n-i { width: 20px; height: 20px; }
-.n .so-older { align-self: center; min-height: 44px; } .n .so-chat .so-hint { margin: 4px 0 0; text-align: center; } .n .so-chat .n-cue { margin: 4px 0 0; }
-.so-load { display: grid; gap: 24px; } .so-load i { width: 62%; height: 300px; border-radius: 20px; } .so-load i + i { justify-self: end; height: 220px; } .so-load i { background: var(--n-soft); animation: so-wait 1.4s ease-in-out infinite alternate; } @keyframes so-wait { to { opacity: .5; } }
+.n .so-older { align-self: center; min-height: 44px; padding: 0 16px; border-radius: 22px; background: var(--so-b); box-shadow: var(--so-s); } .n .so-chat .so-hint { align-self: center; margin: 4px 0 0; padding: 4px 12px; border-radius: 10px; background: var(--so-b); box-shadow: var(--so-s); text-align: center; } .n .so-chat .n-cue { margin: 4px 0 0; }
+.so-load { display: grid; gap: 24px; } .so-load i { width: 62%; height: 300px; border-radius: 20px; } .so-load i + i { justify-self: end; height: 220px; } .so-load i { background: var(--so-b); animation: so-wait 1.4s ease-in-out infinite alternate; } @keyframes so-wait { to { opacity: .5; } }
 
 .n-shade .so-share > * { margin-top: 0; margin-bottom: 16px; } .n-shade .so-share > :is(.n-head) { margin-bottom: 12px; } .n-shade .so-share > .n-btn { margin-bottom: 0; }
 .so-set > b { display: block; font-weight: 600; font-size: 18px; } .so-set [data-line] { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 24px; margin-top: 4px; font-size: 16px; color: var(--n-ink2); }
