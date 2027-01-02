@@ -1,4 +1,4 @@
-import { DAY_LETTERS, known, lang, LOCALE, T } from "../../lib/i18n";
+import { DAY_LETTERS, known, lang, langChosen, LOCALE, setLang, T } from "../../lib/i18n";
 import { isNoaPhoto, staffPhoto } from "../../lib/data/staffPhotos";
 import { openBlockNotes, blocksFor, currentBlock, maybeLoomNotice, closeLoomNotice } from "./blockNotesSheet";
 import { noteHasContent } from "../../lib/program/blockNotes";
@@ -383,11 +383,23 @@ const NOTICES: Notice[] = [
       },
     },
   },
+  {
+    // 2 Jan 2027 (v163): the app in Dutch. Only who hasn't chosen a language yet.
+    id: "language-2027-01-02",
+    until: "2027-03-31",
+    when: () => !langChosen(),
+    icon: "🌍",
+    title: "Nu ook in het Nederlands",
+    html: para("Je kan de app vanaf nu in het Nederlands gebruiken. Oefeningen en voeding houden hun eigen naam."),
+    ok: "Hou Engels",
+    action: { label: "Zet op Nederlands", run: () => setLang("nl") },
+  },
 ];
 const noticeFlag = (athleteId: string, id: string) => `ssc.athlete.notice.${id}.${athleteId}`;
 const timesSeen = (flag: string): number => { try { return Number(localStorage.getItem(flag)) || 0; } catch { return 0; } };
-/** Closed since the app was opened: what may be shown twice waits for the next opening. */
-const closedNow = new Set<string>();
+/** Closed since the app was opened: what may be shown twice waits for the next opening. Kept for the session, because a new language or a new version opens the page again. */
+const CLOSED = "ssc.notices.closed";
+const closedNow = new Set<string>((() => { try { return JSON.parse(sessionStorage.getItem(CLOSED) ?? "[]") as string[]; } catch { return []; } })());
 function unseenNotices(athleteId: string): Notice[] {
   const today = new Date().toISOString().slice(0, 10);
   return NOTICES.filter((n) => {
@@ -420,7 +432,7 @@ function maybeNotices(athleteId: string): (() => void) | undefined {
     const act = t.closest("[data-act]");
     if (!act && !t.closest("[data-ok]")) return;
     const done = queue.shift();
-    if (done) { const flag = noticeFlag(athleteId, done.id); closedNow.add(flag); try { localStorage.setItem(flag, String(timesSeen(flag) + 1)); } catch { /* ignore */ } }
+    if (done) { const flag = noticeFlag(athleteId, done.id); closedNow.add(flag); try { sessionStorage.setItem(CLOSED, JSON.stringify([...closedNow])); } catch { /* only for this page then */ } try { localStorage.setItem(flag, String(timesSeen(flag) + 1)); } catch { /* ignore */ } }
     if (act && done?.action) {
       closeSheet(root, true); // any remaining notices show on the next open
       done.action.run(athleteId);

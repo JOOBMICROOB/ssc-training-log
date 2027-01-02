@@ -9,3 +9,4 @@ Gevraagd door Noa op 2 januari 2027: de app zelf in twee talen, oefeningen en vo
 - Woorden van de gym blijven (set, rep, RPE, squat, bench, deadlift, block). Aanspreking is "je".
 - Nog Engels: de coach-console (ook bestanden die beide gebruiken: `T` geeft op `/coach` altijd Engels), de pushberichten, en wat coaches zelf typen. Eenmalige popups blijven Nederlands in beide talen.
 - Nederlandse woorden zijn langer: de laatste regels van `look.css` (`html[lang="nl"]`). Nagekeken op 390 en 320 breed.
+- Sinds v163 vraagt een eenmalige popup wie nog niets koos of de app in het Nederlands mag (`language-2027-01-02` in `NOTICES`, tot 31 maart 2027).

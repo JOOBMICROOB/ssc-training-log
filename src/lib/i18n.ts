@@ -12,6 +12,7 @@ const KEY = "ssc.lang";
 const read = (): Lang => { try { return typeof location !== "undefined" && !location.pathname.startsWith("/coach") && localStorage.getItem(KEY) === "nl" ? "nl" : "en"; } catch { return "en"; } };
 export const lang: Lang = read();
 export function setLang(l: Lang): void { try { localStorage.setItem(KEY, l); } catch { /* stays as it is */ } location.reload(); }
+export const langChosen = (): boolean => { try { return localStorage.getItem(KEY) != null; } catch { return true; } };
 /** For dates: toLocaleDateString(LOCALE, …). */
 export const LOCALE = lang === "nl" ? "nl-BE" : "en-GB";
 if (lang === "nl" && typeof document !== "undefined") document.documentElement.lang = "nl";

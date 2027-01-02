@@ -8,7 +8,7 @@
 
    Navigations + the app's HTML are network-first (a new deploy always wins);
    content-hashed assets are cache-first (immutable). Supabase is never cached. */
-const CACHE = "ssc-shell-v162";
+const CACHE = "ssc-shell-v163";
 const SHELL = ["/manifest.webmanifest", "/icon-192.png", "/icon-512.png"];
 
 // The page plus the exact JS/CSS it was built with, stored together: an update
