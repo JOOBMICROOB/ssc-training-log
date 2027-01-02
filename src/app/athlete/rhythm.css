@@ -1,0 +1,115 @@
+/* One rhythm for every page of the athlete app, so Training and Nutrition read as one. docs/TRAIN-V2.md
+   4, 8, 12, 16, 24, 32. The !important ones are for what is written on the element itself. */
+
+/* the page: every title and every first block at the same height */
+html.athlete .n .n-view { padding-top: 8px; }
+html.athlete .n h1 { font-size: 24px; line-height: 28px; }
+html.athlete .n .n-view > h1 { margin-bottom: 0 !important; }
+html.athlete .n .n-view > h1 + * { margin-top: 16px !important; }
+html.athlete .n .n-view > h1 + p { margin: 4px 0 16px !important; }
+html.athlete .n .n-hi p { margin-top: 4px; }
+html.athlete .n .n-facts { margin: 16px 0 24px; }
+
+/* the rhythm: 16 from block to block, 24 a new group, 32 a part with a title of its own, 12 from that title to what is under it */
+html.athlete .n .n-sec { margin-top: 32px !important; }
+html.athlete .n .n-sec:has(> .n-row:first-child) { margin-top: 24px !important; }
+html.athlete .n .n-view > .n-two { margin-top: 24px !important; }
+html.athlete .n .n-view > .n-seg { margin: 16px 0 !important; }
+html.athlete .n .n-view > h2 { margin-top: 24px !important; }
+html.athlete .n .n-sec > .n-between:first-child + .n-num { margin-top: 4px !important; }
+html.athlete .n .n-sec > .n-s[style] { margin-top: 12px !important; }
+
+/* what the eye sees counts: 16 from the letters of a title to what is under it, 36 to what is above it. Rows, links and big numbers have air of their own, so they get less */
+html.athlete .n .n-head:has(+ #prRows) { margin-bottom: -6px; }
+html.athlete .n .n-head:has(+ .n-big) { margin-bottom: 4px; }
+html.athlete .n .n-head:has(+ .n-cal) { margin-bottom: 0; }
+html.athlete .n .n-head:has(+ .nu-table) { margin-bottom: 8px; }
+html.athlete .n h2 + .n-list { margin-top: -6px; }
+html.athlete .n .n-view > .n-list { margin-bottom: -16px; }
+html.athlete .n .n-num + .n-list { margin-top: 4px; }
+html.athlete .n .n-sec > :is(.n-row, .n-list, .n-link):last-child { margin-bottom: -16px; }
+html.athlete .n .nu-weigh > .n-link:last-child { display: block; margin-bottom: -16px; }
+html.athlete .n .n-sec > .n-s:last-child { margin-bottom: -4px; }
+html.athlete .n .n-view > .n-sec:last-child > :is(.n-row, .n-list, .n-link):last-child { margin-bottom: 0; }
+
+/* cards: one edge, one corner, and the text of every card starts on the same line */
+html.athlete .n .n-hero { border-radius: 28px; }
+html.athlete .n .n-hero .glass { left: 12px; right: 12px; bottom: 12px; padding: 16px; }
+html.athlete .n .nx-card { margin-bottom: 16px; padding: 12px 16px 16px; border-radius: 22px; }
+html.athlete .n .nx-card.done { padding-bottom: 12px; }
+html.athlete .n .nx-card .n-btn { padding: 0 8px; }
+html.athlete .n .n-hero + .nx-card { margin: 16px 0 0; }
+html.athlete .n .nx-card .n-two { margin-top: 12px; gap: 8px; }
+html.athlete .n :is(.nx-card, .nu-check) .c-ic { width: 44px; height: 44px; border-radius: 15px; }
+html.athlete .n .n-row, html.athlete .n .nu-check { gap: 12px; }
+html.athlete .n .n-row.box { padding: 12px 16px; border-radius: 22px; }
+html.athlete .n .nu-check { margin-bottom: 16px; }
+html.athlete .n .n-tot { padding: 16px; }
+html.athlete .n .n-cue { padding: 12px 16px; border-radius: 16px; }
+html.athlete .n .n-two + .n-cue { margin-top: 12px !important; }
+
+/* Home; a photo on white paper (sessionPhoto.ts): a darker bar on it, a vignette so the white runs into the card, and softer in the dark */
+html.athlete .n .n-hero .ph.paper ~ .glass { z-index: 1; }
+html.athlete .n .n-hero:has(.ph.paper)::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 74% 78% at 50% 42%, rgba(22, 32, 43, 0) 40%, rgba(22, 32, 43, .2) 66%, rgba(22, 32, 43, .52) 86%, rgba(22, 32, 43, .8) 112%); }
+html.athlete[data-mode="dark"] .n .n-hero:has(.ph.paper)::after { background: radial-gradient(ellipse 74% 78% at 50% 42%, rgba(12, 18, 26, 0) 32%, rgba(12, 18, 26, .3) 60%, rgba(12, 18, 26, .7) 84%, rgba(12, 18, 26, .95) 112%); }
+html.athlete .n .n-hero .ph.paper ~ .glass { background: rgba(17, 26, 36, .88); }
+html.athlete[data-mode="dark"] .n .n-hero .ph.paper { filter: brightness(.82); }
+html.athlete .n #bwOpen { margin: 8px 0 12px !important; }
+html.athlete .n #noteToCoach { margin-bottom: 12px !important; }
+html.athlete .n #sentNotesWrap { margin-top: 16px !important; }
+
+/* Progress, weight */
+html.athlete .n .n-view > .n-seg + .n-num { margin-top: 16px !important; }
+html.athlete .n .n-bars { margin-top: 16px; gap: 12px; }
+html.athlete .n .nu-chart { margin-top: 16px; }
+html.athlete .n #bwOpen .nu-chart { margin-top: 0; }
+html.athlete .n .n-view > .n-seg + .n-s { margin: 12px 0 16px !important; }
+
+/* Competitions, shop */
+html.athlete .n #compCalendar > .n-seg { margin-bottom: 16px !important; }
+html.athlete .n #compList { margin-top: 24px !important; }
+html.athlete .n #shopProducts { margin: 4px 0 16px !important; }
+
+/* the strip with the days: the same one in Training and in the diary */
+html.athlete .n .n-days { margin-bottom: 16px; }
+html.athlete .n .n-days button { flex: 1 1 0; width: auto; max-width: 44px; padding: 8px 0; gap: 4px; }
+html.athlete .n .n-days .wk { flex: none; width: 32px; height: 48px; padding: 0; }
+
+/* Nutrition */
+html.athlete .n div.nu-day + .n-days { margin-top: 0; }
+html.athlete .n .nu-hero { padding: 16px 16px 8px; }
+html.athlete .n .nu-hero.n-between { padding: 16px; }
+html.athlete .n .nu-hero .nu-main { gap: 16px; }
+html.athlete .n .nu-macros { gap: 12px; }
+html.athlete .n .nu-macro > span:first-child { margin-bottom: 4px; }
+html.athlete .n .nu-main + .n-between { margin-top: 8px !important; }
+html.athlete .n .nu-quick { gap: 12px; }
+html.athlete .n .nu-quick button, html.athlete .n .nu-wbtn, html.athlete .n .nu-quick .nu-wbtn .t { border-radius: 18px; }
+html.athlete .n .nu-meal { padding: 12px 16px; }
+html.athlete .n .nu-meal .n-row.sm { padding: 8px 0; }
+html.athlete .n .nu-meal .n-seg { margin: 12px 0 !important; }
+html.athlete .n .nu-meal .nu-weeknote { margin-top: 12px !important; }
+html.athlete .n .nu-meal .nu-weeknote ~ .n-btn { margin: 12px 0 4px !important; }
+html.athlete .n .n-view > .nu-num .n-label { margin-top: 0; }
+html.athlete .n .n-view > .nu-num + .n-s { margin-top: 12px !important; }
+html.athlete .n .nu-chips { margin: 12px 0; }
+html.athlete .n :is(.nu-nut, .nu-tip2, .nu-intake > div) { padding: 12px 0; }
+
+/* sheets and pages on top */
+html.athlete :is(.n, .n-shade) .n-label { margin-bottom: 8px; }
+html.athlete .nu-full .nu-top { padding: 12px 22px 8px; }
+html.athlete .n-shade .n-sheet > .n-btn[style*="margin-top"] { margin-top: 16px !important; }
+html.athlete .n-shade .n-step { margin: 8px 0 16px; }
+html.athlete .n-shade .n-duo { gap: 8px; margin-top: 8px; }
+html.athlete .n-shade .n-opts { margin: 16px 0 8px; }
+html.athlete .n-shade .n-ruler { margin-top: 16px; }
+
+/* the smallest phones: the same rhythm, a little less inside the cards, and the words fit their button */
+@media (max-width: 350px) {
+  html.athlete .n :is(.nx-card, .nu-check) .c-ic { width: 36px; height: 36px; border-radius: 12px; }
+  html.athlete .n .n-row.box, html.athlete .n .nu-meal { padding-left: 12px; padding-right: 12px; }
+  html.athlete .n .nx-card { padding-left: 12px; padding-right: 12px; }
+  html.athlete .n :is(.nx-card .n-row, .nu-check) { gap: 8px; }
+  html.athlete .n .nx-card .n-btn { font-size: 15px; white-space: nowrap; }
+  html.athlete .n .n-seg button { padding: 0 4px; font-size: 14px; flex: 1 1 auto; }
+}

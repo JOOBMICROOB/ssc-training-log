@@ -1,4 +1,5 @@
 /** A meet on the shared calendar (coach-managed; every athlete sees it). */
+import { LOCALE, T } from "../i18n";
 export type Meet = {
   id: string;
   name: string;
@@ -43,8 +44,8 @@ export function meetDays(m: Dated): string[] {
 export function meetWhen(m: Dated): string {
   if (m.dateLabel) return m.dateLabel;
   const a = at(m.date);
-  const month = (d: Date) => d.toLocaleDateString("en-GB", { month: "long" });
-  if (m.monthOnly) return `${month(a)} ${a.getFullYear()}, date TBD`;
+  const month = (d: Date) => d.toLocaleDateString(LOCALE, { month: "long" });
+  if (m.monthOnly) return T`${month(a)} ${a.getFullYear()}, date TBD`;
   const b = at(lastDayOf(m));
   const tail = `${b.getDate()} ${month(b)} ${b.getFullYear()}`;
   if (localIso(a) === localIso(b)) return tail;
@@ -54,11 +55,11 @@ export function meetWhen(m: Dated): string {
 /** "9 weeks out", "this week", "on now"; empty while the day isn't known. */
 export function meetCountdown(m: Dated, today = localIso()): string {
   if (m.monthOnly) return "";
-  if (!meetAhead(m, today)) return "just finished";
+  if (!meetAhead(m, today)) return T("just finished");
   const days = Math.round((at(m.date).getTime() - at(today).getTime()) / 864e5);
-  if (days <= 0) return days === 0 && lastDayOf(m) === today ? "today" : "on now";
+  if (days <= 0) return days === 0 && lastDayOf(m) === today ? T("today") : T("on now");
   const w = Math.round(days / 7);
-  return days < 7 ? (days === 1 ? "tomorrow" : `in ${days} days`) : `${w} week${w === 1 ? "" : "s"} out`;
+  return days < 7 ? (days === 1 ? T("tomorrow") : T`in ${days} days`) : w === 1 ? T("1 week out") : T`${w} weeks out`;
 }
 
 /**

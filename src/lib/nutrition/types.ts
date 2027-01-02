@@ -1,6 +1,7 @@
 /** Shapes of the Nutrition module. Field names equal the columns of 0021_nutrition.sql. */
 
 /** Per `basis` of a food: 100 g / 100 ml, or one serving of a recipe. */
+import { T } from "../i18n";
 import type { Topic } from "../program/externals";
 
 export type Nutrients = {
@@ -39,7 +40,7 @@ export type Entry = Row & {
 export type Item = Pick<Entry, "food_id" | "recipe_id" | "name" | "brand" | "amount" | "unit" | "basis" | "nutrients" | "serving_size" | "serving_label" | "plan_meal">;
 
 export type DayType = "training" | "heavy" | "rest" | "meet";
-export const DAY_TYPE_LABEL: Record<DayType, string> = { training: "Training day", heavy: "Heavy day", rest: "Rest day", meet: "Meet day" };
+export const DAY_TYPE_LABEL: Record<DayType, string> = { training: T("Training day"), heavy: T("Heavy day"), rest: T("Rest day"), meet: T("Meet day") };
 
 export type CheckinField =
   | "evening_kg" | "supp" | "strength" | "endurance" | "steps" | "cardio_min" | "cardio_kcal" | "sleep_hours" | "sleep" | "hrv" | "recovery" | "stress" | "hunger" | "cravings" | "mood"
@@ -51,7 +52,7 @@ export type Checkin = Partial<Record<CheckinField, number>> & { supp_note?: stri
 export type DayRow = Row & { user_id: string; date: string; water_ml: number; day_type: DayType | null; checkin: Checkin };
 
 export type Activity = "running" | "cycling" | "swimming" | "walking" | "rowing" | "other";
-export const ACTIVITIES: [Activity, string][] = [["running", "Running"], ["cycling", "Cycling"], ["swimming", "Swimming"], ["walking", "Walking"], ["rowing", "Rowing"], ["other", "Other"]];
+export const ACTIVITIES: [Activity, string][] = [["running", T("Running")], ["cycling", T("Cycling")], ["swimming", T("Swimming")], ["walking", T("Walking")], ["rowing", T("Rowing")], ["other", T("Other")]];
 type SessionRow = Row & { id: string; user_id: string; date: string; sort: number; deleted: boolean };
 export type Endurance = SessionRow & { kind: "endurance"; activity: Activity; minutes: number; speed_kmh: number | null; heart_rate: number | null; kcal: number | null };
 export type SweatTest = SessionRow & { kind: "sweat"; training: "strength" | "endurance"; kg_before: number; kg_after: number; fluid_ml: number };
@@ -81,8 +82,8 @@ export type Guide = { rpe?: Record<string, GuideItem>; hydration?: Record<string
 
 export type Phase = "maintain" | "gain" | "lose" | "recomp" | "prep" | "offseason";
 export const PHASES: [Phase, string][] = [
-  ["maintain", "Maintenance"], ["gain", "Weight gain"], ["lose", "Weight loss"],
-  ["recomp", "Recomposition"], ["prep", "Meet prep"], ["offseason", "Offseason"],
+  ["maintain", T("Maintenance")], ["gain", T("Weight gain")], ["lose", T("Weight loss")],
+  ["recomp", T("Recomposition")], ["prep", T("Meet prep")], ["offseason", T("Offseason")],
 ];
 export const phaseLabel = (p: Phase) => PHASES.find(([k]) => k === p)?.[1] ?? p;
 

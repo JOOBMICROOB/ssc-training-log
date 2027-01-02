@@ -1,3 +1,4 @@
+import { known, LOCALE, T } from "../i18n";
 import type { DayRow, DayTotals, DayType, Entry, Food, Item, Nutrients, Plan, Targets } from "./types";
 
 /**
@@ -27,7 +28,7 @@ export const macroKcal = (n: { protein: number; carbs: number; fat: number; fibe
 
 export const NUTRIENT_KEYS = ["kcal", "protein", "carbs", "fat", "sat_fat", "sugars", "fiber", "salt"] as const;
 export const NUTRIENT_LABEL: Record<(typeof NUTRIENT_KEYS)[number], string> = {
-  kcal: "Energy", protein: "Protein", carbs: "Carbs", fat: "Fat", sat_fat: "Saturated fat", sugars: "Sugar", fiber: "Fiber", salt: "Salt",
+  kcal: T("Energy"), protein: T("Protein"), carbs: T("Carbs"), fat: T("Fat"), sat_fat: T("Saturated fat"), sugars: T("Sugar"), fiber: T("Fiber"), salt: T("Salt"),
 };
 const ZERO: Nutrients = { kcal: 0, protein: 0, carbs: 0, fat: 0 };
 
@@ -63,9 +64,9 @@ export const foodItem = (f: Food, amount = f.serving_size ? +f.serving_size : 10
 });
 /** The two amounts worth one tap: what it usually comes in, then the most useful other one. */
 export function quickAmounts(it: Pick<Item, "unit" | "serving_size" | "serving_label">, pack?: Pick<Food, "package_size" | "package_label">): [string, number][] {
-  if (it.unit === "serving") return [["1 serving", 1], ["2 servings", 2]];
-  const s = it.serving_size ? +it.serving_size : 0, p = pack?.package_size ? +pack.package_size : 0, label = it.serving_label || "serving";
-  const all: [string, number][] = [...(s ? [[`1 ${label}`, s] as [string, number]] : []), ...(!s && p ? [[`Whole ${pack!.package_label || "pack"}`, p] as [string, number]] : []), [`100 ${it.unit}`, 100], s ? [`2 × ${label}`, s * 2] : [`50 ${it.unit}`, 50]];
+  if (it.unit === "serving") return [[T("1 serving"), 1], [T("2 servings"), 2]];
+  const s = it.serving_size ? +it.serving_size : 0, p = pack?.package_size ? +pack.package_size : 0, label = known(it.serving_label || "serving");
+  const all: [string, number][] = [...(s ? [[`1 ${label}`, s] as [string, number]] : []), ...(!s && p ? [[T`Whole ${known(pack!.package_label || "pack")}`, p] as [string, number]] : []), [`100 ${it.unit}`, 100], s ? [`2 × ${label}`, s * 2] : [`50 ${it.unit}`, 50]];
   return all.filter(([, v], i) => all.findIndex(([, x]) => x === v) === i).slice(0, 2);
 }
 /** A recipe goes into the diary per serving, so 1,5 servings is simply amount 1.5. */
@@ -86,11 +87,11 @@ export const signed = (n: number, digits = 1) => { const t = kgText(Math.abs(n),
 export const litres = (ml: number) => `${(ml / 1000).toFixed(ml % 1000 === 0 ? 0 : ml % 100 === 0 ? 1 : 2).replace(".", ",")} L`;
 /** "2 slices (70 g)", "150 g", "1,5 servings". */
 export function amountText(e: Pick<Item, "amount" | "unit" | "serving_size" | "serving_label">): string {
-  if (e.unit === "serving") return `${fineText(+e.amount)} ${+e.amount === 1 ? "serving" : "servings"}`;
+  if (e.unit === "serving") return `${fineText(+e.amount)} ${+e.amount === 1 ? T("serving") : T("servings")}`;
   const plain = `${fineText(+e.amount)} ${e.unit}`;
   if (!e.serving_size || !e.serving_label) return plain;
   const n = Math.round((+e.amount / +e.serving_size) * 100) / 100;
-  return n > 0 && Math.abs(n * 2 - Math.round(n * 2)) < 0.01 ? `${fineText(n)} × ${e.serving_label} (${plain})` : plain;
+  return n > 0 && Math.abs(n * 2 - Math.round(n * 2)) < 0.01 ? `${fineText(n)} × ${known(e.serving_label)} (${plain})` : plain;
 }
 /** Read what someone typed: "12,5", "1.250"… Null when it isn't a number. */
 export function parseNum(s: string): number | null {
@@ -130,6 +131,6 @@ export const splitsDays = (p: Plan | null) => !!p && (["training", "heavy", "res
 export const carbsFor = (kcal: number, protein: number, fat: number) => Math.max(0, Math.round((kcal - 4 * protein - 9 * fat) / 4));
 export const targetKcal = (t: Pick<Targets, "protein" | "carbs" | "fat">) => 4 * t.protein + 4 * t.carbs + 9 * t.fat;
 
-export const longDate = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: iso.slice(0, 4) === localIso().slice(0, 4) ? undefined : "numeric" });
-export const shortDate = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
-export const shortDay = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+export const longDate = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(LOCALE, { day: "numeric", month: "long", year: iso.slice(0, 4) === localIso().slice(0, 4) ? undefined : "numeric" });
+export const shortDate = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(LOCALE, { weekday: "short", day: "numeric", month: "short" });
+export const shortDay = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(LOCALE, { day: "numeric", month: "short" });

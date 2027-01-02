@@ -1,3 +1,4 @@
+import { T } from "../i18n";
 import { macroKcal, parseNum, uid } from "./calc";
 import { eanProblem, normalizeEan } from "./ean";
 import { fits, partsOf, plain } from "./foodWords";
@@ -26,26 +27,26 @@ export function withVerified(source: string, on: boolean): string {
 /** Things that must be right before a product can be saved. */
 export function foodErrors(f: FoodDraft): string[] {
   const out: string[] = [];
-  if (!f.name.trim()) out.push("Give the product a name.");
-  for (const [k, label, max] of [["kcal", "Calories", 950], ["protein", "Protein", 100], ["carbs", "Carbs", 100], ["fat", "Fat", 100]] as const) {
-    if (!Number.isFinite(f[k])) out.push(`${label} per 100 ${f.unit} is missing.`);
-    else if (f[k] < 0 || f[k] > max) out.push(`${label} per 100 ${f.unit} has to be between 0 and ${max}.`);
+  if (!f.name.trim()) out.push(T("Give the product a name."));
+  for (const [k, label, max] of [["kcal", T("Calories"), 950], ["protein", T("Protein"), 100], ["carbs", T("Carbs"), 100], ["fat", T("Fat"), 100]] as const) {
+    if (!Number.isFinite(f[k])) out.push(T`${label} per 100 ${f.unit} is missing.`);
+    else if (f[k] < 0 || f[k] > max) out.push(T`${label} per 100 ${f.unit} has to be between 0 and ${max}.`);
   }
-  if (f.protein + f.carbs + f.fat > 105) out.push(`Protein, carbs and fat add up to more than 100 ${f.unit}.`);
-  for (const [k, label] of [["sat_fat", "Saturated fat"], ["sugars", "Sugar"], ["fiber", "Fiber"], ["salt", "Salt"]] as const) if (f[k] != null && (!(f[k]! >= 0) || f[k]! > 100)) out.push(`${label} has to be between 0 and 100.`);
-  for (const [k, label] of [["package_size", "Pack size"], ["serving_size", "Serving size"]] as const) if (f[k] != null && !(f[k]! > 0)) out.push(`${label} has to be more than 0.`);
-  if (f.barcode && !normalizeEan(f.barcode)) out.push(`Barcode: ${eanProblem(f.barcode) ?? "not right."}`);
-  for (const c of f.other_barcodes ?? []) if (!normalizeEan(c)) out.push(`Other barcode ${c}: ${eanProblem(c) ?? "not right."}`);
+  if (f.protein + f.carbs + f.fat > 105) out.push(T`Protein, carbs and fat add up to more than 100 ${f.unit}.`);
+  for (const [k, label] of [["sat_fat", T("Saturated fat")], ["sugars", T("Sugar")], ["fiber", T("Fiber")], ["salt", T("Salt")]] as const) if (f[k] != null && (!(f[k]! >= 0) || f[k]! > 100)) out.push(T`${label} has to be between 0 and 100.`);
+  for (const [k, label] of [["package_size", T("Pack size")], ["serving_size", T("Serving size")]] as const) if (f[k] != null && !(f[k]! > 0)) out.push(T`${label} has to be more than 0.`);
+  if (f.barcode && !normalizeEan(f.barcode)) out.push(T`Barcode: ${eanProblem(f.barcode) ?? T("not right.")}`);
+  for (const c of f.other_barcodes ?? []) if (!normalizeEan(c)) out.push(T`Other barcode ${c}: ${eanProblem(c) ?? T("not right.")}`);
   return out;
 }
 /** Things that look odd but can be true. */
 export function foodWarnings(f: FoodDraft): string[] {
   if (![f.kcal, f.protein, f.carbs, f.fat].every(Number.isFinite)) return [];
   const out: string[] = [], calc = macroKcal(f);
-  if (f.kcal > calc * 3 && f.kcal > 60 && calc > 0) out.push("The calories look like kJ. Use the kcal number on the label.");
-  else if (Math.abs(f.kcal - calc) > Math.max(25, f.kcal * 0.2)) out.push(`The macros add up to about ${Math.round(calc)} kcal, the label says ${Math.round(f.kcal)}. Check the numbers. Alcohol and sweeteners can explain it.`);
-  if ((f.sat_fat ?? 0) > f.fat + 0.1) out.push("Saturated fat is higher than total fat.");
-  if ((f.sugars ?? 0) > f.carbs + 0.1) out.push("Sugar is higher than total carbs.");
+  if (f.kcal > calc * 3 && f.kcal > 60 && calc > 0) out.push(T("The calories look like kJ. Use the kcal number on the label."));
+  else if (Math.abs(f.kcal - calc) > Math.max(25, f.kcal * 0.2)) out.push(T`The macros add up to about ${Math.round(calc)} kcal, the label says ${Math.round(f.kcal)}. Check the numbers. Alcohol and sweeteners can explain it.`);
+  if ((f.sat_fat ?? 0) > f.fat + 0.1) out.push(T("Saturated fat is higher than total fat."));
+  if ((f.sugars ?? 0) > f.carbs + 0.1) out.push(T("Sugar is higher than total carbs."));
   return out;
 }
 

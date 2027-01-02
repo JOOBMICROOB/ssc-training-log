@@ -5,6 +5,7 @@
  *
  * iOS note: only works for an installed (Home-Screen) PWA on iOS 16.4+.
  */
+import { T } from "../i18n";
 import { savePushSub } from "../data/athleteData";
 
 // Public VAPID key — safe to ship in the client. The matching PRIVATE key lives
@@ -28,10 +29,10 @@ function urlBase64ToUint8Array(base64: string): Uint8Array {
 
 /** Ask permission, subscribe, and store the subscription on the athlete. */
 export async function enablePush(athleteId: string): Promise<{ ok: boolean; error?: string }> {
-  if (!pushSupported()) return { ok: false, error: "This device or browser can't do notifications. On iPhone, add the app to your Home Screen first." };
+  if (!pushSupported()) return { ok: false, error: T("This device or browser can't do notifications. On iPhone, add the app to your Home Screen first.") };
   try {
     const perm = await Notification.requestPermission();
-    if (perm !== "granted") return { ok: false, error: "Notifications are blocked — allow them in your device settings for this app." };
+    if (perm !== "granted") return { ok: false, error: T("Notifications are blocked — allow them in your device settings for this app.") };
     const reg = await navigator.serviceWorker.ready;
     const existing = await reg.pushManager.getSubscription();
     const sub = existing ?? (await reg.pushManager.subscribe({
@@ -41,7 +42,7 @@ export async function enablePush(athleteId: string): Promise<{ ok: boolean; erro
     await savePushSub(athleteId, sub.toJSON());
     return { ok: true };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "Could not enable notifications." };
+    return { ok: false, error: e instanceof Error ? e.message : T("Could not enable notifications.") };
   }
 }
 

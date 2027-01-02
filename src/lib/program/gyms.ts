@@ -8,24 +8,25 @@
  * gym it was trained at (DayLog.gymId); unstamped (older) sessions count as the main
  * gym.
  */
+import { T } from "../i18n";
 import type { MainLift } from "./program";
 
 export type GymType = "commercial" | "plbb" | "plminimal" | "crossfit" | "home" | "other";
 export const GYM_TYPES: { id: GymType; label: string }[] = [
-  { id: "commercial", label: "Commercial gym" },
-  { id: "plbb", label: "Powerlifting / bodybuilding gym" },
-  { id: "plminimal", label: "Powerlifting gym (minimal / garage)" },
-  { id: "crossfit", label: "CrossFit box" },
-  { id: "home", label: "Home gym" },
-  { id: "other", label: "Other" },
+  { id: "commercial", label: T("Commercial gym") },
+  { id: "plbb", label: T("Powerlifting / bodybuilding gym") },
+  { id: "plminimal", label: T("Powerlifting gym (minimal / garage)") },
+  { id: "crossfit", label: T("CrossFit box") },
+  { id: "home", label: T("Home gym") },
+  { id: "other", label: T("Other") },
 ];
 export const GYM_TYPE_SHORT: Record<GymType, string> = {
-  commercial: "Commercial",
+  commercial: T("Commercial"),
   plbb: "PL/BB",
-  plminimal: "PL minimal",
+  plminimal: T("PL minimal"),
   crossfit: "CrossFit",
-  home: "Home",
-  other: "Other",
+  home: T("Home"),
+  other: T("Other"),
 };
 
 export type Gym = { id: string; name: string; city: string; type: GymType; updatedAt: number; deleted?: boolean };

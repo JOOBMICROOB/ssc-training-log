@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import { icon, type IconName } from "./icons";
-import { hop, shrinkOnScroll } from "./motion";
+import { hop } from "./motion";
+import { followScroll } from "./navFollow";
 
 export type NavItem = { key: string; icon: IconName; label: string; name?: string; tone: string; /** a round button in the middle that does something instead of opening a page */ act?: boolean };
 
@@ -38,7 +39,7 @@ export function NavBar({ items, active, onPick, label }: { items: NavItem[]; act
   const nav = useRef<HTMLElement>(null), row = useRef<HTMLDivElement>(null), lamp = useRef<HTMLElement>(null);
   const i = items.findIndex((n) => n.key === active);
   useLamp(row, lamp, i, items[i] && `var(--c-${items[i].tone}-t)`);
-  useEffect(() => shrinkOnScroll(nav.current!, ".n-view"), []);
+  useEffect(() => followScroll(nav.current!, ".n-view"), []);
 
   return (
     <nav className="n-nav" aria-label={label} ref={nav}>

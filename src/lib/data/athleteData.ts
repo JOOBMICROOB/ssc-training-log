@@ -1,3 +1,4 @@
+import { LOCALE, T } from "../i18n";
 import { nameKey, sameExercise } from "../program/exerciseNames";
 import { NOTE_MAX, reportedDuring, type Externals, type ExternalsMap } from "../program/externals";
 import seed from "./athleteSeed.json";
@@ -306,7 +307,7 @@ function leaveStaffMode(athleteId: string) {
 const iso = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const dayLabel = (d: Date) =>
-  d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }).toUpperCase();
+  d.toLocaleDateString(LOCALE, { weekday: "short", day: "numeric", month: "short" }).toUpperCase();
 
 function isoWeekStart(data: DashboardData, today = new Date()): string {
   return iso(currentWeekWindow(data.weekStartsOn, today).start);
@@ -411,9 +412,9 @@ function compCountdown(data: DashboardData, todayISO: string): string {
   if (!next) return "";
   const days = Math.round((Date.parse(`${next.date}T00:00:00`) - Date.parse(`${todayISO}T00:00:00`)) / 86400000);
   const meet = next.name;
-  if (days <= 0) return `${meet} is today`;
-  if (days < 14) return `${meet} in ${days} day${days === 1 ? "" : "s"}`;
-  return `${meet} in ${Math.round(days / 7)} weeks`;
+  if (days <= 0) return T`${meet} is today`;
+  if (days < 14) return days === 1 ? T`${meet} in 1 day` : T`${meet} in ${days} days`;
+  return T`${meet} in ${Math.round(days / 7)} weeks`;
 }
 
 /** Weight-class label from the athlete's selected goal class ("69 KG" → "−69 kg class"). */
@@ -421,7 +422,7 @@ function classLabelFor(goalClass: string | undefined): string {
   const g = (goalClass ?? "").trim();
   const m = g.match(/^(\d+)(\+?)/);
   if (!m) return "";
-  return m[2] ? `${m[1]}+ kg class` : `−${m[1]} kg class`;
+  return m[2] ? T`${m[1]}+ kg class` : T`−${m[1]} kg class`;
 }
 /** How far the athlete's current weight is from their class limit. */
 function classNoteFor(goalClass: string | undefined, bwKg: number): string {
@@ -429,8 +430,8 @@ function classNoteFor(goalClass: string | undefined, bwKg: number): string {
   if (!m || m[2] === "+") return ""; // open class or none set
   if (!isFinite(bwKg) || bwKg <= 0) return "";
   const d = Math.round((parseInt(m[1], 10) - bwKg) * 10) / 10;
-  if (d === 0) return "on the limit";
-  return d > 0 ? `${fmtKg(d)} kg under the limit` : `${fmtKg(-d)} kg over the limit`;
+  if (d === 0) return T("on the limit");
+  return d > 0 ? T`${fmtKg(d)} kg under the limit` : T`${fmtKg(-d)} kg over the limit`;
 }
 
 /** Block · week label — blank until the athlete actually has a programmed block. */
@@ -591,7 +592,7 @@ export function buildDashboardModel(data: DashboardData, today = new Date()): Da
     streak: streak.streak,
     streakOpen: streak.open[0] ?? null,
     weeklySubmitted,
-    checkinStatus: weeklySubmitted ? "Submitted ✓" : `Due · ${dueLabel}`,
+    checkinStatus: weeklySubmitted ? T("Submitted ✓") : T`Due · ${dueLabel}`,
     bw,
     bwLoggedToday: bw.loggedToday,
     todayCard: (() => {
@@ -599,19 +600,19 @@ export function buildDashboardModel(data: DashboardData, today = new Date()): Da
       // Only "done" when it is: every set and every RPE. Until then it says what is still open.
       const { setsLeft, rpeLeft } = openWork(todaySession), part = partLogged(todaySession), done = todaySession.finished && rpeLeft === 0;
       return {
-        label: `TODAY · ${dayLabel(today)}`,
-        title: noProgToday ? "No program" : todaySession.rest ? "Rest day" : done ? "Session done for the day" : todaySession.name,
+        label: T`TODAY · ${dayLabel(today)}`,
+        title: noProgToday ? T("No program") : todaySession.rest ? T("Rest day") : done ? T("Session done for the day") : todaySession.name,
         sub: noProgToday
-          ? "No training assigned this week"
+          ? T("No training assigned this week")
           : todaySession.rest
-            ? "Nothing planned today"
+            ? T("Nothing planned today")
             : done
-              ? "Everything logged, nice work"
+              ? T("Everything logged, nice work")
               : part
-                ? `${part} logged, ${setsLeft} to go`
+                ? T`${part} logged, ${setsLeft} to go`
                 : todaySession.setCount > 0 && setsLeft === 0 && rpeLeft > 0
-                  ? `All sets logged, ${rpeLeft} RPE${rpeLeft === 1 ? "" : "s"} to rate`
-                  : "Tap to open today's session",
+                  ? T`All sets logged, ${rpeLeft} RPE${rpeLeft === 1 ? "" : "s"} to rate`
+                  : T("Tap to open today's session"),
         done,
         part,
         rest: todaySession.rest || noProgToday,
@@ -1052,7 +1053,7 @@ export function bestLabel(name: string, mainLift: MainLift | null, bests: Map<st
     if (reps.length) return reps.map((r) => `${r}RM ${fmtKg(b.byReps[r])}`).join(" · ") + " kg";
     return `e1RM ${fmtKg(Math.round(b.e1rm))} kg`;
   }
-  return `best ${fmtKg(b.maxLoad)} kg`;
+  return T`best ${fmtKg(b.maxLoad)} kg`;
 }
 
 /** The athlete's A/B pick for a given day (Option B = the injury alternative). */

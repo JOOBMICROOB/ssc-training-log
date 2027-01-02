@@ -1,3 +1,4 @@
+import { T } from "../../../lib/i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../nutrition/nutrition.css";
@@ -41,8 +42,8 @@ export function WeightPage({ athleteId, onClose }: { athleteId: string; onClose:
   useEffect(() => { screenIn(view.current!); return wirePullToRefresh(view.current!, () => hydrateFromServer(athleteId)); }, [athleteId]);
   return (
     <div className="n">
-      <div className="n-bar"><div className="n-bar-l"><button className="n-round" aria-label="Back to dashboard" onClick={onClose}><I n="back" /></button><img className="n-logo" src="/assets/logo-emblem-white.png" alt="Home" onClick={onClose} /></div></div>
-      <div className="n-view" data-scroll="" ref={view}><h1>Bodyweight</h1><WeightView w={w} /></div>
+      <div className="n-bar"><div className="n-bar-l"><button className="n-round" aria-label={T("Back to dashboard")} onClick={onClose}><I n="back" /></button><img className="n-logo" src="/assets/logo-emblem-white.png" alt={T("Home")} onClick={onClose} /></div></div>
+      <div className="n-view" data-scroll="" ref={view}><h1>{T("Bodyweight")}</h1><WeightView w={w} /></div>
       <UndoBar u={undo} onGone={() => setUndo(null)} />
     </div>
   );

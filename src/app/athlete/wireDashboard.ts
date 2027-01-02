@@ -1,3 +1,4 @@
+import { DAY_LETTERS, known, lang, LOCALE, T } from "../../lib/i18n";
 import { isNoaPhoto, staffPhoto } from "../../lib/data/staffPhotos";
 import { openBlockNotes, blocksFor, currentBlock, maybeLoomNotice, closeLoomNotice } from "./blockNotesSheet";
 import { noteHasContent } from "../../lib/program/blockNotes";
@@ -23,6 +24,7 @@ import { localIso } from "../../lib/data/meets";
 import { miniChart } from "./weight/miniChart";
 import { mountWeighIn } from "./weight/WeightPage";
 import { lookName, openAppearance } from "./appearance";
+import { LANGS, openLanguage } from "./languageSheet";
 import { icon } from "./icons";
 import { showSessionPhoto } from "./sessionPhoto";
 import { meetAhead, meetCountdown, meetDays, meetIsOver } from "../../lib/data/meets";
@@ -51,8 +53,8 @@ function prRowHtml(p: { lift: string; key?: string; value: string; date: string;
   return `<button data-lift="${p.key ?? ""}" class="n-row n-num"><span class="t"><b>${soft(p.lift)}</b><span class="n-s">${softDate(p.date)}</span></span><span class="v"><span data-pr-value>${p.value}</span> kg</span><span class="d n-good">${p.delta === `+${p.value}` ? "" : p.delta}</span></button>`;
 }
 
-const NOTE_MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const NOTE_DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const NOTE_MON = [T("Jan"), T("Feb"), T("Mar"), T("Apr"), T("May"), T("Jun"), T("Jul"), T("Aug"), T("Sep"), T("Oct"), T("Nov"), T("Dec")];
+const NOTE_DOW = [T("Sun"), T("Mon"), T("Tue"), T("Wed"), T("Thu"), T("Fri"), T("Sat")];
 function fmtNoteDate(iso: string): string {
   const d = new Date(`${iso}T00:00:00`);
   if (isNaN(d.getTime())) return iso;
@@ -69,7 +71,7 @@ function renderSentNotes(host: HTMLElement, model: DashboardModel) {
   if (wrap) wrap.style.display = notes.length ? "" : "none";
   list.innerHTML = notes
     .map(
-      (n) => `<div class="n-note"><div class="n-between n-s"><span>${fmtNoteDate(n.date)}</span><span class="${n.checkedAt ? "n-good" : ""}">${n.checkedAt ? "Seen by coach" : "Sent"}</span></div><p style="margin-top:3px">${escapeHtml(n.text)}</p></div>`,
+      (n) => `<div class="n-note"><div class="n-between n-s"><span>${fmtNoteDate(n.date)}</span><span class="${n.checkedAt ? "n-good" : ""}">${n.checkedAt ? T("Seen by coach") : T("Sent")}</span></div><p style="margin-top:3px">${escapeHtml(n.text)}</p></div>`,
     )
     .join("");
 }
@@ -93,9 +95,9 @@ function applyModel(host: HTMLElement, model: DashboardModel) {
   const a = model.adherence;
   setText(host, "adPercent", a.percent);
   setText(host, "adTag", soft(a.tag));
-  setText(host, "adSets", a.sets.replace("/", "of"));
-  setText(host, "adRpe", a.rpe.replace("/", "of"));
-  setText(host, "adExtras", a.extras.replace("/", "of"));
+  setText(host, "adSets", a.sets.replace("/", T("of")));
+  setText(host, "adRpe", a.rpe.replace("/", T("of")));
+  setText(host, "adExtras", a.extras.replace("/", T("of")));
   for (const [id, dash] of [["#ringSets", a.setsDash], ["#ringRpe", a.rpeDash], ["#ringExtras", a.extrasDash]]) {
     const ring = host.querySelector(id);
     ring?.setAttribute("stroke-dasharray", dash);
@@ -105,9 +107,9 @@ function applyModel(host: HTMLElement, model: DashboardModel) {
 
   // "Your coach" card — the athlete's real (owning) coach, stamped onto their data
   // by that coach's console, with the photo that coach chose (or their initials).
-  const coachName = model.coach?.name?.trim() || "Your coach";
+  const coachName = model.coach?.name?.trim() || T("Your coach");
   setText(host, "coachName", coachName);
-  setText(host, "coachRole", model.coach?.role?.trim() || "Strength coach");
+  setText(host, "coachRole", known(model.coach?.role?.trim() || "Strength coach"));
   const coachPic = host.querySelector<HTMLElement>("#coachPic");
   if (coachPic) {
     const src = staffPhoto({ name: coachName });
@@ -129,7 +131,7 @@ function applyModel(host: HTMLElement, model: DashboardModel) {
   const nutriPic = host.querySelector<HTMLElement>("#nutriPic");
   if (nutri?.name?.trim()) {
     setText(host, "nutriName", nutri.name.trim());
-    setText(host, "nutriRole", nutri.role?.trim() || "Nutritionist");
+    setText(host, "nutriRole", known(nutri.role?.trim() || "Nutritionist"));
     if (nutriPic) {
       if (nutri.photo) {
         nutriPic.innerHTML = `<img src="${nutri.photo}" alt="">`;
@@ -186,19 +188,19 @@ function applyModel(host: HTMLElement, model: DashboardModel) {
   {
     const mine = (model.competitions ?? []).filter((c) => (model.optedInComps ?? []).includes(c.id) && !meetIsOver(c));
     const nextMeet = mine.filter((c) => meetAhead(c)).sort((a, b) => a.date.localeCompare(b.date))[0];
-    setText(host, "compTileSub", nextMeet ? `Next ${nextMeet.monthOnly ? "in" : "on"} ${new Date(`${nextMeet.date}T00:00:00`).toLocaleDateString("en-GB", { ...(nextMeet.monthOnly ? {} : { day: "numeric" }), month: "long" })}` : mine.length ? `${mine.length} opted in` : "Find a meet");
+    setText(host, "compTileSub", nextMeet ? T`Next ${nextMeet.monthOnly ? T("in") : T("on")} ${new Date(`${nextMeet.date}T00:00:00`).toLocaleDateString(LOCALE, { ...(nextMeet.monthOnly ? {} : { day: "numeric" }), month: "long" })}` : mine.length ? T`${mine.length} opted in` : T("Find a meet"));
   }
 
   setText(host, "tileAgeVal", model.athlete.age || "—");
   setText(host, "tileGoalVal", soft(model.athlete.goalClass).replace(/KG$/, "kg") || "—");
   setText(host, "tileBwVal", model.bodyweightAvg4w); // 4-week average, not editable
-  setText(host, "tileTaVal", model.athlete.trainingAge || "—");
+  setText(host, "tileTaVal", ageOfTraining(model.athlete.trainingAge) || "—");
 
   // Records derived from the training log.
   setText(host, "gymTotalVal", model.totals.gym);
   setText(host, "gymDeltaVal", model.totals.gymDelta.startsWith(`+${model.totals.gym} `) ? "" : model.totals.gymDelta); // no starting numbers: nothing to compare with
   setText(host, "compTotalVal", model.totals.comp);
-  setText(host, "compNoteVal", model.totals.compNote);
+  setText(host, "compNoteVal", known(model.totals.compNote));
   setText(host, "glCurVal", model.gl.current);
   setText(host, "glBestVal", model.gl.best);
   setText(host, "glNoteVal", model.gl.note);
@@ -213,7 +215,7 @@ function applyModel(host: HTMLElement, model: DashboardModel) {
       streakBadge.style.display = "flex";
       const flame = streakBadge.querySelector("#streakIcon");
       if (flame && !flame.firstChild) flame.innerHTML = icon("flame");
-      streakBadge.title = `${model.streak} training days in a row. Rest days are safe, and so is one missed session per two weeks.`;
+      streakBadge.title = T`${model.streak} training days in a row. Rest days are safe, and so is one missed session per two weeks.`;
       const num = streakBadge.querySelector("#streakNum");
       if (num) num.textContent = String(model.streak);
     } else {
@@ -225,7 +227,7 @@ function applyModel(host: HTMLElement, model: DashboardModel) {
   if (streakOpen) {
     const show = model.streak > 0 && model.streakOpen;
     streakOpen.style.display = show ? "" : "none";
-    if (show) streakOpen.textContent = `You can still log ${new Date(`${model.streakOpen}T12:00:00`).toLocaleDateString("en-GB", { weekday: "long" })}.`;
+    if (show) streakOpen.textContent = T`You can still log ${new Date(`${model.streakOpen}T12:00:00`).toLocaleDateString(LOCALE, { weekday: "long" })}.`;
   }
   const pic = host.querySelector<HTMLElement>("#profilePic");
   if (pic)
@@ -482,7 +484,7 @@ function editPrBaseline(athleteId: string, valueSpan: HTMLElement, lift: "squat"
     valueSpan.style.display = "";
     if (commit && v && v !== current) {
       const name = lift === "bench" ? "bench" : lift;
-      if (window.confirm(`Set your ${name} PR to ${v} kg?\n\nYour logged lifts always count — this only sets your starting number.`)) {
+      if (window.confirm(T`Set your ${name} PR to ${v} kg?\n\nYour logged lifts always count — this only sets your starting number.`)) {
         setPrBaseline(athleteId, lift, v);
       }
     }
@@ -495,6 +497,9 @@ function editPrBaseline(athleteId: string, valueSpan: HTMLElement, lift: "squat"
 }
 
 type EditField = "age" | "goalClass" | "trainingAge";
+
+/** "4 YR" as it is stored, shown in Dutch as "4 jaar". */
+const ageOfTraining = (s: string) => (lang === "nl" ? s.replace(/\s*(YRS?|YEARS?)\.?$/i, " jaar") : s);
 
 function openTileEditor(athleteId: string, span: HTMLElement, field: EditField, kind: "text" | "select") {
   const current = (span.textContent ?? "").trim();
@@ -533,23 +538,24 @@ function openTileEditor(athleteId: string, span: HTMLElement, field: EditField, 
       span.style.display = "";
     };
     const raw = editor.value.trim();
+    if (raw === current) return revert();
     let saveVal = raw;
     if (field === "age") {
       const n = parseInt(raw, 10);
       if (!isFinite(n) || n < 10 || n > 99) {
-        alert("Enter an age between 10 and 99.");
+        alert(T("Enter an age between 10 and 99."));
         return revert();
       }
       saveVal = String(n);
     } else if (field === "trainingAge") {
       const n = parseFloat(raw.replace(",", ".").replace(/[^0-9.]/g, ""));
       if (!isFinite(n) || n < 0 || n > 60) {
-        alert("Enter a training age between 0 and 60 years.");
+        alert(T("Enter a training age between 0 and 60 years."));
         return revert();
       }
       saveVal = `${n} YR`;
     }
-    if (saveVal && saveVal !== current && confirm(`Save "${saveVal}" to your profile?`)) {
+    if (saveVal && saveVal !== current && confirm(T`Save "${saveVal}" to your profile?`)) {
       setAthleteInfo(athleteId, { [field]: saveVal } as Partial<DashboardData["athlete"]>);
     }
     revert();
@@ -593,18 +599,18 @@ function editCompTotal(athleteId: string, span: HTMLElement) {
     const raw = inp.value.trim();
     // Empty clears the total back to "no meet yet".
     if (raw === "") {
-      if (current !== "—" && confirm("Clear your best competition total?"))
+      if (current !== "—" && confirm(T("Clear your best competition total?")))
         setCompTotal(athleteId, "—", "First competition still to come");
       return revert();
     }
     const n = parseFloat(raw.replace(",", ".").replace(/[^0-9.]/g, ""));
     if (!isFinite(n) || n <= 0 || n > 1500) {
-      alert("Enter a total between 1 and 1500 kg.");
+      alert(T("Enter a total between 1 and 1500 kg."));
       return revert();
     }
     // Belgian locale: comma decimal, drop a trailing ,0.
     const display = Number.isInteger(n) ? String(n) : String(n).replace(".", ",");
-    if (display !== current && confirm(`Save ${display} kg as your best competition total?`))
+    if (display !== current && confirm(T`Save ${display} kg as your best competition total?`))
       setCompTotal(athleteId, display, "Self-entered · confirm at your next meet");
     revert();
   };
@@ -625,7 +631,7 @@ function setupTileEditing(host: HTMLElement, athleteId: string) {
     const tile = span?.parentElement?.parentElement;
     if (!span || !tile) return;
     tile.style.cursor = "pointer";
-    tile.title = "Double-tap to edit";
+    tile.title = T("Double-tap to edit");
     tile.addEventListener("dblclick", () => openTileEditor(athleteId, span, field, kind));
   });
 }
@@ -688,7 +694,7 @@ export function wireDashboard(
   const compTile = compSpan?.parentElement?.parentElement;
   if (compSpan && compTile) {
     compTile.style.cursor = "pointer";
-    compTile.title = "Double-tap to edit";
+    compTile.title = T("Double-tap to edit");
     compTile.addEventListener("dblclick", () => editCompTotal(athleteId, compSpan));
   }
   // Double-tap the avatar to pick a new profile picture.
@@ -734,12 +740,12 @@ function mountBlockNotesTile(host: HTMLElement, athleteId: string): { refresh: (
   const refresh = () => {
     const cur = currentBlock(blocksFor(athleteId));
     const fresh = cur && noteHasContent(cur.note);
-    tile.innerHTML = fill("book", "Block notes", fresh ? "Notes from your coach" : cur ? soft(cur.name) : "Your blocks", !!fresh);
+    tile.innerHTML = fill("book", T("Block notes"), fresh ? T("Notes from your coach") : cur ? soft(cur.name) : T("Your blocks"), !!fresh);
     const { gyms, mainId } = getGyms(athleteId);
     const main = gyms.find((g) => g.id === mainId);
     gymTile.innerHTML = main
-      ? fill("pin", gyms.length > 1 ? "My gyms" : "My gym", `${main.name}${gyms.length > 1 ? `, +${gyms.length - 1} more` : main.city ? `, ${main.city}` : ` (${GYM_TYPE_SHORT[main.type]})`}`)
-      : fill("pin", "My gym", "Add your main gym", true);
+      ? fill("pin", gyms.length > 1 ? T("My gyms") : T("My gym"), `${main.name}${gyms.length > 1 ? T`, +${gyms.length - 1} more` : main.city ? `, ${main.city}` : ` (${GYM_TYPE_SHORT[main.type]})`}`)
+      : fill("pin", T("My gym"), T("Add your main gym"), true);
   };
   refresh();
   tile.addEventListener("click", () => openBlockNotes(athleteId));
@@ -751,7 +757,7 @@ function mountBlockNotesTile(host: HTMLElement, athleteId: string): { refresh: (
   return { refresh, remove: () => { tile.remove(); gymTile.remove(); label?.removeEventListener("click", onLabel); } };
 }
 
-const CAL_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const CAL_MONTHS = [T("January"), T("February"), T("March"), T("April"), T("May"), T("June"), T("July"), T("August"), T("September"), T("October"), T("November"), T("December")];
 const calIso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 /**
@@ -783,23 +789,23 @@ function mountCalendarWidget(host: HTMLElement, athleteId: string): () => void {
         if (!c.date) return `<div></div>`;
         const comp = compByDate[c.date];
         const cls = [c.status === "logged" ? "on" : c.status === "part" ? "part" : c.status === "training" ? "plan" : "", comp ? "meet" : "", c.isToday ? "today" : ""].join(" ");
-        return `<span class="${cls}" title="${comp ? escapeHtml(comp.name) : ""}">${Number(c.date.slice(-2))}${comp ? '<sup class="n-acc">★</sup>' : ""}</span>`;
+        return `<span class="${cls}" title="${comp ? escapeHtml(comp.name) : ""}">${Number(c.date.slice(-2))}${comp ? `<sup class="n-acc">★</sup>` : ""}</span>`;
       })
       .join("");
 
     const upcoming = comps.filter((c) => meetAhead(c, today)).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 2);
     const compLine = upcoming
       .map((c) => {
-        const when = meetCountdown(c, today) || `${CAL_MONTHS[Number(c.date.slice(5, 7)) - 1]}, date TBD`;
+        const when = meetCountdown(c, today) || T`${CAL_MONTHS[Number(c.date.slice(5, 7)) - 1]}, date TBD`;
 return `<div class="n-between" style="margin-top:8px"><span style="font-weight:600">★ ${escapeHtml(c.name)}</span><span class="n-2">${when}</span></div>`;
       })
       .join("");
 
     widget.innerHTML = `
-      <div class="n-head"><h2>${CAL_MONTHS[view.m]}${view.y === now.getFullYear() ? "" : ` ${view.y}`}</h2><span style="display:flex;gap:6px"><button data-cw="prev" class="n-round" aria-label="Previous month">${icon("back")}</button><button data-cw="next" class="n-round" aria-label="Next month">${icon("go")}</button></span></div>
-      <div class="n-cal n-num">${["M", "T", "W", "T", "F", "S", "S"].map((w) => `<span class="h">${w}</span>`).join("")}${grid}</div>
-      ${hasTraining ? "" : '<p class="n-s" style="margin-top:10px">No sessions planned this month yet.</p>'}
-      <div class="n-key n-s"><span><i style="background:var(--n-tint)"></i>Logged</span><span><i class="part"></i>Partly</span><span><i style="border:1.5px solid var(--n-faint)"></i>Planned</span><span><span class="n-acc">★</span>Competition</span></div>
+      <div class="n-head"><h2>${CAL_MONTHS[view.m]}${view.y === now.getFullYear() ? "" : ` ${view.y}`}</h2><span style="display:flex;gap:6px"><button data-cw="prev" class="n-round" aria-label="${T("Previous month")}">${icon("back")}</button><button data-cw="next" class="n-round" aria-label="${T("Next month")}">${icon("go")}</button></span></div>
+      <div class="n-cal n-num">${DAY_LETTERS.map((w) => `<span class="h">${w}</span>`).join("")}${grid}</div>
+      ${hasTraining ? "" : `<p class="n-s" style="margin-top:10px">${T("No sessions planned this month yet.")}</p>`}
+      <div class="n-key n-s"><span><i style="background:var(--n-tint)"></i>${T("Logged")}</span><span><i class="part"></i>${T("Partly")}</span><span><i style="border:1.5px solid var(--n-faint)"></i>${T("Planned")}</span><span><span class="n-acc">★</span>${T("Competition")}</span></div>
       ${compLine ? `<div style="margin-top:14px">${compLine}</div>` : ""}`;
   };
   render();
@@ -823,9 +829,13 @@ function mountLookRow(host: HTMLElement): () => void {
   if (!rows) return () => {};
   const row = document.createElement("button");
   row.className = "n-row";
-  const fill = () => { row.innerHTML = `${icon("brush")}<span class="t">Appearance</span><span class="n-s">${lookName()}</span>${icon("go", "go")}`; };
+  const fill = () => { row.innerHTML = `${icon("brush")}<span class="t">${T("Appearance")}</span><span class="n-s">${lookName()}</span>${icon("go", "go")}`; };
   fill();
   row.addEventListener("click", () => openAppearance(fill));
-  rows.prepend(row);
-  return () => row.remove();
+  const talk = document.createElement("button");
+  talk.className = "n-row"; talk.id = "langRow";
+  talk.innerHTML = `${icon("globe")}<span class="t">${T("Language")}</span><span class="n-s">${LANGS[lang]}</span>${icon("go", "go")}`;
+  talk.addEventListener("click", openLanguage);
+  rows.prepend(row, talk);
+  return () => { row.remove(); talk.remove(); };
 }

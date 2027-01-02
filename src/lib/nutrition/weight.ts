@@ -1,3 +1,4 @@
+import { LOCALE, T } from "../i18n";
 import { addDays, daysBetween, kgText, longDate, range, signed, weekStart } from "./calc";
 
 /**
@@ -67,7 +68,7 @@ export type Period = "week" | "block" | "all";
 export type Rhythm = { today: string; startsOn: number; blocks: TrainingBlock[] };
 /** The block that runs now; it stays a week longer when the next one isn't written yet. */
 export const blockNow = ({ today, blocks }: Rhythm) => [...blocks].reverse().find((b) => b.from <= today && addDays(b.to, 7) >= today) ?? null;
-export const periodsFor = (r: Rhythm): [Period, string][] => [["week", "This week"], ...(blockNow(r) ? [["block", "This block"] as [Period, string]] : []), ["all", "From start"]];
+export const periodsFor = (r: Rhythm): [Period, string][] => [["week", T("This week")], ...(blockNow(r) ? [["block", T("This block")] as [Period, string]] : []), ["all", T("From start")]];
 /** What opens first: the block, or everything as long as the block says too little. */
 export function firstPeriod(w: Weigh[], r: Rhythm): Period {
   const b = blockNow(r);
@@ -86,10 +87,10 @@ export function periodText(p: Period, w: Weigh[], r: Rhythm): string {
   if (p === "week") {
     const all = weeklyAverages(w, r.startsOn), now = all.find((b) => b.key === from), before = all.find((b) => b.key === addDays(from, -7));
     const diff = now && before ? signed(now.avg - before.avg) : null;
-    return !now ? "No weigh-ins this week yet." : `${kgText(now.avg)} kg on average${diff == null ? "" : /^0/.test(diff) ? ", the same as last week" : `, ${diff} on last week`}.`;
+    return !now ? T("No weigh-ins this week yet.") : T`${kgText(now.avg)} kg on average${diff == null ? "" : /^0/.test(diff) ? T(", the same as last week") : T`, ${diff} on last week`}.`;
   }
   const change = changeOver(w, from, r.today);
-  return change == null ? "" : p === "block" && from === blockNow(r)?.from ? `${signed(change)} kg since this block started on ${longDate(from)}.` : `${signed(change)} kg between ${longDate(from)} and now.`;
+  return change == null ? "" : p === "block" && from === blockNow(r)?.from ? T`${signed(change)} kg since this block started on ${longDate(from)}.` : T`${signed(change)} kg between ${longDate(from)} and now.`;
 }
 
 /** kg per week over the last `days` days (a straight line through every weigh-in). Null
@@ -110,7 +111,7 @@ function buckets(w: Weigh[], keyOf: (d: string) => string, label: (k: string) =>
   out.forEach((b, i) => { if (i) b.change = b.avg - out[i - 1].avg; });
   return out;
 }
-const fmt = (iso: string, o: Intl.DateTimeFormatOptions) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", o);
+const fmt = (iso: string, o: Intl.DateTimeFormatOptions) => new Date(`${iso}T12:00:00`).toLocaleDateString(LOCALE, o);
 export const weeklyAverages = (w: Weigh[], startsOn = 1) =>
   buckets(w, (d) => weekStart(d, startsOn), (k) => `${fmt(k, { day: "numeric", month: "short" })} – ${fmt(addDays(k, 6), { day: "numeric", month: "short" })}`);
 export const monthlyAverages = (w: Weigh[]) => buckets(w, (d) => d.slice(0, 7), (k) => fmt(`${k}-01`, { month: "long", year: "numeric" }));

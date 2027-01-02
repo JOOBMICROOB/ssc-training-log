@@ -1,3 +1,4 @@
+import { T } from "../../lib/i18n";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { signIn, type AthleteSession } from "../../lib/auth/authClient";
 
@@ -7,7 +8,7 @@ import { signIn, type AthleteSession } from "../../lib/auth/authClient";
  */
 const Card = ({ children }: { children: ReactNode }) => (
   <div className="n-login">
-    <img src="/assets/logo-full-white.png" alt="Specific Strength Coaching" />
+    <img src="/assets/logo-full-white.png" alt={T("Specific Strength Coaching")} />
     {children}
   </div>
 );
@@ -50,10 +51,9 @@ function SignInForm({ onSignedIn }: { onSignedIn: (s: AthleteSession) => void })
   return (
     <Card>
       <form onSubmit={submit} style={{ marginTop: 40 }}>
-        <label>
-          Athlete ID
+        <label>{T("Athlete ID")}
           <input
-            placeholder="From your coach"
+            placeholder={T("From your coach")}
             value={athleteId}
             onChange={(e) => setAthleteId(e.target.value)}
             autoCapitalize="characters"
@@ -62,8 +62,7 @@ function SignInForm({ onSignedIn }: { onSignedIn: (s: AthleteSession) => void })
             spellCheck={false}
           />
         </label>
-        <label>
-          Access code
+        <label>{T("Access code")}
           <input
             type="password"
             placeholder="••••••"
@@ -72,9 +71,9 @@ function SignInForm({ onSignedIn }: { onSignedIn: (s: AthleteSession) => void })
             onChange={(e) => setAccessCode(e.target.value)}
           />
         </label>
-        <button type="submit" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
+        <button type="submit" disabled={busy}>{busy ? T("Signing in…") : T("Sign in")}</button>
         {error && <p className="err" role="alert">{error}</p>}
-        <p>Lost your code? Message your coach on WhatsApp.</p>
+        <p>{T("Lost your code? Message your coach on WhatsApp.")}</p>
       </form>
     </Card>
   );
@@ -94,11 +93,11 @@ function SignedIn({
     <Card>
       <div style={{ marginTop: 40 }}>
         <h1>{session.name}</h1>
-        <div>Signed in as {session.athleteId}. Your coach is {session.coachName}.</div>
-        <button type="button" onClick={onEnter}>Go to dashboard</button>
-        <button type="button" className="q" onClick={onSignOut}>Sign out</button>
+        <div>{T`Signed in as ${session.athleteId}. Your coach is ${session.coachName}.`}</div>
+        <button type="button" onClick={onEnter}>{T("Go to dashboard")}</button>
+        <button type="button" className="q" onClick={onSignOut}>{T("Sign out")}</button>
         <p>
-          {wa ? <a href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer">Message your coach on WhatsApp</a> : "Message your coach on WhatsApp."}
+          {wa ? <a href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer">{T("Message your coach on WhatsApp")}</a> : T("Message your coach on WhatsApp.")}
         </p>
       </div>
     </Card>

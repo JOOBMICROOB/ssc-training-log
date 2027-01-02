@@ -1,3 +1,4 @@
+import { T, known } from "../i18n";
 import type { Guide, GuideItem, Supplement } from "./types";
 
 /** Guidelines the coach writes per athlete. Nothing here has a built-in amount: empty = not shown. */
@@ -13,16 +14,16 @@ export type GuidePart = "rpe" | "hydration" | "food";
 export const GUIDE: Record<GuidePart, GuideGroup[]> = {
   rpe: [{ title: "", rows: [{ key: "rpe8", title: "RPE 8 training", unit: "g", one: true, anytime: true }, { key: "rpe9", title: "RPE 9 training", unit: "g", one: true, anytime: true }] }],
   hydration: [{ title: "", rows: [
-    { key: "daily", title: "General hydration", unit: "ml", per: true, anytime: true }, { key: "pre", title: "Pre-workout hydration", unit: "ml", per: true, anytime: true },
-    { key: "strength", title: "Intra-workout hydration, strength", unit: "ml", per: true, anytime: true }, { key: "endurance", title: "Intra-workout hydration, endurance", unit: "ml", per: true, anytime: true },
+    { key: "daily", title: T("General hydration"), unit: "ml", per: true, anytime: true }, { key: "pre", title: T("Pre-workout hydration"), unit: "ml", per: true, anytime: true },
+    { key: "strength", title: T("Intra-workout hydration, strength"), unit: "ml", per: true, anytime: true }, { key: "endurance", title: T("Intra-workout hydration, endurance"), unit: "ml", per: true, anytime: true },
   ] }],
   food: [
-    { title: "Minimum fiber intake", rows: [{ key: "fiberTraining", title: "Training day", unit: "g", is: "min" }, { key: "fiberRest", title: "Rest day", unit: "g", is: "min" }] },
-    { title: "Pre-workout nutrition", rows: [{ key: "preSnack", title: "Pre-workout snack", hint: "Carbohydrates, something small", unit: "g" }, { key: "preMeal", title: "Pre-workout meal", hint: "Carbohydrates, a full meal", unit: "g" }] },
-    { title: "Post-workout nutrition", block: true, rows: [{ key: "postCarbs", title: "Minimum carbohydrates", unit: "g", is: "min" }, { key: "postProtein", title: "Minimum protein", unit: "g", is: "min" }, { key: "postFat", title: "Maximum fat", unit: "g", is: "max" }] },
+    { title: T("Minimum fiber intake"), rows: [{ key: "fiberTraining", title: T("Training day"), unit: "g", is: "min" }, { key: "fiberRest", title: T("Rest day"), unit: "g", is: "min" }] },
+    { title: T("Pre-workout nutrition"), rows: [{ key: "preSnack", title: T("Pre-workout snack"), hint: T("Carbohydrates, something small"), unit: "g" }, { key: "preMeal", title: T("Pre-workout meal"), hint: T("Carbohydrates, a full meal"), unit: "g" }] },
+    { title: T("Post-workout nutrition"), block: true, rows: [{ key: "postCarbs", title: T("Minimum carbohydrates"), unit: "g", is: "min" }, { key: "postProtein", title: T("Minimum protein"), unit: "g", is: "min" }, { key: "postFat", title: T("Maximum fat"), unit: "g", is: "max" }] },
   ],
 };
-export const LIMIT_TEXT = { min: "Reach this or more", max: "Stay at or under this" } as const;
+export const LIMIT_TEXT = { min: T("Reach this or more"), max: T("Stay at or under this") } as const;
 /** Something from before with a field that is gone now: when it was for moves to the instructions; an upper amount next to a minimum goes, that was the point. */
 export function folded(i: GuideItem, r: GuideRow): GuideItem {
   const out: GuideItem = { ...i }, single = !!r.is || !!r.one, when = i.timing?.trim();
@@ -45,7 +46,7 @@ export function guideAmount(i: GuideItem | undefined, unit: "g" | "ml"): string 
   const l = [i?.from, i?.to].filter((x): x is number => x != null);
   if (!l.length) return "";
   const big = unit === "ml" && Math.min(...l) >= 1000;
-  return `${[...new Set(l)].map((n) => num(big ? n / 1000 : n)).join(" – ")} ${big ? "L" : unit}${i!.per ? ` ${i!.per}` : ""}`;
+  return `${[...new Set(l)].map((n) => num(big ? n / 1000 : n)).join(" – ")} ${big ? "L" : unit}${i!.per ? ` ${known(i!.per)}` : ""}`;
 }
 /** "5 g", or "3 – 6 mg/kg" when the coach chose a range for this one. */
 export function doseText(s: Supplement): string {

@@ -335,3 +335,9 @@ html[data-mode="dark"] body { background: var(--n-bg); }
 .n-sync button{flex:none;min-height:44px;padding:0 14px;border:0;border-radius:12px;background:var(--n-btn);color:var(--n-on-btn,#fff);font:600 14px/1 inherit;font-family:inherit}
 .n-lost{display:flex;flex-direction:column;gap:12px;justify-content:center;height:100%;padding:0 22px}
 .n-lost h2,.n-lost p{margin:0}
+
+/* Dutch: the words are longer, so a row of choices shares its room by the length of the word (docs/TAAL.md) */
+html[lang="nl"] :is(.n, .n-shade) .n-seg button { flex: 1 1 auto; padding: 0 6px; }
+html[lang="nl"] .n-meetinfo dt { width: 80px; }
+html[lang="nl"] .nu-macro .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+@media (max-width: 350px) { html[lang="nl"] .n-dock-r .n-btn { padding: 0 8px; } html[lang="nl"] .n .n-seg button { font-size: 14px; padding: 0 4px; } }

@@ -1,3 +1,4 @@
+import { T } from "../../../lib/i18n";
 import { useState } from "react";
 import { planOn } from "../../../lib/nutrition/calc";
 import { WeightView, type WeightData } from "../weight/WeightView";
@@ -13,5 +14,5 @@ export function useWeightData(): WeightData {
 /** Weigh-ins and what they do over time, next to the averages of food and water. */
 export function WeightTrends({ onDay }: { onDay: (d: string) => void }) {
   const [tab, setTab] = useState<"weight" | "trends">("weight"), w = useWeightData();
-  return <><h1>Trends</h1><Seg label="Show" value={tab} options={[["weight", "Weight"], ["trends", "Food and water"]]} onPick={setTab} style={{ margin: "16px 0 4px" }} />{tab === "weight" ? <WeightView w={w} /> : <Trends onDay={onDay} />}</>;
+  return <><h1>{T("Trends")}</h1><Seg label={T("Show")} value={tab} options={[["weight", T("Weight")], ["trends", T("Food and water")]]} onPick={setTab} style={{ margin: "16px 0 4px" }} />{tab === "weight" ? <WeightView w={w} /> : <Trends onDay={onDay} />}</>;
 }

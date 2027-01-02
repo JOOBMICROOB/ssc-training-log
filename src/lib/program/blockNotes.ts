@@ -7,14 +7,16 @@
  * so it syncs to their phone like a published week.
  */
 
+import { T } from "../i18n";
+
 export const NOTE_SECTIONS = ["general", "squat", "bench", "deadlift", "accessories"] as const;
 export type NoteSection = (typeof NOTE_SECTIONS)[number];
 export const SECTION_LABEL: Record<NoteSection, string> = {
-  general: "General",
+  general: T("General"),
   squat: "Squat",
   bench: "Bench",
   deadlift: "Deadlift",
-  accessories: "Accessories",
+  accessories: T("Accessories"),
 };
 
 export type BlockNote = {

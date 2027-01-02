@@ -1,3 +1,4 @@
+import { known, LOCALE, T, upper } from "../../../lib/i18n";
 import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { subscribeDashboard } from "../../../lib/data/athleteData";
 import { again } from "../../../lib/nutrition/measures";
@@ -64,12 +65,12 @@ export function useNutriState(own: Own, athleteId: string, userId: string): { nu
       if (text) say(text, () => store.putAll("nutri_entries", list.map((e) => ({ ...e, deleted: false }))));
     };
     return {
-      ...own, athleteId, userId, today, side, entries: base.entries, byDay: base.byDay, settings: base.settings, checkinOn: base.checkinOn, guide: base.guide, goalLocked: base.goalLocked, meals: DEFAULT_MEALS, mealPlans, mealPlan, say, remove, now: (i) => { const f = i.food_id ? own.foods.get(i.food_id) ?? store.get("nutri_foods", i.food_id) : undefined; return f ? (f.unit === i.unit ? again(foodItem(f), i, f) : i) : i; },
+      ...own, athleteId, userId, today, side, entries: base.entries, byDay: base.byDay, settings: base.settings, checkinOn: base.checkinOn, guide: base.guide, goalLocked: base.goalLocked, meals: DEFAULT_MEALS.map((m) => ({ ...m, name: known(m.name) })), mealPlans, mealPlan, say, remove, now: (i) => { const f = i.food_id ? own.foods.get(i.food_id) ?? store.get("nutri_foods", i.food_id) : undefined; return f ? (f.unit === i.unit ? again(foodItem(f), i, f) : i) : i; },
       data: { plans: base.plans, totals: base.totals, days: base.days, weights: side.weights, info: side.info, classLimit: side.classLimit, className: side.className, meet: side.meet },
       add: (items, date, meal, quiet) => {
         const at = Date.now(), rows = items.map((it, i): Entry => ({ ...it, id: uid(), user_id: userId, date, meal, sort: at + i, deleted: false, client_at: 0 }));
         store.putAll("nutri_entries", rows);
-        if (!quiet) { const k = Math.round(sum(items).kcal); say(items.length === 1 ? `${items[0].name} added · ${k} kcal` : `${items.length} items added · ${k} kcal`, () => remove(rows)); }
+        if (!quiet) { const k = Math.round(sum(items).kcal); say(items.length === 1 ? T`${items[0].name} added · ${k} kcal` : T`${items.length} items added · ${k} kcal`, () => remove(rows)); }
         return rows;
       },
       change: (e, patch) => store.put("nutri_entries", { ...e, ...patch }),
@@ -88,10 +89,10 @@ export const isSnack = (id: string) => id.startsWith("snack");
 /** Meals to show: those of every day, plus any other that has lines on that day (Pre-workout from the template, Snacks from before). */
 export function mealsOf(n: Nutri, list: Entry[]): MealSlot[] {
   const gone = [...new Set(list.map((e) => e.meal))].filter((id) => !n.meals.some((m) => m.id === id));
-  return [...n.meals, ...gone.map((id) => ({ id, name: slotName(id, n.mealPlans, n.settings.meals) ?? "Other" }))];
+  return [...n.meals, ...gone.map((id) => ({ id, name: known(slotName(id, n.mealPlans, n.settings.meals) ?? "Other") }))];
 }
 export const dayName = (iso: string, today: string) => {
   const diff = Math.round((Date.parse(iso) - Date.parse(today)) / 864e5);
-  return diff === 0 ? "Today" : diff === -1 ? "Yesterday" : diff === 1 ? "Tomorrow" : new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { weekday: "long" });
+  return diff === 0 ? T("Today") : diff === -1 ? T("Yesterday") : diff === 1 ? T("Tomorrow") : upper(new Date(`${iso}T12:00:00`).toLocaleDateString(LOCALE, { weekday: "long" }));
 };
 export { longDate, shortDate } from "../../../lib/nutrition/calc";

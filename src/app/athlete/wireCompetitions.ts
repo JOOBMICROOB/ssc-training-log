@@ -1,3 +1,4 @@
+import { DAY_LETTERS, T } from "../../lib/i18n";
 import { getDashboard, subscribeDashboard, getMonthFor, optInComp, getAttemptPlans, type DashboardData } from "../../lib/data/athleteData";
 import { meetAhead, meetCountdown, meetDays, meetIsOver, meetWhen } from "../../lib/data/meets";
 import { icon } from "./icons";
@@ -16,9 +17,9 @@ import { autoWarmups, type AttemptPlan, type LiftKey, type Which } from "../coac
 type Comp = DashboardData["competitions"][number];
 type Filter = "all" | "national" | "international";
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTHS = [T("Jan"), T("Feb"), T("Mar"), T("Apr"), T("May"), T("Jun"), T("Jul"), T("Aug"), T("Sep"), T("Oct"), T("Nov"), T("Dec")];
 const esc = (s: string) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] as string));
-const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const MONTHS_LONG = [T("January"), T("February"), T("March"), T("April"), T("May"), T("June"), T("July"), T("August"), T("September"), T("October"), T("November"), T("December")];
 
 const isoLocal = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -60,20 +61,20 @@ export function wireCompetitions(host: HTMLElement, athleteId: string): () => vo
 
     const dayCells = cells
       .map((cell) => {
-        if (!cell.date) return "<span></span>";
+        if (!cell.date) return `<span></span>`;
         const meet = meetOn.get(cell.date);
         const training = cell.status !== "rest";
         const cls = [meet ? (meet.level === "international" || meet.opted ? "now" : "meet") : "", cell.isToday ? "today" : ""].join(" ");
-        const dot = !meet && training ? '<i style="position:absolute;bottom:3px;width:5px;height:5px;border-radius:50%;background:var(--n-mid)"></i>' : "";
-        return `<span class="${cls}">${cell.day}${meet?.opted ? '<sup class="n-acc">★</sup>' : ""}${dot}</span>`;
+        const dot = !meet && training ? `<i style="position:absolute;bottom:3px;width:5px;height:5px;border-radius:50%;background:var(--n-mid)"></i>` : "";
+        return `<span class="${cls}">${cell.day}${meet?.opted ? `<sup class="n-acc">★</sup>` : ""}${dot}</span>`;
       })
       .join("");
 
     calEl.innerHTML = `
-      <div class="n-seg" style="margin-bottom:20px">${filterBtn("All", "all")}${filterBtn("National", "national")}${filterBtn("International", "international")}</div>
-      <div class="n-head"><h2>${MONTHS_LONG[month]} ${year}</h2><span style="display:flex;gap:6px"><button data-nav="-1" class="n-round" aria-label="Previous month">${icon("back")}</button><button data-nav="1" class="n-round" aria-label="Next month">${icon("go")}</button></span></div>
-      <div class="n-cal n-num">${["M", "T", "W", "T", "F", "S", "S"].map((w) => `<span class="h">${w}</span>`).join("")}${dayCells}</div>
-      <div class="n-key n-s"><span><i style="width:6px;height:6px;background:var(--n-mid)"></i>Training</span><span><i style="border:2px solid var(--n-accent)"></i>National</span><span><i style="background:var(--n-btn)"></i>International</span></div>`;
+      <div class="n-seg" style="margin-bottom:20px">${filterBtn(T("All"), "all")}${filterBtn(T("National"), "national")}${filterBtn(T("International"), "international")}</div>
+      <div class="n-head"><h2>${MONTHS_LONG[month]} ${year}</h2><span style="display:flex;gap:6px"><button data-nav="-1" class="n-round" aria-label="${T("Previous month")}">${icon("back")}</button><button data-nav="1" class="n-round" aria-label="${T("Next month")}">${icon("go")}</button></span></div>
+      <div class="n-cal n-num">${DAY_LETTERS.map((w) => `<span class="h">${w}</span>`).join("")}${dayCells}</div>
+      <div class="n-key n-s"><span><i style="width:6px;height:6px;background:var(--n-mid)"></i>${T("Training")}</span><span><i style="border:2px solid var(--n-accent)"></i>${T("National")}</span><span><i style="background:var(--n-btn)"></i>${T("International")}</span></div>`;
   }
 
   function card(c: Comp, d: DashboardData): string {
@@ -84,11 +85,11 @@ export function wireCompetitions(host: HTMLElement, athleteId: string): () => vo
     const past = !meetAhead(c, today);
     const out = meetCountdown(c, today);
     const action = past
-      ? plan ? `<button data-attempts="${c.id}" class="n-link">My attempts</button>` : ""
+      ? plan ? `<button data-attempts="${c.id}" class="n-link">${T("My attempts")}</button>` : ""
       : opted
-      ? `<div class="n-between" style="margin-top:10px"><span class="n-good" style="display:flex;align-items:center;gap:8px;font-weight:600">${icon("check", "sm")}Your entry is confirmed</span><span class="n-s">${going} going</span></div>${plan ? `<button data-attempts="${c.id}" class="n-btn" style="margin-top:12px">My attempts</button>` : ""}`
-      : `<div class="n-between" style="margin-top:4px"><button data-optin="${c.id}" class="n-link">Opt in to this meet</button><span class="n-s">${going} going</span></div>`;
-    const facts = [["Where", c.location], ["What", c.events ?? (c.level === "international" ? "International" : "National")], ["Entry", c.note]]
+      ? `<div class="n-between" style="margin-top:10px"><span class="n-good" style="display:flex;align-items:center;gap:8px;font-weight:600">${icon("check", "sm")}${T("Your entry is confirmed")}</span><span class="n-s">${T`${going} going`}</span></div>${plan ? `<button data-attempts="${c.id}" class="n-btn" style="margin-top:12px">${T("My attempts")}</button>` : ""}`
+      : `<div class="n-between" style="margin-top:4px"><button data-optin="${c.id}" class="n-link">${T("Opt in to this meet")}</button><span class="n-s">${T`${going} going`}</span></div>`;
+    const facts = [[T("Where"), c.location], [T("What"), c.events ?? (c.level === "international" ? T("International") : T("National"))], [T("Entry"), c.note]]
       .map(([k, v]) => (v ? `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>` : "")).join("");
     return `<div class="n-block" style="padding:18px 0 14px">
         <div style="display:flex;gap:14px;align-items:center"><div class="n-date n-num"><b>${c.monthOnly ? "–" : dd.getDate()}</b>${MONTHS[dd.getMonth()]}</div>
@@ -107,10 +108,10 @@ export function wireCompetitions(host: HTMLElement, athleteId: string): () => vo
     const ahead = upcoming.filter((c) => meetAhead(c, today)); // yesterday's meet still shows, but isn't coming up
     const optedCount = ahead.filter((c) => d.optedInComps.includes(c.id)).length;
     if (countEl)
-      countEl.textContent = `${ahead.length} coming up, ${optedCount} opted in`;
+      countEl.textContent = T`${ahead.length} coming up, ${optedCount} opted in`;
     if (listEl)
       listEl.innerHTML =
-        upcoming.length ? upcoming.map((c) => card(c, d)).join("") : `<p class="n-empty">No ${filter === "all" ? "" : filter + " "}meets coming up yet.</p>`;
+        upcoming.length ? upcoming.map((c) => card(c, d)).join("") : `<p class="n-empty">${filter === "all" ? T("No meets coming up yet.") : filter === "national" ? T("No national meets coming up yet.") : T("No international meets coming up yet.")}</p>`;
   }
 
   calEl?.addEventListener("click", (e) => {
@@ -139,7 +140,7 @@ export function wireCompetitions(host: HTMLElement, athleteId: string): () => vo
     if (!c) return;
     if (
       confirm(
-        `Opt in to ${c.name}?\n\nThis confirms your entry and locks it — only your coach can withdraw you afterwards.`,
+        T`Opt in to ${c.name}?\n\nThis confirms your entry and locks it — only your coach can withdraw you afterwards.`,
       )
     )
       optInComp(athleteId, c.id);
@@ -148,8 +149,8 @@ export function wireCompetitions(host: HTMLElement, athleteId: string): () => vo
   // ---- athlete attempt sheet (read view of the coach's plan + live ticks) ----
   const LIFTS: LiftKey[] = ["squat", "bench", "deadlift"];
   const WHICHES: Which[] = ["opener", "second", "third"];
-  const LIFT_LABEL: Record<LiftKey, string> = { squat: "Squat", bench: "Bench press", deadlift: "Deadlift" };
-  const WHICH_LABEL: Record<Which, string> = { opener: "Opener", second: "Second", third: "Third" };
+  const LIFT_LABEL: Record<LiftKey, string> = { squat: "Squat", bench: T("Bench press"), deadlift: "Deadlift" };
+  const WHICH_LABEL: Record<Which, string> = { opener: T("Opener"), second: T("Second"), third: T("Third") };
   const kg = (n: number) => (n ? `${String(n).replace(".", ",")}` : "—");
 
   const overlay = document.createElement("div");
@@ -159,7 +160,7 @@ export function wireCompetitions(host: HTMLElement, athleteId: string): () => vo
   const closeSheet = () => (overlay.style.display = "none");
 
   function statusChip(s: "pending" | "hit" | "miss"): string {
-    return s === "hit" ? '<span class="n-good" style="font-weight:600">Good lift</span>' : s === "miss" ? '<span class="n-bad" style="font-weight:600">Missed</span>' : "";
+    return s === "hit" ? `<span class="n-good" style="font-weight:600">${T("Good lift")}</span>` : s === "miss" ? `<span class="n-bad" style="font-weight:600">${T("Missed")}</span>` : "";
   }
 
   function openSheet(compId: string) {
@@ -169,10 +170,10 @@ export function wireCompetitions(host: HTMLElement, athleteId: string): () => vo
     overlay.dataset.comp = compId;
     const raw = getAttemptPlans(athleteId)[compId] as AttemptPlan | undefined;
     const plan = raw?.published ? raw : undefined; // only a published plan is visible
-    const head = `<div class="n-bar" style="position:sticky;top:0;z-index:1"><button data-close class="n-round" aria-label="Back">${icon("back")}</button><span class="n-2">${esc(meetWhen(comp))}</span></div><div style="padding:8px 22px 0"><h1>${esc(comp.name)}</h1><p class="n-2" style="margin-top:4px">${esc(comp.location)}</p></div>`;
+    const head = `<div class="n-bar" style="position:sticky;top:0;z-index:1"><button data-close class="n-round" aria-label="${T("Back")}">${icon("back")}</button><span class="n-2">${esc(meetWhen(comp))}</span></div><div style="padding:8px 22px 0"><h1>${esc(comp.name)}</h1><p class="n-2" style="margin-top:4px">${esc(comp.location)}</p></div>`;
 
     if (!plan) {
-      overlay.innerHTML = head + '<p class="n-empty">Your coach hasn\'t set your attempts for this meet yet. They show up here once they do.</p>';
+      overlay.innerHTML = head + `<p class="n-empty">${T("Your coach hasn't set your attempts for this meet yet. They show up here once they do.")}</p>`;
       overlay.style.display = "flex";
       return;
     }
@@ -185,14 +186,14 @@ export function wireCompetitions(host: HTMLElement, athleteId: string): () => vo
       const warm = plan.warmups[l]?.trim() || autoWarmups(plan.attempts[l].opener.neutral);
       const rows = WHICHES.map((w) => {
         const a = plan.attempts[l][w];
-        return `<div class="n-row n-num"><span class="n-2" style="width:62px">${WHICH_LABEL[w]}</span><span class="t"><b style="font-size:22px">${kg(a.neutral)} <span class="n-s">kg</span></b><span class="n-s">Low ${kg(a.low)}, high ${kg(a.high)}</span></span>${statusChip(plan.status[l][w])}</div>`;
+        return `<div class="n-row n-num"><span class="n-2" style="width:62px">${WHICH_LABEL[w]}</span><span class="t"><b style="font-size:22px">${kg(a.neutral)} <span class="n-s">kg</span></b><span class="n-s">${T`Low ${kg(a.low)}, high ${kg(a.high)}`}</span></span>${statusChip(plan.status[l][w])}</div>`;
       }).join("");
-      return `<div class="n-sec" style="padding:0 22px"><h2>${LIFT_LABEL[l]}</h2>${warm ? `<p class="n-s" style="margin-top:4px">Warm-up: ${esc(warm)}</p>` : ""}${rows}</div>`;
+      return `<div class="n-sec" style="padding:0 22px"><h2>${LIFT_LABEL[l]}</h2>${warm ? `<p class="n-s" style="margin-top:4px">${T`Warm-up: ${esc(warm)}`}</p>` : ""}${rows}</div>`;
     }).join("");
 
-    const summary = `<div class="n-two n-num" style="padding:22px 22px 0"><div class="n-tot"><span class="n-s">Confirmed total</span><b>${liveTotal ? `${kg(liveTotal)} <small>kg</small>` : "–"}</b></div><div class="n-tot"><span class="n-s">Planned total</span><b>${kg(planned)} <small>kg</small></b></div></div>${plan.goals.placement ? `<p style="padding:14px 22px 0"><span class="n-2">Goal</span> <b style="font-weight:600">${esc(plan.goals.placement)}</b></p>` : ""}`;
+    const summary = `<div class="n-two n-num" style="padding:22px 22px 0"><div class="n-tot"><span class="n-s">${T("Confirmed total")}</span><b>${liveTotal ? `${kg(liveTotal)} <small>kg</small>` : "–"}</b></div><div class="n-tot"><span class="n-s">${T("Planned total")}</span><b>${kg(planned)} <small>kg</small></b></div></div>${plan.goals.placement ? `<p style="padding:14px 22px 0"><span class="n-2">${T("Goal")}</span> <b style="font-weight:600">${esc(plan.goals.placement)}</b></p>` : ""}`;
 
-    overlay.innerHTML = head + summary + liftBlocks + '<p class="n-s" style="padding:22px;text-align:center">Your coach updates this live during the meet.</p>';
+    overlay.innerHTML = head + summary + liftBlocks + `<p class="n-s" style="padding:22px;text-align:center">${T("Your coach updates this live during the meet.")}</p>`;
     overlay.style.display = "flex";
   }
 

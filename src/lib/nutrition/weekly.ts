@@ -1,3 +1,4 @@
+import { T } from "../i18n";
 import { addDays } from "./calc";
 import { TOPICS, topicsText, type Topic } from "../program/externals";
 import type { Guide, SettingsData } from "./types";
@@ -7,10 +8,10 @@ import type { Guide, SettingsData } from "./types";
  * days before it (Monday = last Monday up to and including Sunday) and sends the week. It has nothing to do with the training
  * week or with the weekly check-in of Training, which stays the strength coach's.
  */
-export const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+export const WEEKDAYS = [T("Sunday"), T("Monday"), T("Tuesday"), T("Wednesday"), T("Thursday"), T("Friday"), T("Saturday")];
 export const MONDAY_FIRST = [1, 2, 3, 4, 5, 6, 0];
 export type Weekly = { day: number; due: string; from: string; to: string; /** the day after this one that asks for a check-in */ next: string; state: "done" | "ahead" | "today" | "overdue"; at?: string; note?: string; topics?: Topic[] };
-export const WEEKLY_TEXT: Record<Weekly["state"], string> = { done: "Completed", ahead: "Incomplete", today: "Due today", overdue: "Overdue" };
+export const WEEKLY_TEXT: Record<Weekly["state"], string> = { done: T("Completed"), ahead: T("Incomplete"), today: T("Due today"), overdue: T("Overdue") };
 const weekday = (iso: string) => new Date(`${iso}T12:00:00`).getDay();
 
 /** Null = the coach asks for no weekly check-in. A day that was just chosen never makes an earlier week late. */

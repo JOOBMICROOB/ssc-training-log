@@ -19,7 +19,7 @@ describe("photo of today's session", () => {
     expect(nextPhotos([1, 99, 0, 4])).toEqual([4]);
   });
   it("only names files that exist", () => {
-    const files = Object.keys(import.meta.glob("/public/assets/session/*.jpg")).map((f) => Number(f.match(/(\d+)\.jpg$/)![1]));
+    const files = Object.keys(import.meta.glob("/public/assets/session/*.{jpg,webp}")).map((f) => Number(f.match(/(\d+)\.(jpg|webp)$/)![1]));
     expect(files.sort((a, b) => a - b)).toEqual(all);
   });
   it("never picks one that isn't here yet: then the one of last time stays, and only without that one it waits", () => {

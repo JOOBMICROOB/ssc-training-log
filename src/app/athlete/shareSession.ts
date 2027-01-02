@@ -1,3 +1,4 @@
+import { T } from "../../lib/i18n";
 import { getDashboard, getSessionFor } from "../../lib/data/athleteData";
 import { currentWeekWindow } from "../../lib/calc/adherence";
 import { icon } from "./icons";
@@ -33,20 +34,20 @@ export async function showShareSheet(athleteId: string, date: string) {
   // Only the preview has a colour behind it; the PNG itself is see-through.
   const behind = "background:linear-gradient(150deg,#1F3B57,#141B22 70%)";
   overlay.innerHTML = `<div class="n-sheet">
-      <div class="n-head"><h2>Share your session</h2><button data-close class="n-round" aria-label="Close">${icon("x")}</button></div>
-      <p class="n-lead">Copy it and paste it on your story. The background stays see-through.</p>
+      <div class="n-head"><h2>${T("Share your session")}</h2><button data-close class="n-round" aria-label="${T("Close")}">${icon("x")}</button></div>
+      <p class="n-lead">${T("Copy it and paste it on your story. The background stays see-through.")}</p>
       <div style="position:relative;margin-top:14px;">
         <div data-scroller style="display:flex;overflow-x:auto;scroll-snap-type:x mandatory;border-radius:22px;scrollbar-width:none;min-height:160px;${behind}">
-          <div style="flex:0 0 100%;display:grid;place-items:center;min-height:160px;color:#fff;font-weight:500">Making your image…</div>
+          <div style="flex:0 0 100%;display:grid;place-items:center;min-height:160px;color:#fff;font-weight:500">${T("Making your image…")}</div>
         </div>
       </div>
       <div style="display:flex;justify-content:center;align-items:center;gap:10px;margin:8px 0 12px">
-        <button data-prev aria-label="Previous layout" class="n-round" style="display:none">${icon("back")}</button>
+        <button data-prev aria-label="${T("Previous layout")}" class="n-round" style="display:none">${icon("back")}</button>
         <div data-dots style="display:flex"></div>
-        <button data-next aria-label="Next layout" class="n-round" style="display:none">${icon("go")}</button>
+        <button data-next aria-label="${T("Next layout")}" class="n-round" style="display:none">${icon("go")}</button>
       </div>
-      <button data-copy class="n-btn">Copy PNG</button>
-      <button data-share class="n-btn q" style="margin-top:8px">Share or save</button>
+      <button data-copy class="n-btn">${T("Copy PNG")}</button>
+      <button data-share class="n-btn q" style="margin-top:8px">${T("Share or save")}</button>
     </div>`;
   document.body.appendChild(overlay);
   openSheet(overlay);
@@ -68,7 +69,7 @@ export async function showShareSheet(athleteId: string, date: string) {
   try {
     blobs = await Promise.all(options.map((o) => renderCardPng(shareData, o.n)));
   } catch {
-    scroller.innerHTML = '<div style="flex:0 0 100%;display:grid;place-items:center;min-height:160px;color:#fff;font-weight:500">Could not make the image.</div>';
+    scroller.innerHTML = `<div style="flex:0 0 100%;display:grid;place-items:center;min-height:160px;color:#fff;font-weight:500">${T("Could not make the image.")}</div>`;
     return;
   }
 
@@ -85,7 +86,7 @@ export async function showShareSheet(athleteId: string, date: string) {
   let current = 0;
   const multi = options.length > 1;
   dotsWrap.innerHTML = options
-    .map((_, i) => `<button data-dot="${i}" aria-label="Layout ${i + 1}" style="padding:10px 5px"><i style="display:block;width:8px;height:8px;border-radius:50%;background:var(--n-accent);opacity:${i === 0 ? 1 : 0.25}"></i></button>`)
+    .map((_, i) => `<button data-dot="${i}" aria-label="${T`Layout ${i + 1}`}" style="padding:10px 5px"><i style="display:block;width:8px;height:8px;border-radius:50%;background:var(--n-accent);opacity:${i === 0 ? 1 : 0.25}"></i></button>`)
     .join("");
   const dots = Array.from(dotsWrap.querySelectorAll<HTMLButtonElement>("[data-dot]"));
   const prev = overlay.querySelector<HTMLButtonElement>("[data-prev]")!;
@@ -132,7 +133,7 @@ export async function showShareSheet(athleteId: string, date: string) {
     const file = fileFor(current);
     if (nav.canShare?.({ files: [file] })) {
       try {
-        await nav.share({ files: [file], title: "Session complete", text: "Session done with Specific Strength Coaching." });
+        await nav.share({ files: [file], title: T("Session complete"), text: T("Session done with Specific Strength Coaching.") });
       } catch {
         /* user cancelled */
       }
@@ -143,8 +144,8 @@ export async function showShareSheet(athleteId: string, date: string) {
   const copyBtn = overlay.querySelector<HTMLButtonElement>("[data-copy]");
   copyBtn?.addEventListener("click", async () => {
     if (await copyImage(current)) {
-      copyBtn.textContent = "Copied";
-      setTimeout(() => (copyBtn.textContent = "Copy PNG"), 1500);
+      copyBtn.textContent = T("Copied");
+      setTimeout(() => (copyBtn.textContent = T("Copy PNG")), 1500);
     } else {
       download(current);
     }

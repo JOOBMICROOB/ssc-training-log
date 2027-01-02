@@ -1,3 +1,4 @@
+import { T } from "../../../lib/i18n";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { countAt, countText, NUMBERED, placeOf, STOPS, stepCount } from "../../../lib/nutrition/count";
 import { reducedMotion } from "../motion";
@@ -33,7 +34,7 @@ export function CountRuler({ count, onCount, label, fine }: { count: number; onC
   };
   const drop = (e: React.PointerEvent) => { if (e.pointerId !== held.current) return; held.current = -1; box.current?.classList.remove("held"); go(placeOf(last.current)); };
   return (
-    <div ref={box} className="n-ruler nu-count n-num" role="slider" tabIndex={0} aria-label={`How many, ${label}`} aria-valuemin={STOPS[0][0]} aria-valuemax={30} aria-valuenow={Math.min(30, count)} aria-valuetext={`${countText(count)} × ${label}`}
+    <div ref={box} className="n-ruler nu-count n-num" role="slider" tabIndex={0} aria-label={T`How many, ${label}`} aria-valuemin={STOPS[0][0]} aria-valuemax={30} aria-valuenow={Math.min(30, count)} aria-valuetext={`${countText(count)} × ${label}`}
       onPointerDown={(e) => { if (held.current !== -1 || e.button > 0) return; held.current = e.pointerId; (document.activeElement as HTMLElement | null)?.matches?.("input") && (document.activeElement as HTMLElement).blur(); try { box.current!.setPointerCapture(e.pointerId); } catch { /* gone already */ } box.current!.classList.add("held"); drag(e); }}
       onPointerMove={(e) => { if (e.pointerId === held.current) drag(e); }} onPointerUp={drop} onPointerCancel={drop}
       onKeyDown={(e) => { const way = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key]; if (way) { e.preventDefault(); onCount(stepCount(count, way as 1 | -1, fine)); } }}>

@@ -84,7 +84,7 @@ export const MANUAL: Chapter[] = [
   ] },
   { id: "k-privacy", side: "client", title: "Gegevens en privacy", intro: "Achter de puntjes rechtsboven in het dagboek, samen met de weergave.", blocks: [
     { img: "atleet-privacy", alt: "My Data & Privacy bij de atleet", list: ["**My Data & Privacy** gaat alleen over Nutrition, en alleen over de eigen gegevens.", "**Download my Nutrition data** toont eerst wat er in het bestand zit en vraagt een bevestiging.", "Training en weegmomenten zitten niet in het bestand."], tip: "Zelf alles wissen kan niet in de app: dan zouden ook de plannen en notities van de coach verdwijnen. Vraagt een atleet om gegevens te laten verwijderen, geef dat dan door aan de head coach. Een atleet heeft daar recht op." },
-    { title: "Weergave", text: "**Appearance** kiest licht, donker of automatisch, en een kleur." },
+    { title: "Weergave", text: "**Appearance** kiest licht, donker of automatisch, en een kleur. **Language** zet de hele app van de atleet in het Nederlands of het Engels, op dat toestel. Namen van producten en oefeningen blijven zoals ze zijn. In deze handleiding staan de Engelse namen van de knoppen." },
   ] },
 ];
 /** Text with `**bold**` as parts. */

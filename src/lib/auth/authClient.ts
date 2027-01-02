@@ -1,3 +1,4 @@
+import { T } from "../i18n";
 import { supabase } from "../supabase";
 import { hydrateFromServer, stopSync } from "../data/athleteData";
 
@@ -64,18 +65,18 @@ export function getSession(): AthleteSession | null {
 export async function signIn(athleteId: string, accessCode: string): Promise<SignInResult> {
   const id = normalizeId(athleteId);
   const code = accessCode.trim();
-  if (!id || !code) return { ok: false, error: "Enter your athlete ID and access code." };
+  if (!id || !code) return { ok: false, error: T("Enter your athlete ID and access code.") };
 
   // Authenticate against Supabase (id -> synthetic email, access code -> password).
   const { error } = await supabase.auth.signInWithPassword({ email: idToEmail(id), password: code });
   if (error) {
     // No signal is not a wrong code.
-    if (error.name === "AuthRetryableFetchError" || (typeof navigator !== "undefined" && navigator.onLine === false)) return { ok: false, error: "No connection right now. Check your internet and try again." };
-    return { ok: false, error: "That ID and code don't match. Check both and try again." };
+    if (error.name === "AuthRetryableFetchError" || (typeof navigator !== "undefined" && navigator.onLine === false)) return { ok: false, error: T("No connection right now. Check your internet and try again.") };
+    return { ok: false, error: T("That ID and code don't match. Check both and try again.") };
   }
 
   // Who they are comes from their own dashboard; the session only remembers the ID.
-  const session: AthleteSession = { athleteId: id, name: id, coachName: "your coach", signedInAt: new Date().toISOString() };
+  const session: AthleteSession = { athleteId: id, name: id, coachName: T("your coach"), signedInAt: new Date().toISOString() };
   // Pull the athlete's cloud data (or seed it) before the app renders.
   try {
     await hydrateFromServer(id);

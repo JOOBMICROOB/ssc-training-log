@@ -1,10 +1,11 @@
+import { T } from "../../lib/i18n";
 import { getGyms, saveGym, removeGym, setMainGym } from "../../lib/data/athleteData";
 import { icon } from "./icons";
 import { closeSheet, fillSheet, openSheet } from "./motion";
 import { GYM_TYPES, GYM_TYPE_SHORT, type Gym, type GymType } from "../../lib/program/gyms";
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] as string));
-const head = (title: string, sub: string) => `<div class="n-head"><h2>${title}</h2><button data-g-close class="n-round" aria-label="Close">${icon("x")}</button></div><p class="n-lead">${sub}</p>`;
+const head = (title: string, sub: string) => `<div class="n-head"><h2>${title}</h2><button data-g-close class="n-round" aria-label="${T("Close")}">${icon("x")}</button></div><p class="n-lead">${sub}</p>`;
 
 /**
  * "My gyms": the athlete's main gym plus any others they train at. Machine / cable /
@@ -20,13 +21,13 @@ export function openGyms(athleteId: string, onChange?: () => void): void {
   const form = (g: Gym | null, type: GymType | null) => {
     const first = !getGyms(athleteId).gyms.length;
     return `<div class="n-sheet">
-      ${head(first ? "Add your main gym" : g ? "Edit gym" : "Add a gym", first ? "Where you usually train. You can add a second one later." : "Machine, cable and dumbbell exercises get their own numbers per gym.")}
-      <label class="n-label">Gym name<input data-g-name class="n-field" style="margin-top:7px" placeholder="Gym name" value="${esc(g?.name ?? "")}" autocomplete="off"></label>
-      <label class="n-label">City<input data-g-city class="n-field" style="margin-top:7px" placeholder="City" value="${esc(g?.city ?? "")}" autocomplete="off"></label>
-      <span class="n-label">Type of gym</span>
+      ${head(first ? T("Add your main gym") : g ? T("Edit gym") : T("Add a gym"), first ? T("Where you usually train. You can add a second one later.") : T("Machine, cable and dumbbell exercises get their own numbers per gym."))}
+      <label class="n-label">${T("Gym name")}<input data-g-name class="n-field" style="margin-top:7px" placeholder="${T("Gym name")}" value="${esc(g?.name ?? "")}" autocomplete="off"></label>
+      <label class="n-label">${T("City")}<input data-g-city class="n-field" style="margin-top:7px" placeholder="${T("City")}" value="${esc(g?.city ?? "")}" autocomplete="off"></label>
+      <span class="n-label">${T("Type of gym")}</span>
       <div class="n-opts" style="margin:0 0 18px;grid-template-columns:1fr 1fr">${GYM_TYPES.map((t) => `<button data-g-type="${t.id}" class="${type === t.id ? "on" : ""}" style="font-size:14px;line-height:1.25">${t.label}</button>`).join("")}</div>
-      <button data-g-save class="n-btn">Save</button>
-      ${first ? "" : '<button data-g-back class="n-quiet">Back</button>'}
+      <button data-g-save class="n-btn">${T("Save")}</button>
+      ${first ? "" : `<button data-g-back class="n-quiet">${T("Back")}</button>`}
     </div>`;
   };
 
@@ -34,13 +35,13 @@ export function openGyms(athleteId: string, onChange?: () => void): void {
     const { gyms, mainId } = getGyms(athleteId);
     const row = (g: Gym) => {
       const main = g.id === mainId;
-      return `<div class="n-block" style="padding:14px 0 8px"><div class="n-who">${icon("pin")}<div style="flex:1;min-width:0"><b>${esc(g.name)}${main ? '<span class="n-badge">Main</span>' : ""}</b><span class="n-s">${esc([g.city, GYM_TYPE_SHORT[g.type]].filter(Boolean).join(", "))}</span></div></div>
-        <div style="display:flex;gap:22px;padding-left:34px">${main ? "" : `<button data-g-main="${g.id}" class="n-link">Make main</button>`}<button data-g-edit="${g.id}" class="n-link">Edit</button><button data-g-del="${g.id}" class="n-link n-bad">Remove</button></div></div>`;
+      return `<div class="n-block" style="padding:14px 0 8px"><div class="n-who">${icon("pin")}<div style="flex:1;min-width:0"><b>${esc(g.name)}${main ? `<span class="n-badge">${T("Main")}</span>` : ""}</b><span class="n-s">${esc([g.city, GYM_TYPE_SHORT[g.type]].filter(Boolean).join(", "))}</span></div></div>
+        <div style="display:flex;gap:22px;padding-left:34px">${main ? "" : `<button data-g-main="${g.id}" class="n-link">${T("Make main")}</button>`}<button data-g-edit="${g.id}" class="n-link">${T("Edit")}</button><button data-g-del="${g.id}" class="n-link n-bad">${T("Remove")}</button></div></div>`;
     };
     return `<div class="n-sheet">
-      ${head("My gyms", "Your main gym is the default for every session. Training somewhere else? Pick that gym at the top of the session.")}
+      ${head(T("My gyms"), T("Your main gym is the default for every session. Training somewhere else? Pick that gym at the top of the session."))}
       <div style="margin:8px 0 12px">${gyms.map(row).join("")}</div>
-      <button data-g-add class="n-btn">Add ${gyms.length ? "another" : "a"} gym</button>
+      <button data-g-add class="n-btn">${gyms.length ? T("Add another gym") : T("Add a gym")}</button>
     </div>`;
   };
 
@@ -68,8 +69,8 @@ export function openGyms(athleteId: string, onChange?: () => void): void {
       const name = root.querySelector<HTMLInputElement>("[data-g-name]")?.value.trim() ?? "";
       const city = root.querySelector<HTMLInputElement>("[data-g-city]")?.value.trim() ?? "";
       const type = pickedType ?? (editing !== "new" && editing ? editing.type : null);
-      if (!name) { alert("Give your gym a name."); return; }
-      if (!type) { alert("Pick the type of gym."); return; }
+      if (!name) { alert(T("Give your gym a name.")); return; }
+      if (!type) { alert(T("Pick the type of gym.")); return; }
       saveGym(athleteId, { id: editing !== "new" && editing ? editing.id : undefined, name, city, type });
       editing = null; pickedType = null;
       render(); onChange?.();
@@ -84,7 +85,7 @@ export function openGyms(athleteId: string, onChange?: () => void): void {
     const del = t.closest<HTMLElement>("[data-g-del]");
     if (del) {
       const g = getGyms(athleteId).gyms.find((x) => x.id === del.dataset.gDel);
-      if (g && confirm(`Remove ${g.name}? Sessions you trained there keep their numbers.`)) { removeGym(athleteId, g.id); render(); onChange?.(); }
+      if (g && confirm(T`Remove ${g.name}? Sessions you trained there keep their numbers.`)) { removeGym(athleteId, g.id); render(); onChange?.(); }
     }
   });
   document.body.appendChild(root);
@@ -98,9 +99,9 @@ export function pickSessionGym(athleteId: string, currentId: string | undefined,
   root.dataset.sscPopup = "gympick";
   root.className = "n-shade";
   root.innerHTML = `<div class="n-sheet">
-    ${head("Which gym today?", "Machine, cable and dumbbell exercises show your numbers from this gym.")}
-    <div class="n-opts">${gyms.map((g) => `<button data-gp="${g.id}" class="${g.id === currentId ? "on" : ""}"><span>${esc(g.name)}<br><span class="n-s">${esc([g.id === mainId ? "Main gym" : "", g.city, GYM_TYPE_SHORT[g.type]].filter(Boolean).join(", "))}</span></span>${g.id === currentId ? icon("check") : ""}</button>`).join("")}</div>
-    <button data-gp-manage class="n-quiet">Manage my gyms</button>
+    ${head(T("Which gym today?"), T("Machine, cable and dumbbell exercises show your numbers from this gym."))}
+    <div class="n-opts">${gyms.map((g) => `<button data-gp="${g.id}" class="${g.id === currentId ? "on" : ""}"><span>${esc(g.name)}<br><span class="n-s">${esc([g.id === mainId ? T("Main gym") : "", g.city, GYM_TYPE_SHORT[g.type]].filter(Boolean).join(", "))}</span></span>${g.id === currentId ? icon("check") : ""}</button>`).join("")}</div>
+    <button data-gp-manage class="n-quiet">${T("Manage my gyms")}</button>
   </div>`;
   root.addEventListener("click", (e) => {
     const t = e.target as HTMLElement;

@@ -1,3 +1,4 @@
+import { T } from "../i18n";
 import { addDays, dayTypeOn, daysBetween, kcalText, kgText, planOn, range, signed, targetsOf, type DayInfo } from "./calc";
 import { meetCountdown } from "../data/meets";
 import type { Checkin, CheckinField, DayRow, DayTotals, DayType, Note, Plan, Targets } from "./types";
@@ -75,8 +76,8 @@ export type Maintenance = { kcal: number; days: number } | { missing: string };
 export function maintenance(d: AthleteData, today: string): Maintenance {
   const from = addDays(today, -28), r = report(d, from, addDays(today, -1), today);
   const w = d.weights.filter((x) => x.date >= from && x.date <= today), rate = weeklyRate(d.weights, today, 29);
-  if (r.counted < 21) return { missing: `${r.counted} of the 21 fully logged days in the last 4 weeks` };
-  if (w.length < 12 || rate == null || daysBetween(w[0].date, w[w.length - 1].date) < 20) return { missing: `${w.length} of the 12 weigh-ins in the last 4 weeks` };
+  if (r.counted < 21) return { missing: T`${r.counted} of the 21 fully logged days in the last 4 weeks` };
+  if (w.length < 12 || rate == null || daysBetween(w[0].date, w[w.length - 1].date) < 20) return { missing: T`${w.length} of the 12 weigh-ins in the last 4 weeks` };
   return { kcal: Math.round((r.kcal! - (rate / 7) * 7700) / 50) * 50, days: r.counted };
 }
 

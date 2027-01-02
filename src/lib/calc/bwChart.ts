@@ -1,3 +1,4 @@
+import { T } from "../i18n";
 import { fmtKg } from "./records";
 import { currentWeekWindow, type Weekday } from "./adherence";
 
@@ -136,18 +137,18 @@ export function bwChart(entries: BwEntry[], range: BwRange, o: BwOpts): BwModel 
     range === "all"
       ? `BODYWEIGHT · LAST ${n} WEIGH-IN${n === 1 ? "" : "S"}`
       : range === "meso"
-        ? "BODYWEIGHT · THIS MESO"
-        : "BODYWEIGHT · THIS WEEK";
+        ? T("BODYWEIGHT · THIS MESO")
+        : T("BODYWEIGHT · THIS WEEK");
 
   return {
     range,
     headerLabel,
     currentKg,
     currentLabel: currentKg == null ? "—" : `${fmtKg(currentKg)} kg`,
-    deltaBlock: firstKg == null || currentKg == null ? "" : `${fmtDelta(currentKg - firstKg)} over the block`,
+    deltaBlock: firstKg == null || currentKg == null ? "" : T`${fmtDelta(currentKg - firstKg)} over the block`,
     deltaPrev:
-      prevKg == null || currentKg == null ? "First weigh-in" : `${fmtDelta(currentKg - prevKg)} on the weigh-in before`,
-    nowLine: currentKg == null ? "NO WEIGH-IN YET" : `NOW · ${fmtKg(currentKg)} kg`,
+      prevKg == null || currentKg == null ? T("First weigh-in") : T`${fmtDelta(currentKg - prevKg)} on the weigh-in before`,
+    nowLine: currentKg == null ? T("NO WEIGH-IN YET") : `NOW · ${fmtKg(currentKg)} kg`,
     labels,
     points,
     last,

@@ -1,8 +1,11 @@
+import { page, T } from "../lib/i18n";
 import { Component, lazy, Suspense, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import "./athlete/design.css";
 import "./athlete/look.css";
 import "./athlete/color.css";
 import "./athlete/accents.css";
+import "./athlete/train.css";
+import "./athlete/rhythm.css";
 import "./athlete/athlete-shell.css";
 import { AthleteLogin } from "./athlete/LoginScreen";
 import { wireDashboard } from "./athlete/wireDashboard";
@@ -34,6 +37,9 @@ import frame1a from "./athlete/frames/1a.html?raw";
 import frame6a from "./athlete/frames/6a.html?raw";
 import frame5b from "./athlete/frames/5b.html?raw";
 import frame5a from "./athlete/frames/5a.html?raw";
+
+// train.css and rhythm.css are only for the athlete app: the console shares look.css with it.
+if (typeof document !== "undefined" && !location.pathname.startsWith("/coach")) document.documentElement.classList.add("athlete");
 
 // Nutrition is a download of its own: an athlete with only Training never fetches it.
 const loadNutrition = () => import("./athlete/nutrition/NutritionApp");
@@ -71,10 +77,10 @@ function restoreScreen(hasSession: boolean): Screen {
 }
 
 const NAV: NavItem[] = [
-  { key: "dashboard", icon: "home", label: "Home", tone: "green" },
-  { key: "training", icon: "bar", label: "Training", tone: "blue" },
-  { key: "lift", icon: "up", label: "Progress", tone: "violet" },
-  { key: "bodyweight", icon: "scale", label: "Weight", name: "Bodyweight", tone: "gold" },
+  { key: "dashboard", icon: "home", label: T("Home"), tone: "green" },
+  { key: "training", icon: "bar", label: T("Training"), tone: "blue" },
+  { key: "lift", icon: "up", label: T("Progress"), tone: "violet" },
+  { key: "bodyweight", icon: "scale", label: T("Weight"), name: T("Bodyweight"), tone: "gold" },
 ];
 /** Which way a page lies from another: the pages of the menu from left to right, what opens from Home behind them. */
 const PLACE: Record<Screen, number> = { login: 0, dashboard: 0, training: 1, lift: 2, bodyweight: 3, shop: 4, competitions: 4 };
@@ -88,7 +94,7 @@ class NeedsNet extends Component<{ onTraining?: () => void; children: ReactNode 
     const e = this.state.error;
     if (!e) return this.props.children;
     if (!/import|module|fetch|load|preload/i.test(e.message)) throw e;
-    return <div className="n-stage n"><div className="n-lost" role="alert"><h2>Nutrition needs internet once</h2><p className="n-s">The app was just updated. After this it works without internet again.</p><button className="n-btn" onClick={() => window.location.reload()}>Try Again</button>{this.props.onTraining && <button className="n-btn q" onClick={this.props.onTraining}>Go to Training</button>}</div></div>;
+    return <div className="n-stage n"><div className="n-lost" role="alert"><h2>{T("Nutrition needs internet once")}</h2><p className="n-s">{T("The app was just updated. After this it works without internet again.")}</p><button className="n-btn" onClick={() => window.location.reload()}>{T("Try Again")}</button>{this.props.onTraining && <button className="n-btn q" onClick={this.props.onTraining}>{T("Go to Training")}</button>}</div></div>;
   }
 }
 
@@ -188,7 +194,7 @@ export function AthleteApp() {
     if (!showFrame || inNutrition || screen === "bodyweight") return; // the weight page is real React
     const host = hostRef.current;
     if (!host) return;
-    host.innerHTML = FRAME[screen as keyof typeof FRAME];
+    host.innerHTML = page(FRAME[screen as keyof typeof FRAME]);
     const view = host.querySelector<HTMLElement>("[data-scroll]");
     if (view) screenIn(view);
 
@@ -216,8 +222,8 @@ export function AthleteApp() {
       // The emblem opens Nutrition. Until it has been used once, a word next to it says so.
       const b = document.createElement("button");
       let used = false; try { used = !!localStorage.getItem(SWITCHED_KEY); } catch { /* show the word */ }
-      b.type = "button"; b.className = "n-flip"; b.setAttribute("aria-label", "Open Nutrition");
-      b.innerHTML = `<i class="em"></i>${used ? "" : "<span>Nutrition</span>"}${icon("swap")}`;
+      b.type = "button"; b.className = "n-flip"; b.setAttribute("aria-label", T("Open Nutrition"));
+      b.innerHTML = `<i class="em"></i>${used ? "" : `<span>${T("Nutrition")}</span>`}${icon("swap")}`;
       b.addEventListener("click", () => pickModule("nutrition"));
       host.querySelector(".n-logo")?.replaceWith(b);
     }
@@ -244,25 +250,25 @@ export function AthleteApp() {
         const nb = document.createElement("button");
         nb.className = "n-row";
         nb.id = "pushRow";
-        const label = (state: string) => { nb.innerHTML = `${icon("bell")}<span class="t">Notifications</span><span class="n-s">${state}</span>`; };
-        label("Turn on");
+        const label = (state: string) => { nb.innerHTML = `${icon("bell")}<span class="t">${T("Notifications")}</span><span class="n-s">${state}</span>`; };
+        label(T("Turn on"));
         nb.addEventListener("click", async () => {
-          nb.disabled = true; label("One moment…");
+          nb.disabled = true; label(T("One moment…"));
           const r = await enablePush(session.athleteId);
-          if (r.ok) label("On");
-          else { label("Turn on"); nb.disabled = false; showToast(r.error ?? "Could not turn on notifications.", 5000); }
+          if (r.ok) label(T("On"));
+          else { label(T("Turn on")); nb.disabled = false; showToast(r.error ?? T("Could not turn on notifications."), 5000); }
         });
         rows.appendChild(nb);
       }
       if (rows && session) {
         const btn = document.createElement("button");
         btn.className = "n-row";
-        btn.innerHTML = `${icon("out")}<span class="t">Log out</span>`;
+        btn.innerHTML = `${icon("out")}<span class="t">${T("Log out")}</span>`;
         const id = document.createElement("span");
         id.className = "n-s";
         id.textContent = session.athleteId;
         btn.appendChild(id);
-        btn.addEventListener("click", () => { if (confirm(hasPendingSync() ? "Not everything has reached your coach yet. It stays on this phone and is sent the next time you log in here.\n\nLog out anyway?" : "Log out of the app?")) void signOut(); });
+        btn.addEventListener("click", () => { if (confirm(hasPendingSync() ? T("Not everything has reached your coach yet. It stays on this phone and is sent the next time you log in here.\n\nLog out anyway?") : T("Log out of the app?"))) void signOut(); });
         rows.appendChild(btn);
       }
     }
@@ -283,7 +289,7 @@ export function AthleteApp() {
       // Back to the dashboard, left of the emblem.
       const back = document.createElement("button");
       back.className = "n-round";
-      back.setAttribute("aria-label", "Back to dashboard");
+      back.setAttribute("aria-label", T("Back to dashboard"));
       back.innerHTML = icon("back");
       back.addEventListener("click", go("dashboard"));
       host.querySelector(".n-bar-l")?.prepend(back);
@@ -322,7 +328,7 @@ export function AthleteApp() {
           <div className="n-stage">
             {screen === "bodyweight" ? <div className="n-host"><WeightPage athleteId={session.athleteId} onClose={() => show("dashboard")} /></div> : <div key="host" ref={hostRef} className="n-host" />}
             {(screen === "dashboard" || screen === "training") && (
-              <div className={`n-skel${waiting ? "" : " gone"}`} aria-hidden={!waiting} role="status" aria-label="Loading your training">
+              <div className={`n-skel${waiting ? "" : " gone"}`} aria-hidden={!waiting} role="status" aria-label={T("Loading your training")}>
                 <i style={{ height: 30, width: "58%" }} />
                 <i style={{ height: 16, width: "38%" }} />
                 <i style={{ height: 220, borderRadius: 30 }} />
@@ -330,7 +336,7 @@ export function AthleteApp() {
               </div>
             )}
           </div>
-          <NavBar label="Main menu" items={NAV} active={screen} onPick={(k) => show(k as Screen)} />
+          <NavBar label={T("Main menu")} items={NAV} active={screen} onPick={(k) => show(k as Screen)} />
         </div>
       )}
       {/* Portrait-only app: on a phone held sideways, cover the tacky stretched
@@ -339,7 +345,7 @@ export function AthleteApp() {
       {!upright && <div className="rotate-guard" aria-hidden="true">
         <div className="rotate-guard-inner">
           <span className="rotate-guard-icon">↻</span>
-          <span className="rotate-guard-text">Rotate your phone to portrait</span>
+          <span className="rotate-guard-text">{T("Rotate your phone to portrait")}</span>
         </div>
       </div>}
     </div>

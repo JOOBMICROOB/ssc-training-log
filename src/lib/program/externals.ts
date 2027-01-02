@@ -3,6 +3,8 @@
  * One report per training week, keyed by the first day of that week; sending again replaces it.
  * No topics = all normal. Nothing here ever changes a program: the coach reads it and decides.
  */
+import { LOCALE, T } from "../i18n";
+
 export type Topic = "sleep" | "stress" | "work" | "pain" | "sick" | "travel" | "food" | "motivation";
 export type Externals = { topics: Topic[]; /** a lot instead of a bit */ lot?: boolean; /** only this day, not the whole week */ day?: string; note?: string; at: number };
 export type ExternalsMap = Record<string, Externals>;
@@ -30,7 +32,7 @@ export const reportedDuring = (m: ExternalsMap | undefined, week: string) => { c
 export function checkinDue(week: string, today: string): { soon: boolean; text: string } {
   const last = new Date(`${week}T12:00:00`); last.setDate(last.getDate() + 6);
   const left = days(today, localDay(last.getTime()));
-  return left > 2 ? { soon: false, text: "To do" } : { soon: true, text: left <= 0 ? "Due today" : left === 1 ? "Due tomorrow" : `Due ${last.toLocaleDateString("en-GB", { weekday: "long" })}` };
+  return left > 2 ? { soon: false, text: T("To do") } : { soon: true, text: left <= 0 ? T("Due today") : left === 1 ? T("Due tomorrow") : T`Due ${last.toLocaleDateString(LOCALE, { weekday: "long" })}` };
 }
 
 export const isNew = (m: ExternalsMap | undefined, seen: Seen | undefined, week: string) => { const r = m?.[week]; return !!r && r.topics.length > 0 && r.at > (seen?.[week] ?? 0); };
@@ -39,12 +41,12 @@ export const newWeeks = (m: ExternalsMap | undefined, seen: Seen | undefined, to
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** "Sleep, stress" in the order of the list, so the same report always reads the same. */
-export const topicsText = (r: Externals) => cap(TOPICS.filter((t) => r.topics.includes(t.key)).map((t) => t.name.toLowerCase()).join(", "));
+export const topicsText = (r: Externals) => cap(TOPICS.filter((t) => r.topics.includes(t.key)).map((t) => T(t.name).toLowerCase()).join(", "));
 /** "Sleep, stress: a lot, only Tue 29 Dec" */
 export function externalsText(r: Externals): string {
-  if (!r.topics.length) return "All normal";
-  const day = r.day && new Date(`${r.day}T12:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }).replace(",", "");
-  return `${topicsText(r)}: ${r.lot ? "a lot" : "a bit"}${day ? `, only ${day}` : ""}`;
+  if (!r.topics.length) return T("All normal");
+  const day = r.day && new Date(`${r.day}T12:00:00`).toLocaleDateString(LOCALE, { weekday: "short", day: "numeric", month: "short" }).replace(",", "");
+  return `${topicsText(r)}: ${r.lot ? T("a lot") : T("a bit")}${day ? T`, only ${day}` : ""}`;
 }
 
 /** What a nutrition athlete's own check-ins say, for the strength coach: averages of these alone, never food (0027). */

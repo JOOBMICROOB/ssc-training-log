@@ -1,3 +1,4 @@
+import { T } from "../../../lib/i18n";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { localIso } from "../../../lib/nutrition/calc";
 import { openOwn } from "../../../lib/nutrition/own";
@@ -17,7 +18,7 @@ import { WeightTrends } from "./Weight";
 import "./nutrition.css";
 
 type Page = "today" | "checkin" | "plan" | "weight" | "recipes";
-const NAV: (NavItem & { key: Page | "add" })[] = [{ key: "today", icon: "food", label: "Diary", tone: "green" }, { key: "checkin", icon: "care", label: "Check-in", tone: "coral" }, { key: "add", icon: "plus", label: "", name: "Log food", tone: "green", act: true }, { key: "plan", icon: "note", label: "Mealplan", tone: "blue" }, { key: "weight", icon: "chart", label: "Trends", tone: "violet" }];
+const NAV: (NavItem & { key: Page | "add" })[] = [{ key: "today", icon: "food", label: T("Diary"), tone: "green" }, { key: "checkin", icon: "care", label: "Check-in", tone: "coral" }, { key: "add", icon: "plus", label: "", name: T("Log food"), tone: "green", act: true }, { key: "plan", icon: "note", label: T("Mealplan"), tone: "blue" }, { key: "weight", icon: "chart", label: T("Trends"), tone: "violet" }];
 /** Recipes is a page behind the diary: found under the meals, not in the menu. */
 const place = (p: Page) => (p === "recipes" ? 0.5 : NAV.findIndex((n) => n.key === p));
 const KEY = "ssc.nutrition.page";
@@ -40,9 +41,9 @@ export default function NutritionApp({ athleteId, userId, onSwitch }: { athleteI
     <NutriProvider value={nutri}>
       <div className="n-stage"><div className="n-host"><div className="n">
         <div className="n-bar"><div className="n-bar-l">{onSwitch
-          ? <button type="button" className="n-flip green" aria-label="Open Training" onClick={onSwitch}><i className="em" /><I n="swap" /></button>
-          : <button type="button" className="n-flip green" aria-label="Diary" onClick={() => { show("today"); setDate(nutri.today); }}><i className="em" /></button>}</div>
-          {store.state === "offline" && <span className="n-s" role="status">Offline{store.waiting ? `, ${store.waiting} to send` : ""}</span>}</div>
+          ? <button type="button" className="n-flip green" aria-label={T("Open Training")} onClick={onSwitch}><i className="em" /><I n="swap" /></button>
+          : <button type="button" className="n-flip green" aria-label={T("Diary")} onClick={() => { show("today"); setDate(nutri.today); }}><i className="em" /></button>}</div>
+          {store.state === "offline" && <span className="n-s" role="status">{T`Offline${store.waiting ? T`, ${store.waiting} to send` : ""}`}</span>}</div>
         {!ready ? <div className="n-view" />
           : !started ? <Welcome onStart={() => store.setSettings({ startedAt: new Date().toISOString() })} />
           : <div className="n-view" ref={view} data-scroll="">
@@ -53,9 +54,9 @@ export default function NutritionApp({ athleteId, userId, onSwitch }: { athleteI
             {page === "recipes" && <Recipes date={date} onBack={() => show("today")} />}
           </div>}
       </div></div>
-        <div className={`n-skel${ready ? " gone" : ""}`} aria-hidden={ready} role="status" aria-label="Loading your diary"><i style={{ height: 48 }} /><i style={{ height: 30, width: "50%" }} /><i style={{ height: 140, borderRadius: 30 }} />{[0, 1, 2].map((k) => <i key={k} style={{ height: 58 }} />)}</div>
+        <div className={`n-skel${ready ? " gone" : ""}`} aria-hidden={ready} role="status" aria-label={T("Loading your diary")}><i style={{ height: 48 }} /><i style={{ height: 30, width: "50%" }} /><i style={{ height: 140, borderRadius: 30 }} />{[0, 1, 2].map((k) => <i key={k} style={{ height: 58 }} />)}</div>
       </div>
-      <NavBar label="Nutrition menu" items={NAV} active={page === "recipes" ? "today" : page} onPick={(k) => { if (k === "add") { if (ready && started) setAdding(true); return; } if (k === "today" && page === "today") setDate(nutri.today); show(k as Page); }} />
+      <NavBar label={T("Nutrition menu")} items={NAV} active={page === "recipes" ? "today" : page} onPick={(k) => { if (k === "add") { if (ready && started) setAdding(true); return; } if (k === "today" && page === "today") setDate(nutri.today); show(k as Page); }} />
       {/* From the diary for the day that is open there, from anywhere else for today. */}
       {adding && <AddFood date={page === "today" ? date : nutri.today} onClose={() => setAdding(false)} />}
       <UndoBar u={undo} onGone={clearUndo} />

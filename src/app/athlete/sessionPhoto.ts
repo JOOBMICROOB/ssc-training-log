@@ -7,8 +7,10 @@
  * largest face), so that nobody can be recognised; they carry no metadata. That blur is in the
  * pixels. Never put a sharp face there and blur it with CSS: anyone could open the file.
  */
-export const SESSION_PHOTOS = 12;
-const KEY = "ssc.session.photo";
+export const SESSION_PHOTOS = 24;
+/** From 13 on: the ones with a white background get a vignette; 23 is taken at a meet, like the first twelve. */
+const onPaper = (n: number) => n > 12 && n !== 23;
+const KEY = "ssc.session.photo.2027"; // a new name: the new photos are mixed in at once, not after the old round
 
 /** The photos still to come, the one on screen first. Never the same one twice in a row. */
 export function nextPhotos(left: number[], rnd: () => number = Math.random): number[] {
@@ -20,7 +22,7 @@ export function nextPhotos(left: number[], rnd: () => number = Math.random): num
   return all;
 }
 
-const file = (n: number) => `/assets/session/${String(n).padStart(2, "0")}.jpg`;
+const file = (n: number) => `/assets/session/${String(n).padStart(2, "0")}.${n > 12 ? "webp" : "jpg"}`;
 let left: number[] | null = null;
 const list = (): number[] => {
   if (!left) { try { const s: unknown = JSON.parse(localStorage.getItem(KEY) ?? "[]"); left = Array.isArray(s) ? s : []; } catch { left = []; } }
@@ -48,7 +50,7 @@ function fetchPhoto(n: number, stored = false): Promise<boolean> {
       const res = stored ? await caches.match(file(n)) : await fetch(file(n));
       if (!res?.ok || !(res.headers.get("content-type") ?? "").startsWith("image/")) return false; // a missing file comes back as the page
       const img = new Image(), url = URL.createObjectURL(await res.blob());
-      img.className = "ph"; img.alt = ""; img.decoding = "sync"; img.draggable = false; img.src = url;
+      img.className = onPaper(n) ? "ph paper" : "ph"; img.alt = ""; img.decoding = "sync"; img.draggable = false; img.src = url;
       try { await img.decode(); } catch { URL.revokeObjectURL(url); return false; }
       ready.set(n, img);
       return true;

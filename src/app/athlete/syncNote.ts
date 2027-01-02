@@ -1,3 +1,4 @@
+import { T } from "../../lib/i18n";
 import { subscribeSync, syncState } from "../../lib/data/athleteData";
 
 /** One line under the top bar, only when something stays on the phone longer than usual: nothing is lost, and what happens next. */
@@ -12,9 +13,9 @@ export function syncNote(host: HTMLElement, athleteId: string, onLogin: () => vo
     was = now; el.hidden = !now; el.textContent = "";
     if (!now) return;
     const t = document.createElement("span");
-    t.textContent = now === "signin" ? "Saved on your phone. Log in again so your coach sees it." : now === "off" ? "No internet. Saved on your phone, your coach gets it later." : "Slow connection. Saved on your phone, still sending.";
+    t.textContent = now === "signin" ? T("Saved on your phone. Log in again so your coach sees it.") : now === "off" ? T("No internet. Saved on your phone, your coach gets it later.") : T("Slow connection. Saved on your phone, still sending.");
     el.append(t);
-    if (now === "signin") { const b = document.createElement("button"); b.type = "button"; b.textContent = "Log In"; b.addEventListener("click", onLogin); el.append(b); }
+    if (now === "signin") { const b = document.createElement("button"); b.type = "button"; b.textContent = T("Log In"); b.addEventListener("click", onLogin); el.append(b); }
   };
   show();
   return subscribeSync(show);

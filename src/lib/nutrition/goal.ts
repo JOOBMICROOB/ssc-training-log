@@ -1,3 +1,4 @@
+import { T } from "../i18n";
 import { carbsFor } from "./calc";
 import type { OwnGoal, Plan, SettingsData, Targets } from "./types";
 
@@ -45,8 +46,8 @@ export function shares(t: Pick<Targets, Macro>): Record<Macro, number> | null {
 /** Protein and fat are chosen, carbs are the rest. Null = not (yet) a goal, with the reason when there is one to give. */
 export function goalFrom(kcal: number | null, protein: number | null, fat: number | null): { goal: Pick<Targets, "kcal" | "protein" | "carbs" | "fat"> | null; why?: string } {
   if (kcal == null || !(kcal > 0) || protein == null || fat == null) return { goal: null };
-  if (kcal < LEAST_KCAL) return { goal: null, why: `Under ${LEAST_KCAL} kcal is too little for someone who trains. Talk to your coach first.` };
-  if (kcal > MOST_KCAL) return { goal: null, why: `More than ${MOST_KCAL} kcal? Check the number.` };
-  if (4 * protein + 9 * fat > kcal + 9) return { goal: null, why: "Protein and fat together are more than your calories. Lower one of them." };
+  if (kcal < LEAST_KCAL) return { goal: null, why: T`Under ${LEAST_KCAL} kcal is too little for someone who trains. Talk to your coach first.` };
+  if (kcal > MOST_KCAL) return { goal: null, why: T`More than ${MOST_KCAL} kcal? Check the number.` };
+  if (4 * protein + 9 * fat > kcal + 9) return { goal: null, why: T("Protein and fat together are more than your calories. Lower one of them.") };
   return { goal: { kcal: Math.round(kcal), protein: Math.round(protein), fat: Math.round(fat), carbs: carbsFor(kcal, protein, fat) } };
 }

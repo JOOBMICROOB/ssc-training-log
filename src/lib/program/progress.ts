@@ -1,3 +1,4 @@
+import { T } from "../i18n";
 import { nameKey } from "./exerciseNames";
 import { epleyE1rm } from "../calc/epley";
 import { ipfGlPoints, type Sex } from "../calc/scores";
@@ -84,8 +85,8 @@ export function liftProgress(
   const delta = currentE1rm && first ? currentE1rm - first : 0;
   const deltaLabel =
     delta !== 0
-      ? `${delta >= 0 ? "+" : "−"}${fmtKg(Math.abs(Math.round(delta * 10) / 10))} kg over ${numWeeks} weeks`
-      : `over ${numWeeks} weeks`;
+      ? T`${delta >= 0 ? "+" : "−"}${fmtKg(Math.abs(Math.round(delta * 10) / 10))} kg over ${numWeeks} weeks`
+      : T`over ${numWeeks} weeks`;
 
   // Every logged comp-lift set (all-time), plus the coach/baseline 1RM. Coach
   // fixed-load prefills and failed attempts don't count as a PR. Related variants
@@ -168,7 +169,7 @@ export function weekTonnage(
       }
       if (t > 0) {
         const wd = new Date(`${d}T00:00:00`).getDay();
-        sessions.push({ label: `${DAY_ABBR[wd]} ${Number(d.slice(8, 10))}`, tonnage: t });
+        sessions.push({ label: `${T(DAY_ABBR[wd])} ${Number(d.slice(8, 10))}`, tonnage: t });
         total += t;
       }
     }
@@ -176,7 +177,7 @@ export function weekTonnage(
   }
   return {
     total: `${(total / 1000).toFixed(1).replace(".", ",")} t`,
-    caption: `${TITLE_LOWER[lift]}, sets × reps × kg`,
+    caption: `${TITLE_LOWER[lift]}, ${T("sets × reps × kg")}`,
     sessions,
   };
 }
@@ -198,6 +199,6 @@ export function estimatedTotal(
   return {
     total: total > 0 ? `${total} kg` : "—",
     gl: gl ? fmtGl(gl) : "—",
-    glSub: `classic raw, at ${fmtKg(bodyweightKg)} kg bodyweight`,
+    glSub: T`classic raw, at ${fmtKg(bodyweightKg)} kg bodyweight`,
   };
 }

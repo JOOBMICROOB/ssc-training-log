@@ -1,3 +1,4 @@
+import { T } from "../../lib/i18n";
 import { getDashboard, subscribeDashboard, setShopSize, setShopQty, setShopNote, submitShopOrder, type DashboardData } from "../../lib/data/athleteData";
 import { showToast } from "./toast";
 import { icon } from "./icons";
@@ -32,9 +33,9 @@ export function wireShop(host: HTMLElement, athleteId: string): () => void {
   document.body.appendChild(light);
   const openLightbox = (images: string[]) => {
     light.innerHTML = `<div class="n-sheet">
-      <div class="n-head"><h2>Photos</h2><button data-close class="n-round" aria-label="Close">${icon("x")}</button></div>
+      <div class="n-head"><h2>${T("Photos")}</h2><button data-close class="n-round" aria-label="${T("Close")}">${icon("x")}</button></div>
       <div style="display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;border-radius:22px;margin-top:12px">${images.map((src) => `<img src="${src}" alt="" style="flex:0 0 100%;scroll-snap-align:center;width:100%;aspect-ratio:1/1;object-fit:contain;background:#fff;border-radius:22px;display:block">`).join("")}</div>
-      ${images.length > 1 ? `<p class="n-s" style="text-align:center;margin-top:10px">Swipe for more, ${images.length} photos</p>` : ""}
+      ${images.length > 1 ? `<p class="n-s" style="text-align:center;margin-top:10px">${T`Swipe for more, ${images.length} photos`}</p>` : ""}
     </div>`;
     openSheet(light);
   };
@@ -56,11 +57,11 @@ export function wireShop(host: HTMLElement, athleteId: string): () => void {
           const imgs = p.images ?? [];
           // Show "1st free" only until the free unit is actually in the cart.
           const freeRemaining = freeUnits(p, d.athlete) > qty;
-          const meta = [p.desc, p.sized ? `size ${size}` : null].filter(Boolean).join(", ");
-          const price = freeRemaining ? "1st free" : `€${p.price}`;
-          return `<div class="n-row" data-flip="${p.id}"><button data-photo="${p.id}" class="n-thumb" aria-label="Photos of ${soft(p.name)}">${imgs[0] ? `<img src="${imgs[0]}" alt="">` : ""}</button>
+          const meta = [p.desc, p.sized ? T`size ${size}` : null].filter(Boolean).join(", ");
+          const price = freeRemaining ? T("1st free") : `€${p.price}`;
+          return `<div class="n-row" data-flip="${p.id}"><button data-photo="${p.id}" class="n-thumb" aria-label="${T`Photos of ${soft(p.name)}`}">${imgs[0] ? `<img src="${imgs[0]}" alt="">` : ""}</button>
             <span class="t"><b>${soft(p.name)}</b><span class="n-s">${meta}</span><br><span class="n-num ${freeRemaining ? "n-good" : ""}" style="font-weight:600">${price}</span></span>
-            <span class="n-qty n-num"><button data-minus="${p.id}" aria-label="One less">−</button><b data-tick="${p.id}" data-on="${qty ? 1 : 0}" style="position:relative">${qty}</b><button data-plus="${p.id}" aria-label="One more">+</button></span></div>`;
+            <span class="n-qty n-num"><button data-minus="${p.id}" aria-label="${T("One less")}">−</button><b data-tick="${p.id}" data-on="${qty ? 1 : 0}" style="position:relative">${qty}</b><button data-plus="${p.id}" aria-label="${T("One more")}">+</button></span></div>`;
         })
         .join(""));
 
@@ -68,9 +69,9 @@ export function wireShop(host: HTMLElement, athleteId: string): () => void {
 
     const items = Object.values(cart).reduce((a, b) => a + b, 0);
     const total = d.shopProducts.reduce((sum, p) => sum + Math.max(0, (cart[p.id] ?? 0) - freeUnits(p, d.athlete)) * p.price, 0);
-    if (countEl) countEl.textContent = items === 0 ? "Nothing selected" : `${items} item${items === 1 ? "" : "s"}, size ${size}`;
+    if (countEl) countEl.textContent = items === 0 ? T("Nothing selected") : T`${items} item${items === 1 ? "" : "s"}, size ${size}`;
     if (totalEl) totalEl.textContent = `€${total}`;
-    if (submitTxt) submitTxt.textContent = items === 0 ? "Pick something first" : "Send request to coach";
+    if (submitTxt) submitTxt.textContent = items === 0 ? T("Pick something first") : T("Send request to coach");
     submitEl?.classList.toggle("wait", items === 0);
   }
 
@@ -96,9 +97,9 @@ export function wireShop(host: HTMLElement, athleteId: string): () => void {
     const d = getDashboard(athleteId);
     const items = Object.values(d.shopOrder.cart).reduce((a, b) => a + b, 0);
     if (items === 0) return;
-    if (confirm("Send this request to your coach? Payment by invoice.")) {
+    if (confirm(T("Send this request to your coach? Payment by invoice."))) {
       submitShopOrder(athleteId);
-      showToast("Request sent. Your coach will invoice you.");
+      showToast(T("Request sent. Your coach will invoice you."));
     }
   });
 

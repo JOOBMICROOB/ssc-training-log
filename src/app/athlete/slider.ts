@@ -1,3 +1,4 @@
+import { T } from "../../lib/i18n";
 import { icon } from "./icons";
 import { closeSheet, EASE_OUT, openSheet, reducedMotion } from "./motion";
 import { appPoint, appRect } from "./upright";
@@ -45,7 +46,7 @@ export function numbered(values: number[]): number[] {
 /** The index of the value nearest to `v`. */
 export const nearest = (values: number[], v: number) => values.reduce((best, x, i) => (Math.abs(x - v) < Math.abs(values[best] - v) ? i : best), 0);
 
-export const NEEDLE = '<svg viewBox="0 0 72 136" aria-hidden="true"><path d="M22 0h28a22 22 0 0 1 0 44h-4q-7 0-7 7v82a3 3 0 0 1-6 0v-82q0-7-7-7h-4a22 22 0 0 1 0-44z"/></svg>';
+export const NEEDLE = `<svg viewBox="0 0 72 136" aria-hidden="true"><path d="M22 0h28a22 22 0 0 1 0 44h-4q-7 0-7 7v82a3 3 0 0 1-6 0v-82q0-7-7-7h-4a22 22 0 0 1 0-44z"/></svg>`;
 
 export function buildSlider(): { root: HTMLElement; open: (s: Slide) => void } {
   const root = document.createElement("div");
@@ -141,10 +142,10 @@ export function buildSlider(): { root: HTMLElement; open: (s: Slide) => void } {
     moved = false; held = -1; cancelAnimationFrame(frame); frame = 0;
     const b = s.buttons ?? [];
     root.innerHTML = `<div class="n-sheet" role="dialog" aria-modal="true" aria-label="${s.title}">
-      <div class="n-head"><h2>${s.title}</h2><button data-sl-close class="n-round" aria-label="Close">${icon("x")}</button></div>
+      <div class="n-head"><h2>${s.title}</h2><button data-sl-close class="n-round" aria-label="${T("Close")}">${icon("x")}</button></div>
       <p class="n-lead">${s.lead}</p>
       <div class="n-ruler n-num" role="slider" tabindex="0" aria-label="${s.title}"><div class="ticks"></div><div class="needle">${NEEDLE}<b></b></div><div class="nums"></div></div>
-      <div class="n-step"><button data-sl-step="-1" class="n-round" aria-label="Lower">−</button><span></span><button data-sl-step="1" class="n-round" aria-label="Higher">+</button></div>
+      <div class="n-step"><button data-sl-step="-1" class="n-round" aria-label="${T("Lower")}">−</button><span></span><button data-sl-step="1" class="n-round" aria-label="${T("Higher")}">+</button></div>
       <button data-sl-save class="n-btn"></button>
       ${b.length ? `<div class="n-duo">${b.map((x) => `<button data-sl-b="${x.id}" class="n-btn q${x.bad ? " bad" : ""}${x.on ? " on" : ""}" aria-pressed="${!!x.on}">${x.label}</button>`).join("")}</div>` : ""}
       ${s.undo ? `<button data-sl-undo class="n-quiet">${s.undo.label}</button>` : ""}

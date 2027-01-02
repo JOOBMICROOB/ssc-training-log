@@ -1,0 +1,68 @@
+/* The training page (trainPage.ts). Spacing: 4, 8, 12, 16, 24, 32; the sides stay 22 like every other page.
+   4 = belongs to the same thing, 8 = fields and buttons next to each other, 12 = from set to set, 16 = inside an exercise, 24 = a new part. */
+html.athlete { --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; }
+
+/* the top: what the day is, smaller than what has to be done */
+html.athlete #trainBody { padding-top: var(--s2); }
+html.athlete #trainBody .n-days { margin-bottom: var(--s3); }
+html.athlete #trainBody .n-days button { flex: 1 1 0; width: auto; max-width: 44px; padding: var(--s2) 0; gap: var(--s1); }
+html.athlete #trainBody .n-days .wk { flex: none; width: 32px; height: 48px; padding: 0; }
+html.athlete #trainBody .tt { min-width: 0; }
+html.athlete #trainBody .tt .n-meta { justify-content: flex-start; gap: var(--s3); margin: 0; }
+html.athlete #trainBody .tt .n-meta button { height: 44px; min-height: 0; margin: -10px 0 -12px; padding: 0; font-size: 14px; line-height: 20px; }
+html.athlete #trainBody .tt-bar { display: flex; align-items: center; justify-content: flex-end; gap: var(--s4); height: 20px; margin: var(--s2) 0 var(--s1); }
+html.athlete #trainBody .tt-bar .n-prog { position: relative; flex: 1; margin: 0; }
+html.athlete #trainBody .tt-bar .n-prog i { position: absolute; inset: 0; }
+html.athlete #trainBody .tt-bar .n-prog .off { background: var(--n-faint); }
+html.athlete #trainBody .tt-bar .n-link { position: relative; z-index: 1; height: 44px; margin: -12px 0; padding: 0; font-size: 14px; } /* 44 to tap, 20 to see */
+html.athlete #trainBody #refToggle { flex: none; text-align: right; white-space: nowrap; }
+html.athlete #trainBody #refToggle::after { content: "Last week ⇄"; display: block; height: 0; overflow: hidden; visibility: hidden; } /* room for the longer word: the bar keeps its length */
+
+/* an exercise */
+html.athlete #trainBody .n-exh { gap: var(--s3); padding: var(--s4) 0; }
+html.athlete #trainBody .n-ex.first .n-exh { padding-top: var(--s3); }
+html.athlete #trainBody .n-exh .t > b { font-size: 20px; line-height: 26px; }
+html.athlete #trainBody .n-ex.open .n-exh { min-height: 44px; padding-bottom: var(--s1); }
+html.athlete #trainBody .n-exb { padding-bottom: var(--s4); }
+html.athlete #trainBody .n-cue { margin-bottom: var(--s3); padding: var(--s3) var(--s4); }
+html.athlete #trainBody .n-watch { min-height: 44px; margin-bottom: var(--s3); padding: var(--s2) var(--s4) var(--s2) var(--s3); }
+html.athlete #trainBody .ok-t { position: relative; display: inline-grid; place-items: center; width: 16px; height: 16px; margin-right: var(--s1); vertical-align: -3px; }
+html.athlete #trainBody .ok-t[data-on="0"] { display: none; }
+html.athlete #trainBody .ok-t .n-i { width: 16px; height: 16px; color: inherit; stroke-width: 2.6; transform: none; }
+
+/* the sets: always 12 from one to the next, whatever is under it */
+html.athlete #trainBody .n-g { grid-template-columns: 26px 1fr 1fr 1.3fr 44px; gap: var(--s2); }
+html.athlete #trainBody .n-g.hd { margin-bottom: var(--s1); }
+html.athlete #trainBody .n-same { width: 44px; }
+html.athlete #trainBody .hd .n-same { height: 44px; margin: -10px 0 -6px; color: var(--n-ink3); }
+html.athlete #trainBody .hd .n-same[aria-pressed="true"] { color: var(--n-accent); }
+html.athlete #trainBody .n-st { margin-bottom: var(--s3); }
+html.athlete #trainBody .n-tag { padding: 0 0 var(--s1) 34px; }
+html.athlete #trainBody .n-under { min-height: 0; padding-left: 34px; }
+html.athlete #trainBody .n-under .n-last { margin: var(--s1) 0 0 auto; line-height: 20px; }
+html.athlete #trainBody .n-under.wide .n-last { margin: 0; text-align: right; }
+/* the line for notes is 44 to tap: 4 above it, its text, and the 12 to the next set */
+html.athlete #trainBody .n-under .n-notes { height: 44px; padding: var(--s1) 0 var(--s4); line-height: 24px; margin-bottom: -12px; }
+html.athlete #trainBody .n-under.wide .n-notes:not(:last-child) { height: 32px; margin: 0; padding-bottom: var(--s1); }
+
+/* not done: no field, so it can't pass for one that is still open */
+html.athlete #trainBody .off-r { display: flex; align-items: center; gap: var(--s2); min-height: 44px; }
+html.athlete #trainBody .off-r .n-n { flex: none; background: var(--n-soft); }
+html.athlete #trainBody .off-r .t { flex: 1; min-width: 0; padding-left: var(--s1); font-size: 15px; font-weight: 500; color: var(--n-ink3); }
+html.athlete #trainBody .off-r s { margin-left: var(--s2); font-weight: 400; }
+html.athlete #trainBody :is([data-undone], [data-unskip]) { min-width: 60px; height: 44px; padding: 0; text-align: right; }
+html.athlete #trainBody .n-txt { min-height: 44px; padding: var(--s2) 0 var(--s2) 34px; margin-bottom: calc(var(--s2) * -1); }
+html.athlete #trainBody .n-ex.skip .n-exh { padding: var(--s3) 0; }
+html.athlete #trainBody .n-ex.skip .t > b { font-size: 16px; line-height: 22px; }
+
+/* the buttons at the bottom */
+html.athlete .n-dock { gap: var(--s2); padding-top: var(--s2); }
+
+/* the menu follows the page (navFollow.ts). No blur behind it: working that out again for every size is what made it stutter. */
+html.athlete .n-nav .row { transition: none; will-change: transform; -webkit-backdrop-filter: none; backdrop-filter: none; background: color-mix(in srgb, var(--n-bg) 94%, var(--n-soft)); }
+
+@media (prefers-reduced-motion: no-preference) {
+  html.athlete #trainBody .n-st.off .off-r { animation: tv-off .15s ease-out both; }
+  html.athlete #trainBody button:active { transition-duration: .12s; }
+  @keyframes tv-off { from { opacity: 0; transform: scale(.98); } }
+}

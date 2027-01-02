@@ -1,3 +1,4 @@
+import { T } from "../../lib/i18n";
 import { icon } from "./icons";
 import { closeSheet, openSheet, reducedMotion } from "./motion";
 
@@ -80,22 +81,22 @@ export function keepLook(coach = false): () => void {
 
 // --- the sheet ------------------------------------------------------------------
 
-const NAME = { light: "Light", dark: "Dark", auto: "Automatic" };
+const NAME = { light: T("Light"), dark: T("Dark"), auto: T("Automatic") };
 export const lookName = () => NAME[getLook().mode];
 
 /** A tiny app in a mode, in the accent that belongs to it. */
 const tiny = (m: Mode) => `<span class="n-mini" data-mode="${m}" data-tiny="${m}"><i class="t"></i><i class="h"></i><i class="r"></i><i class="r"></i><i class="b"></i></span>`;
-const swatches = (m: Mode) => `<div class="n-accents" data-for="${m}"><div class="n-between"><h3>Accent colour</h3><button type="button" class="n-link" data-default>Back to default</button></div><div class="n-swatches">${ACCENTS.map((a) =>
-  `<button type="button" data-pick="${a}" aria-label="${a[0].toUpperCase() + a.slice(1)}${a === DEFAULT_ACCENT ? ", default" : ""}"><i data-mode="${m}" data-accent="${a}">${icon("check")}</i>${a === DEFAULT_ACCENT ? "<small>Default</small>" : ""}</button>`).join("")}</div></div>`;
+const swatches = (m: Mode) => `<div class="n-accents" data-for="${m}"><div class="n-between"><h3>${T("Accent colour")}</h3><button type="button" class="n-link" data-default>${T("Back to default")}</button></div><div class="n-swatches">${ACCENTS.map((a) =>
+  `<button type="button" data-pick="${a}" aria-label="${T(a[0].toUpperCase() + a.slice(1))}${a === DEFAULT_ACCENT ? T(", default") : ""}"><i data-mode="${m}" data-accent="${a}">${icon("check")}</i>${a === DEFAULT_ACCENT ? `<small>${T("Default")}</small>` : ""}</button>`).join("")}</div></div>`;
 
 export function openAppearance(onChange: () => void = () => {}): void {
   const sheet = document.createElement("div");
   sheet.className = "n-shade";
-  sheet.innerHTML = `<div class="n-sheet" role="dialog" aria-label="Appearance">
-      <div class="n-head"><h2>Appearance</h2><button type="button" data-close class="n-round" aria-label="Close">${icon("x")}</button></div>
+  sheet.innerHTML = `<div class="n-sheet" role="dialog" aria-label="${T("Appearance")}">
+      <div class="n-head"><h2>${T("Appearance")}</h2><button type="button" data-close class="n-round" aria-label="${T("Close")}">${icon("x")}</button></div>
       <div class="n-modes">${(["light", "dark", "auto"] as const).map((m) =>
         `<button type="button" data-look="${m}"><span class="n-pv2">${m === "auto" ? tiny("light") + tiny("dark") : tiny(m)}</span><b>${NAME[m]}</b></button>`).join("")}</div>
-      <p class="n-s" data-auto>Follows the light or dark setting of your ${KEY === "ssc.look" ? "phone" : "device"}.</p>
+      <p class="n-s" data-auto>${T`Follows the light or dark setting of your ${KEY === "ssc.look" ? T("phone") : T("device")}.`}</p>
       ${swatches("light")}${swatches("dark")}
     </div>`;
   const mark = () => {
@@ -106,7 +107,7 @@ export function openAppearance(onChange: () => void = () => {}): void {
     sheet.querySelectorAll<HTMLElement>("[data-for]").forEach((row) => {
       const m = row.dataset.for as Mode;
       row.hidden = l.mode !== "auto" && l.mode !== m;
-      row.querySelector("h3")!.textContent = l.mode === "auto" ? `Accent colour in ${m}` : "Accent colour";
+      row.querySelector("h3")!.textContent = l.mode === "auto" ? m === "light" ? T("Accent colour in light") : T("Accent colour in dark") : T("Accent colour");
       row.querySelector<HTMLElement>("[data-default]")!.style.visibility = l[m] === DEFAULT_ACCENT ? "hidden" : "";
       row.querySelectorAll<HTMLElement>("[data-pick]").forEach((b) => { const on = b.dataset.pick === l[m]; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
     });

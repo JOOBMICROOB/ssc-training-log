@@ -91,7 +91,7 @@ athletes are Dutch.
 - Look of the athlete app: `src/app/athlete/appearance.ts` (light / dark / automatic + one accent colour each,
   `data-mode` / `data-accent` on `<html>`), colours in `look.css`, `color.css`, `accents.css`. Blue is the
   default and is marked as such.
-- Bottom menu: one component for Training and Nutrition (`NavBar.tsx`; small only while the page really runs, by speed: `shrinkOnScroll`); Training has Home, Training, Progress, Weight (block notes open from the block's name
+- Bottom menu: one component for Training and Nutrition (`NavBar.tsx`; small only while the page really runs, by speed: `navFollow.ts`; the coach's phone bar: `shrinkOnScroll`); Training has Home, Training, Progress, Weight (block notes open from the block's name
   at the top and from the tile on Home); a pill that floats over the page (`--nav-h` high, `--nav-b` above the edge): `.n-stage .n-view` keeps room for it at the end. So does `.n-dock` (fixed buttons at the end of a page: Finish session, the shop order). In v152 and v153 that was forgotten and nobody could finish a session: after a change to the menu, tap every fixed button.
 - Height of the athlete app: always `--app-h`, never `100vh`. An installed Android app counts the phone's own bar with buttons in `100vh`, so the menu was behind it: there `seenHeight.ts` gives the height that is seen (`html.droid`). An iPhone keeps `100vh`.
 - Motion lives in `motion.ts`: call `pageOut` right before another page is shown and `screenIn` after it; rows of choices
@@ -105,6 +105,8 @@ athletes are Dutch.
   completely (the next one is fetched ahead; until then `.n-hero.wait`), never as a CSS background from the network. The repo is public: only pictures in which every face
   is already unrecognisable in the file itself, by one light even blur (Noa wants no blurred patches), without metadata. One exception: `public/assets/greeting/2027.webp`, the team in the new year popup, sharp because all four agreed.
 - Meet names are the official ones: never translate or shorten them (`lib/data/meets.ts`).
+- Training page: what it looks like in `trainPage.ts` + `train.css`, everything that saves in `wireTraining.ts`. Spacing of every athlete page (4, 8, 12, 16, 24, 32) in `rhythm.css`, only under `html.athlete` (docs/TRAIN-V2.md): a new page follows it, never a bar per exercise (Noa).
+- Two languages in the athlete app (docs/TAAL.md): every text an athlete sees goes through `T()` with one line in `lib/nl.ts`; what is stored stays English and is translated where it is shown. `i18n.test.ts` guards it. The console stays English.
 - Roles: only the SQL editor can make a coach / nutritionist (migration 0020).
 - The coach console is a lazy chunk (`App.tsx`); `public/sw.js` stores the page together
   with its JS/CSS, so an update lands whole or not at all.

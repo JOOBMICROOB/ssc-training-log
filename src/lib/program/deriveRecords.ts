@@ -1,3 +1,4 @@
+import { LOCALE, T } from "../i18n";
 import { ipfGlPoints, type Sex } from "../calc/scores";
 import { fmtKg, fmtGl } from "../calc/records";
 import { getSession, type WeekTemplate, type DayTemplate, type ProgramLogs, type MainLift } from "./program";
@@ -68,7 +69,7 @@ export function countsForLift(
 }
 
 const monthLabel = (iso: string) =>
-  new Date(`${iso}T00:00:00`).toLocaleDateString("en-GB", { month: "short", year: "numeric" });
+  new Date(`${iso}T00:00:00`).toLocaleDateString(LOCALE, { month: "short", year: "numeric" });
 
 function nearestBw(entries: BwPoint[], targetISO: string, fallback: number): number {
   if (!entries.length) return fallback;
@@ -151,9 +152,9 @@ export function deriveRecords(
   return {
     prs: prs.map(({ lift, key, value, date, delta }) => ({ lift, key, value, date, delta })),
     gym: fmtKg(gymTotal),
-    gymDelta: `+${fmtKg(totalDelta)} kg since starting`,
+    gymDelta: T`+${fmtKg(totalDelta)} kg since starting`,
     glCurrent: gl ? fmtGl(gl) : "—",
     glBest: gl ? fmtGl(gl) : "—",
-    glNote: `GL points from ${fmtKg(gymTotal)} kg at ${fmtKg(bwForGl)} kg bodyweight.`,
+    glNote: T`GL points from ${fmtKg(gymTotal)} kg at ${fmtKg(bwForGl)} kg bodyweight.`,
   };
 }

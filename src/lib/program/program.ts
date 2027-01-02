@@ -1,3 +1,4 @@
+import { T } from "../i18n";
 import { sameExercise } from "./exerciseNames";
 import { currentWeekWindow, type Weekday } from "../calc/adherence";
 import { fmtKg } from "../calc/records";
@@ -228,8 +229,8 @@ export function sessionLifts(ex: ExerciseTemplate[]): MainLift[] {
 /** Session title in SBD order, e.g. "BENCH & DEADLIFT SESSION". */
 export function sessionName(ex: ExerciseTemplate[]): string {
   const lifts = sessionLifts(ex);
-  if (!lifts.length) return "ACCESSORY SESSION";
-  return `${lifts.map((l) => l.toUpperCase()).join(" & ")} SESSION`;
+  if (!lifts.length) return T("ACCESSORY SESSION");
+  return T`${lifts.map((l) => l.toUpperCase()).join(" & ")} SESSION`;
 }
 
 const BARE_LIFT: Record<MainLift, string[]> = {
@@ -251,11 +252,11 @@ const round2p5 = (kg: number) => Math.round(kg / 2.5) * 2.5;
 export function summarizeLastSets(sets: string[]): string {
   const xs = sets.filter(Boolean);
   if (!xs.length) return "";
-  return xs.every((x) => x === xs[0]) ? `${xs.length > 1 ? `${xs.length} sets · ` : ""}${xs[0]}` : xs.join("  ·  ");
+  return xs.every((x) => x === xs[0]) ? `${xs.length > 1 ? `${T`${xs.length} sets`} · ` : ""}${xs[0]}` : xs.join("  ·  ");
 }
 
 export function fmtLastSet(p: SetLog, prescribedReps: string | undefined): string {
-  if (p.failed) return `✕ ${fmtKg(p.weightKg as number)} kg (failed)`;
+  if (p.failed) return T`✕ ${fmtKg(p.weightKg as number)} kg (failed)`;
   const reps = setReps({ repsDone: p.repsDone, targetReps: prescribedReps });
   return `${isFinite(reps) ? `${reps} × ` : ""}${fmtKg(p.weightKg as number)} kg${p.rpe != null ? ` @ RPE ${String(p.rpe).replace(".", ",")}` : ""}`;
 }
@@ -406,7 +407,7 @@ export function getSession(template: WeekTemplate, logs: ProgramLogs, date: stri
     date,
     weekday,
     rest: day.rest,
-    name: day.rest ? "REST DAY" : exSource.length ? sessionName(exSource) : "CARDIO",
+    name: day.rest ? T("REST DAY") : exSource.length ? sessionName(exSource) : "CARDIO",
     exercises,
     setCount,
     loggedCount,
@@ -603,7 +604,7 @@ export function openWork(s: Pick<Session, "exercises">): { sets: number; setsLef
 /** "12 of 16 sets" once something is logged and something is still open, else "". */
 export function partLogged(s: Pick<Session, "exercises">): string {
   const { sets, setsLeft } = openWork(s);
-  return setsLeft > 0 && setsLeft < sets ? `${sets - setsLeft} of ${sets} sets` : "";
+  return setsLeft > 0 && setsLeft < sets ? T`${sets - setsLeft} of ${sets} sets` : "";
 }
 
 /** The coach's RPE as one number: "8" → 8, "8,5" → 8.5, a range "7-8" → its middle, 7.5.

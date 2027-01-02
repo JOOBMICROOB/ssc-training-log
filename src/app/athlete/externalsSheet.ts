@@ -1,3 +1,4 @@
+import { T } from "../../lib/i18n";
 import { externalWeeks, getDashboard, sendExternals } from "../../lib/data/athleteData";
 import { checkinDue, externalsText, NOTE_MAX, reportedDuring, TOPICS, type Externals, type Topic } from "../../lib/program/externals";
 import { localIso } from "../../lib/data/meets";
@@ -20,13 +21,13 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
  *  one tap when all is normal, a short sheet when something is up; once told it is one quiet row. */
 export function renderExternals(card: HTMLElement, athleteId: string) {
   const d = getDashboard(athleteId), { now, next } = externalWeeks(athleteId), r = d.externals?.[now], ahead = d.externals?.[next], done = !!r && reportedDuring(d.externals, now), due = checkinDue(now, localIso());
-  const seen = (week: string, x: Externals) => (x.topics.length ? ((d.externalsSeen?.[week] ?? 0) >= x.at ? "Seen by your coach" : "Sent to your coach") : "Your coach knows");
-  const head = (sub: string) => `<span class="c-ic ${done ? "c-green" : "c-coral"}">${icon(done ? "check" : "care")}</span><span class="t"><b>Weekly check-in</b><span class="n-s">${sub}</span></span><span class="n-state">${done ? "Done" : due.text}</span>`;
+  const seen = (week: string, x: Externals) => (x.topics.length ? ((d.externalsSeen?.[week] ?? 0) >= x.at ? T("Seen by your coach") : T("Sent to your coach")) : T("Your coach knows"));
+  const head = (sub: string) => `<span class="c-ic ${done ? "c-green" : "c-coral"}">${icon(done ? "check" : "care")}</span><span class="t"><b>${T("Weekly check-in")}</b><span class="n-s">${sub}</span></span><span class="n-state">${done ? T("Done") : due.text}</span>`;
   const two = (a: string, aText: string, bText: string) => `<div class="n-two"><button type="button" class="n-btn q" data-ext="${a}">${aText}</button><button type="button" class="n-btn q" data-ext="change">${bText}</button></div>`;
   const html = (done
-    ? `<button type="button" class="n-row" data-ext="change" aria-label="Weekly check-in, done: ${esc(externalsText(r!))}. Change it">${head(`${esc(externalsText(r!))}<br>${seen(now, r!)}`)}</button>`
-    : `<div class="n-row">${head(r ? `You said: ${esc(externalsText(r))}. Still right?` : "Anything affecting you?")}</div>${r ? two("right", "Still right", "Change it") : two("ok", "All normal", "Something's up")}`)
-    + (ahead ? `<button type="button" class="n-row nx-next" data-ext="next"><span class="t"><span class="n-s">Next week: ${esc(externalsText(ahead))}</span></span><span class="n-link">Change</span></button>` : "");
+    ? `<button type="button" class="n-row" data-ext="change" aria-label="${T`Weekly check-in, done: ${esc(externalsText(r!))}. Change it`}">${head(`${esc(externalsText(r!))}<br>${seen(now, r!)}`)}</button>`
+    : `<div class="n-row">${head(r ? T`You said: ${esc(externalsText(r))}. Still right?` : T("Anything affecting you?"))}</div>${r ? two("right", T("Still right"), T("Change it")) : two("ok", T("All normal"), T("Something's up"))}`)
+    + (ahead ? `<button type="button" class="n-row nx-next" data-ext="next"><span class="t"><span class="n-s">${T`Next week: ${esc(externalsText(ahead))}`}</span></span><span class="n-link">${T("Change")}</span></button>` : "");
   card.classList.toggle("done", done);
   card.classList.toggle("due", !done && due.soon);
   // Its place is chosen once a day per visit, so it never jumps away under a finger that just answered.
@@ -42,7 +43,7 @@ export function wireExternals(card: HTMLElement, athleteId: string) {
     else if (what === "right" && r) sendExternals(athleteId, now, r);
     else if (what) return openExternals(athleteId, what === "next" ? next : now);
     else return;
-    showToast("Thanks, your coach knows.");
+    showToast(T("Thanks, your coach knows."));
     const tile = card.querySelector<HTMLElement>(".c-ic"); if (tile) pop(tile, 0.8);
   });
 }
@@ -55,19 +56,19 @@ function openExternals(athleteId: string, week: string) {
   const load = (w: string) => { had = all[w]; if (!had) return; topics.clear(); had.topics.forEach((t) => topics.add(t)); lot = !!had.lot; if (w === now) { when = had.day ? "day" : "week"; day = had.day ?? today; } };
   load(week);
   // A topic from the check-in stays visible when it was picked before.
-  const asked = TOPICS.filter((t) => !skip.includes(t.key) || topics.has(t.key)), skipped = TOPICS.filter((t) => !asked.includes(t)).map((t) => t.name.toLowerCase());
+  const asked = TOPICS.filter((t) => !skip.includes(t.key) || topics.has(t.key)), skipped = TOPICS.filter((t) => !asked.includes(t)).map((t) => T(t.name).toLowerCase());
   const seg = (name: string, label: string, list: [string, string][]) => `<span class="n-label" id="nx-${name}">${label}</span><div class="n-seg" role="group" aria-labelledby="nx-${name}">${list.map(([k, t]) => `<button type="button" data-${name}="${k}">${t}</button>`).join("")}</div>`;
   root.className = "n-shade";
-  root.innerHTML = `<div class="n-sheet" role="dialog" aria-label="What's going on?">
-      <div class="n-head"><h2>What's going on?</h2><button type="button" data-close class="n-round" aria-label="Close">${icon("x")}</button></div>
-      <div class="nx-topics" role="group" aria-label="What's going on?">${asked.map((t) => `<button type="button" data-topic="${t.key}">${t.name}</button>`).join("")}</div>
-      ${skipped.length ? `<p class="n-s">Your ${skipped.join(" and ")} ${skipped.length > 1 ? "come" : "comes"} from your daily check-in.</p>` : ""}
-      ${seg("much", "How much does it affect you?", [["bit", "A bit"], ["lot", "A lot"]])}
-      ${seg("when", "When?", [["week", "This week"], ["day", day === today ? "Only today" : "One day"], ["next", "Next week"]])}
-      <input class="n-field" data-note maxlength="${NOTE_MAX}" autocomplete="off" aria-label="Note, optional" placeholder="Note, optional" value="${esc(had?.note ?? "")}">
+  root.innerHTML = `<div class="n-sheet" role="dialog" aria-label="${T("What's going on?")}">
+      <div class="n-head"><h2>${T("What's going on?")}</h2><button type="button" data-close class="n-round" aria-label="${T("Close")}">${icon("x")}</button></div>
+      <div class="nx-topics" role="group" aria-label="${T("What's going on?")}">${asked.map((t) => `<button type="button" data-topic="${t.key}">${T(t.name)}</button>`).join("")}</div>
+      ${skipped.length ? `<p class="n-s">${skipped.length > 1 ? T`Your ${skipped.join(` ${T("and")} `)} come from your daily check-in.` : T`Your ${skipped[0]} comes from your daily check-in.`}</p>` : ""}
+      ${seg("much", T("How much does it affect you?"), [["bit", T("A bit")], ["lot", T("A lot")]])}
+      ${seg("when", T("When?"), [["week", T("This week")], ["day", day === today ? T("Only today") : T("One day")], ["next", T("Next week")]])}
+      <input class="n-field" data-note maxlength="${NOTE_MAX}" autocomplete="off" aria-label="${T("Note, optional")}" placeholder="${T("Note, optional")}" value="${esc(had?.note ?? "")}">
       <p class="n-s nx-msg" aria-live="polite"></p>
-      <button type="button" data-send class="n-btn">Send to my coach</button>
-      <button type="button" data-ok class="n-quiet">All normal again</button>
+      <button type="button" data-send class="n-btn">${T("Send to my coach")}</button>
+      <button type="button" data-ok class="n-quiet">${T("All normal again")}</button>
     </div>`;
   const note = root.querySelector<HTMLInputElement>("[data-note]")!, msg = root.querySelector<HTMLElement>(".nx-msg")!;
   const mark = () => {
@@ -83,10 +84,10 @@ function openExternals(athleteId: string, week: string) {
     if (at === root || at.closest("[data-close]")) return closeSheet(root, true);
     if (at.closest("[data-send], [data-ok]")) {
       const none = !!at.closest("[data-ok]");
-      if (!none && !topics.size) { msg.textContent = "Tap at least one thing above."; return; }
+      if (!none && !topics.size) { msg.textContent = T("Tap at least one thing above."); return; }
       sendExternals(athleteId, target, none ? { topics: [] } : { topics: [...topics], lot, day: when === "day" ? day : undefined, note: note.value });
       closeSheet(root, true);
-      showToast(none ? "Good to hear. Your coach knows." : "Sent to your coach.");
+      showToast(none ? T("Good to hear. Your coach knows.") : T("Sent to your coach."));
       return;
     }
     if (d.topic) { const t = d.topic as Topic; if (!topics.delete(t)) topics.add(t); msg.textContent = ""; }

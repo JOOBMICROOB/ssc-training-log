@@ -11,6 +11,8 @@
 // athlete's own week-start day (see currentWeekWindow). Once logging is wired,
 // setsDone/rpeDone/bwLogsThisWeek are counts of entries inside that window.
 
+import { T } from "../i18n";
+
 export type AdherenceInput = {
   setsDone: number;
   setsTotal: number;
@@ -60,15 +62,15 @@ export function computeAdherence(i: AdherenceInput): AdherenceView {
   return {
     percent: `${percentValue}%`,
     percentValue,
-    tag: percentValue >= 100 ? "ALL DONE" : "GAPS TO FILL",
+    tag: percentValue >= 100 ? T("ALL DONE") : T("GAPS TO FILL"),
     sets: `${i.setsDone} / ${i.setsTotal}`,
     rpe: `${i.rpeDone} / ${i.rpeTotal}`,
     extras: `${extrasDone} / 2`,
     setsDash: dash(i.setsDone, i.setsTotal, CIRC.sets),
     rpeDash: dash(i.rpeDone, i.rpeTotal, CIRC.rpe),
     extrasDash: dash(extrasDone, 2, CIRC.extras),
-    detailLine1: setsMissing > 0 ? `${setsMissing} sets still without a weight` : "All sets logged",
-    detailLine2: rpeMissing > 0 ? `${rpeMissing} RPE ratings missing` : "All RPE ratings in",
+    detailLine1: setsMissing > 0 ? T`${setsMissing} sets still without a weight` : T("All sets logged"),
+    detailLine2: rpeMissing > 0 ? T`${rpeMissing} RPE ratings missing` : T("All RPE ratings in"),
   };
 }
 

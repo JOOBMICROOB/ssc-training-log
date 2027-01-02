@@ -1,3 +1,4 @@
+import { LOCALE, T } from "../../lib/i18n";
 import { getDashboard } from "../../lib/data/athleteData";
 import { addDays } from "../../lib/program/program";
 import { icon } from "./icons";
@@ -7,7 +8,7 @@ import { athleteBlocks, noteHasContent, NOTE_SECTIONS, SECTION_LABEL, type Athle
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] as string));
 const localIso = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-const fmtDay = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+const fmtDay = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(LOCALE, { day: "numeric", month: "short" });
 
 /** The athlete's blocks, the one running today first if there is one. */
 export function blocksFor(athleteId: string): AthleteBlock[] {
@@ -40,25 +41,25 @@ export function openBlockNotes(athleteId: string): void {
     const isNow = b === cur;
     const upcoming = !!b.start && b.start > today;
     const has = noteHasContent(b.note);
-    const span = b.start ? `${fmtDay(b.start)} to ${fmtDay(b.end)}${b.weeks ? `, ${b.weeks} ${b.weeks === 1 ? "week" : "weeks"}` : ""}` : "";
-    const tag = isNow ? '<span class="n-badge">Now</span>' : upcoming ? '<span class="n-badge">Next</span>' : "";
-    const head = `<button data-bn="${esc(b.key)}" aria-expanded="${isOpen}"><span style="flex:1;min-width:0"><b>${esc(soft(b.name))}</b>${tag}<br><span class="n-s">${span}${has ? `${span ? ". " : ""}<span class="n-acc">Coach notes</span>` : ""}</span></span><span style="transform:rotate(${isOpen ? 180 : 0}deg);color:var(--n-faint)">${icon("down", "sm")}</span></button>`;
+    const span = b.start ? T`${fmtDay(b.start)} to ${fmtDay(b.end)}${b.weeks ? (b.weeks === 1 ? T(", 1 week") : T`, ${b.weeks} weeks`) : ""}` : "";
+    const tag = isNow ? `<span class="n-badge">${T("Now")}</span>` : upcoming ? `<span class="n-badge">${T("Next")}</span>` : "";
+    const head = `<button data-bn="${esc(b.key)}" aria-expanded="${isOpen}"><span style="flex:1;min-width:0"><b>${esc(soft(b.name))}</b>${tag}<br><span class="n-s">${span}${has ? `${span ? ". " : ""}<span class="n-acc">${T("Coach notes")}</span>` : ""}</span></span><span style="transform:rotate(${isOpen ? 180 : 0}deg);color:var(--n-faint)">${icon("down", "sm")}</span></button>`;
     if (!isOpen) return `<div class="n-block">${head}</div>`;
     const n = b.note;
     const loom = n?.loomUrl && /^https?:\/\//i.test(n.loomUrl)
-      ? `<button data-loom="${esc(n.loomUrl)}" class="n-btn q" style="margin:0 0 18px">${icon("play", "sm")}Watch the Loom</button>`
+      ? `<button data-loom="${esc(n.loomUrl)}" class="n-btn q" style="margin:0 0 18px">${icon("play", "sm")}${T("Watch the Loom")}</button>`
       : "";
     const secs = n
       ? NOTE_SECTIONS.filter((s) => n.sections[s]?.trim()).map((s) => `<h3>${SECTION_LABEL[s]}</h3><div class="txt">${esc(n.sections[s].trim())}</div>`).join("")
       : "";
-    return `<div class="n-block">${head}${has ? `${loom}${secs}` : '<p class="n-2" style="padding-bottom:18px">No coach notes for this block yet.</p>'}</div>`;
+    return `<div class="n-block">${head}${has ? `${loom}${secs}` : `<p class="n-2" style="padding-bottom:18px">${T("No coach notes for this block yet.")}</p>`}</div>`;
   };
 
   const render = () => {
     fillSheet(root, `<div class="n-sheet">
-      <div class="n-head"><h2>My blocks</h2><button data-bn-close class="n-round" aria-label="Close">${icon("x")}</button></div>
-      <p class="n-lead" style="margin-bottom:8px">Your coach's notes per block and lift.</p>
-      ${blocks.length ? blocks.map(card).join("") : '<p class="n-empty">No blocks yet. They show up here once your coach publishes your program.</p>'}
+      <div class="n-head"><h2>${T("My blocks")}</h2><button data-bn-close class="n-round" aria-label="${T("Close")}">${icon("x")}</button></div>
+      <p class="n-lead" style="margin-bottom:8px">${T("Your coach's notes per block and lift.")}</p>
+      ${blocks.length ? blocks.map(card).join("") : `<p class="n-empty">${T("No blocks yet. They show up here once your coach publishes your program.")}</p>`}
     </div>`);
   };
   render();
